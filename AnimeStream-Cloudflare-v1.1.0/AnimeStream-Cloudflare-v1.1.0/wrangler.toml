@@ -1,3 +1,4 @@
+
 name = "animestream-autosite"
 main = "worker/index.js"
 compatibility_date = "2026-12-09"
