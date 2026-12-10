@@ -10,6 +10,7 @@
   const authMessage = document.getElementById('auth-message');
   let currentSeries = null;
   let isSyncing = false;
+  let syncPollTimer = null;
   let homeSlidesDraft = [];
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -128,7 +129,8 @@
       setPageReady();
       await loadSettings().catch(error => console.warn('[AnimeStream admin settings]', error));
       if (page === 'dashboard') renderStatus(status);
-      if (page === 'sync') renderStatus(status);
+      if (page === 'sync') { renderStatus(status); await loadSyncJobs(); }
+      if (page === 'background') { await loadSyncJobs(); }
       if (page === 'series') loadSeries();
       if (page === 'metadata') { loadDiagnostics(); loadProviderHealth(); }
       if (page === 'logs') loadLogs();
@@ -160,69 +162,110 @@
   }
 
   function stageLabel(stage) {
-    return ({prepare:'Persiapan',fetch:'Mengambil data R2',normalize:'Membaca data',series:'Menyimpan series',seasons:'Mengelompokkan season',episodes:'Menyimpan episode',batches:'Menyimpan batch',metadata:'Mengambil poster dan metadata',complete:'Selesai',error:'Gagal'})[stage] || 'Sinkronisasi';
+    return ({queued:'Menunggu antrean',prepare:'Persiapan',fetch:'Mengambil data R2',normalize:'Membaca data',series:'Menyimpan series',seasons:'Mengelompokkan season',episodes:'Menyimpan episode',batches:'Menyimpan batch',metadata:'Mengambil poster dan metadata',complete:'Selesai',cancelled:'Dibatalkan',error:'Gagal'})[stage] || 'Sinkronisasi';
   }
 
-  function handleSyncEvent(eventName, payload) {
-    if (eventName === 'progress') showProgress(payload);
-    if (eventName === 'error') throw new Error(payload.error || 'Sinkronisasi gagal.');
-    return payload;
+  function syncStatusLabel(status) {
+    return ({queued:'Menunggu',running:'Diproses',success:'Selesai',error:'Gagal',cancelled:'Dibatalkan'})[status] || status || 'Tidak diketahui';
+  }
+
+  function syncStatusClass(status) {
+    return status === 'success' ? 'success' : status === 'error' ? 'error' : status === 'cancelled' ? 'running' : 'running';
+  }
+
+  function renderSyncJobs(data) {
+    const holders = [document.getElementById('sync-jobs-list')].filter(Boolean);
+    const items = Array.isArray(data.items) ? data.items : [];
+    const active = data.active_job || items.find(item => ['queued','running'].includes(item.status)) || null;
+    const html = items.length ? items.map(job => {
+      const percent = Math.max(0, Math.min(100, Number(job.progress_percent || 0)));
+      const queued = job.status === 'queued';
+      const running = job.status === 'running';
+      const stateClass = syncStatusClass(job.status);
+      const trigger = job.trigger_source === 'automatic' ? 'Otomatis' : job.trigger_source === 'metadata_retry' ? 'Ulangi metadata' : job.trigger_source === 'retry' ? 'Ulangi pekerjaan' : 'Manual';
+      const actions = queued || running
+        ? `<button type="button" class="button small danger" data-sync-cancel="${Number(job.id)}" ${Number(job.cancel_requested || 0) === 1 ? 'disabled' : ''}>${Number(job.cancel_requested || 0) === 1 ? 'Pembatalan diminta…' : running ? 'Batalkan proses' : 'Hapus dari antrean'}</button>`
+        : job.status === 'error' || job.status === 'cancelled'
+          ? `<button type="button" class="button small secondary" data-sync-retry="${Number(job.id)}">Ulangi pekerjaan</button>` : '';
+      return `<article class="sync-job-card"><div class="sync-job-head"><div><div class="sync-job-title">Sinkronisasi R2 · Run #${num(job.id)}</div><div class="sync-job-meta"><span class="status-pill ${stateClass}">${esc(syncStatusLabel(job.status))}</span><span>${esc(trigger)}</span><span>${esc(dateText(job.queued_at || job.started_at))}</span></div></div><div class="sync-job-actions">${actions}</div></div><div class="sync-job-progress"><span style="width:${percent}%"></span></div><div class="sync-job-head"><div class="sync-job-message">${esc(job.progress_message || 'Menunggu proses background…')}</div><strong>${percent}%</strong></div><div class="sync-job-meta"><span>Tahap: ${esc(stageLabel(job.progress_stage))}</span><span>Item: ${num(job.progress_done)} / ${num(job.progress_total)}</span><span>Video: ${num(job.videos_total)} · Batch: ${num(job.batches_total)}</span></div>${job.error_message ? `<div class="message error">${esc(job.error_message)}</div>` : ''}</article>`;
+    }).join('') : '<div class="sync-job-empty">Belum ada pekerjaan background.</div>';
+    for (const holder of holders) holder.innerHTML = html;
+    const eventHolder = document.getElementById('sync-job-events');
+    if (eventHolder) {
+      const events = Array.isArray(data.events) ? data.events : [];
+      eventHolder.innerHTML = events.length ? events.map(event => `<div class="sync-job-event"><time>${esc(dateText(event.created_at))}</time><div><p>${esc(event.message || '-')}</p><small>${esc(stageLabel(event.stage))} · ${num(event.progress_percent)}% · ${esc(event.level || 'info')}</small></div></div>`).join('') : '<div class="sync-job-empty">Belum ada log proses.</div>';
+    }
+    if (active) {
+      showProgress({ run_id: active.id, percent: active.progress_percent, stage: active.progress_stage, message: active.progress_message, done: active.progress_done, total: active.progress_total });
+      const messageHolder = document.getElementById('sync-message');
+      if (messageHolder) message(messageHolder, active.status === 'queued' ? 'Pekerjaan masuk antrean. Background Worker akan mengambilnya pada pemicu Cron berikutnya.' : 'Pekerjaan berjalan di background Cloudflare. Kamu dapat menutup halaman ini.', 'success');
+      const btn = document.getElementById('sync-button'); if (btn) btn.disabled = true;
+      const retry = document.getElementById('retry-button'); if (retry) retry.disabled = true;
+      startSyncPolling();
+    } else {
+      const btn = document.getElementById('sync-button'); if (btn) btn.disabled = false;
+      const retry = document.getElementById('retry-button'); if (retry) retry.disabled = false;
+      stopSyncPolling();
+      const latest = items[0];
+      if (latest && ['success','error','cancelled'].includes(latest.status)) {
+        showProgress({ run_id: latest.id, percent: latest.progress_percent, stage: latest.progress_stage, message: latest.progress_message, done: latest.progress_done, total: latest.progress_total });
+      }
+    }
+  }
+
+  async function loadSyncJobs() {
+    const holder = document.getElementById('sync-jobs-list');
+    const eventHolder = document.getElementById('sync-job-events');
+    if (!holder && !eventHolder) return null;
+    const data = await call('/api/admin/sync/jobs?limit=20');
+    renderSyncJobs(data);
+    return data;
+  }
+
+  function startSyncPolling() {
+    if (syncPollTimer) return;
+    syncPollTimer = setInterval(() => loadSyncJobs().catch(error => console.warn('[AnimeStream background jobs]', error)), 2500);
+  }
+
+  function stopSyncPolling() {
+    if (syncPollTimer) clearInterval(syncPollTimer);
+    syncPollTimer = null;
   }
 
   async function syncNow() {
     if (isSyncing) return;
     isSyncing = true;
     const button = document.getElementById('sync-button');
-    const retry = document.getElementById('retry-button');
-    button.disabled = true; retry.disabled = true;
-    document.getElementById('sync-progress-box').classList.remove('hidden');
-    showProgress({ percent: 0, stage: 'prepare', message: 'Membuka koneksi sinkronisasi…' });
-    message(document.getElementById('sync-message'), 'Menjaga koneksi tetap terbuka agar progres dapat diperbarui secara realtime.');
+    if (button) button.disabled = true;
     try {
-      const response = await fetch('/api/admin/sync', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'text/event-stream' } });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || `Sinkronisasi gagal (${response.status}).`);
-      }
-      if (!response.body) throw new Error('Browser tidak mendukung pembacaan progres streaming.');
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let completed = null;
-      const parseEvent = raw => {
-        let eventName = 'message';
-        const dataLines = [];
-        for (const line of raw.split(/\r?\n/)) {
-          if (line.startsWith('event:')) eventName = line.slice(6).trim();
-          else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
-        }
-        if (!dataLines.length) return;
-        const payload = JSON.parse(dataLines.join('\n'));
-        if (eventName === 'progress') handleSyncEvent(eventName, payload);
-        else if (eventName === 'complete') { completed = payload; showProgress({ percent: 100, stage: 'complete', message: 'Sinkronisasi selesai.', done: payload.videos_total + payload.batches_total, total: payload.videos_total + payload.batches_total, run_id: payload.run_id }); }
-        else if (eventName === 'error') handleSyncEvent(eventName, payload);
-      };
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const blocks = buffer.split(/\r?\n\r?\n/);
-        buffer = blocks.pop() || '';
-        for (const block of blocks) parseEvent(block);
-      }
-      buffer += decoder.decode();
-      if (buffer.trim()) parseEvent(buffer);
-      if (!completed) throw new Error('Koneksi progres berakhir sebelum hasil akhir diterima. Muat ulang status untuk memeriksa hasilnya.');
-      message(document.getElementById('sync-message'), `Selesai: ${num(completed.videos_total)} video R2, ${num(completed.batches_total)} batch, ${num(completed.episodes_created)} episode baru, ${num(completed.metadata_updated)} metadata diperkaya.`, 'success');
-      await refreshStatus();
-      await loadLogs();
-      await loadDiagnostics();
+      const result = await call('/api/admin/sync', { method: 'POST', body: JSON.stringify({}) });
+      showProgress({ run_id: result.run_id, percent: 0, stage: 'queued', message: result.message || 'Masuk antrean background.' });
+      message(document.getElementById('sync-message'), result.message || 'Pekerjaan ditambahkan ke antrean background.', 'success');
+      await loadSyncJobs();
+      startSyncPolling();
     } catch (error) {
       message(document.getElementById('sync-message'), error.message, 'error');
-      try { await refreshStatus(); } catch { /* status may be unavailable too */ }
-    } finally {
-      button.disabled = false; retry.disabled = false; isSyncing = false;
-    }
+      await loadSyncJobs().catch(() => {});
+    } finally { isSyncing = false; }
+  }
+
+  async function cancelSyncJob(id) {
+    try {
+      const result = await call(`/api/admin/sync/jobs/${Number(id)}/cancel`, { method: 'POST', body: JSON.stringify({}) });
+      const holder = document.getElementById('sync-message');
+      if (holder) message(holder, result.message || 'Permintaan pembatalan dikirim.', 'success');
+      await loadSyncJobs();
+    } catch (error) { alert(error.message); }
+  }
+
+  async function retrySyncJob(id) {
+    try {
+      const result = await call(`/api/admin/sync/jobs/${Number(id)}/retry`, { method: 'POST', body: JSON.stringify({}) });
+      const holder = document.getElementById('sync-message');
+      if (holder) message(holder, result.message || 'Pekerjaan masuk antrean ulang.', 'success');
+      await loadSyncJobs();
+      startSyncPolling();
+    } catch (error) { alert(error.message); }
   }
 
   function renderHomeSlides() {
@@ -575,6 +618,8 @@
   on('login-form', 'submit', connect);
   on('logout-button', 'click', logout);
   on('sync-button', 'click', syncNow);
+  on('sync-jobs-refresh', 'click', () => loadSyncJobs().catch(error => alert(error.message)));
+  on('sync-jobs-list', 'click', event => { const cancel = event.target.closest('[data-sync-cancel]'); const retry = event.target.closest('[data-sync-retry]'); if (cancel) cancelSyncJob(cancel.dataset.syncCancel); if (retry) retrySyncJob(retry.dataset.syncRetry); });
   on('refresh-status', 'click', refreshStatus);
   on('series-search-button', 'click', loadSeries);
   on('series-reload-button', 'click', loadSeries);
@@ -623,7 +668,7 @@
   on('logs-refresh', 'click', loadLogs);
   on('retry-button', 'click', async () => {
     const button = $('retry-button'); if (button) button.disabled = true;
-    try { const result = await call('/api/admin/retry-metadata', { method: 'POST' }); if ($('sync-message')) message($('sync-message'), result.message, 'success'); await refreshStatus(); await loadDiagnostics(); }
+    try { const result = await call('/api/admin/retry-metadata', { method: 'POST', body: JSON.stringify({}) }); if ($('sync-message')) message($('sync-message'), result.message, 'success'); await loadSyncJobs(); startSyncPolling(); await refreshStatus(); await loadDiagnostics(); }
     catch (error) { if ($('sync-message')) message($('sync-message'), error.message, 'error'); }
     finally { if (button) button.disabled = false; }
   });

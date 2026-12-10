@@ -17,7 +17,7 @@ database_id = "8ca4a391-c3c4-4e2e-b731-d715a10b9876"
 migrations_dir = "migrations"
 
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 [vars]
 SITE_NAME = "AnimeStream"

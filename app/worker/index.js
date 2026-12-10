@@ -993,27 +993,78 @@ async function consolidateSeasonRows(db, canonicalSlugs) {
   return merged;
 }
 
-async function updateSyncProgress(db, runId, percent, stage, message, done = 0, total = 0) {
-  const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
-  await db.prepare(`UPDATE sync_runs SET progress_percent = ?, progress_stage = ?, progress_message = ?, progress_done = ?, progress_total = ? WHERE id = ?`)
-    .bind(safePercent, text(stage, 40), text(message, 240), Math.max(0, Number(done) || 0), Math.max(0, Number(total) || 0), runId).run();
-  return { run_id: runId, percent: safePercent, stage: text(stage, 40), message: text(message, 240), done: Math.max(0, Number(done) || 0), total: Math.max(0, Number(total) || 0) };
+async function appendSyncJobEvent(db, runId, eventType, stage, message, percent = 0, done = 0, total = 0, level = 'info') {
+  await db.prepare(`INSERT INTO sync_job_events (run_id, event_type, stage, level, message, progress_percent, progress_done, progress_total)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(Number(runId), text(eventType, 24), text(stage, 40), text(level, 12), text(message, 500),
+      Math.max(0, Math.min(100, Number(percent) || 0)), Math.max(0, Number(done) || 0), Math.max(0, Number(total) || 0)).run();
 }
 
-async function runSync(env, onProgress = null) {
+async function updateSyncProgress(db, runId, percent, stage, message, done = 0, total = 0) {
+  const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+  const safeStage = text(stage, 40);
+  const safeMessage = text(message, 240);
+  const safeDone = Math.max(0, Number(done) || 0);
+  const safeTotal = Math.max(0, Number(total) || 0);
+  await db.batch([
+    db.prepare(`UPDATE sync_runs SET progress_percent = ?, progress_stage = ?, progress_message = ?, progress_done = ?, progress_total = ?, heartbeat_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .bind(safePercent, safeStage, safeMessage, safeDone, safeTotal, runId),
+    db.prepare(`INSERT INTO sync_job_events (run_id, event_type, stage, level, message, progress_percent, progress_done, progress_total)
+      VALUES (?, 'progress', ?, 'info', ?, ?, ?, ?)`)
+      .bind(runId, safeStage, safeMessage, safePercent, safeDone, safeTotal)
+  ]);
+  return { run_id: runId, percent: safePercent, stage: safeStage, message: safeMessage, done: safeDone, total: safeTotal };
+}
+
+async function enqueueSyncJob(db, triggerSource = 'manual', autoSyncSlot = null) {
+  if (autoSyncSlot) {
+    const inserted = await db.prepare(`INSERT OR IGNORE INTO sync_runs
+      (status, progress_percent, progress_stage, progress_message, queued_at, trigger_source, auto_sync_slot)
+      VALUES ('queued', 0, 'queued', 'Menunggu jadwal sinkronisasi otomatis.', CURRENT_TIMESTAMP, 'automatic', ?)`)
+      .bind(String(autoSyncSlot)).run();
+    const row = await db.prepare('SELECT id, status FROM sync_runs WHERE auto_sync_slot = ?').bind(String(autoSyncSlot)).first();
+    const created = Number(inserted.meta?.changes || 0) === 1;
+    if (row && created) await appendSyncJobEvent(db, row.id, 'queued', 'queued', 'Sinkronisasi otomatis masuk antrean.', 0, 0, 0);
+    return row ? { run_id: Number(row.id), status: row.status, reused: !created } : null;
+  }
+  const active = await db.prepare(`SELECT id, status FROM sync_runs WHERE status IN ('queued','running') ORDER BY id ASC LIMIT 1`).first();
+  if (active) return { run_id: Number(active.id), status: active.status, reused: true };
+  const inserted = await db.prepare(`INSERT INTO sync_runs
+    (status, progress_percent, progress_stage, progress_message, queued_at, trigger_source, cancel_requested)
+    VALUES ('queued', 0, 'queued', 'Pekerjaan masuk antrean background.', CURRENT_TIMESTAMP, ?, 0)`)
+    .bind(text(triggerSource || 'manual', 24)).run();
+  const runId = Number(inserted.meta?.last_row_id || 0);
+  if (runId) await appendSyncJobEvent(db, runId, 'queued', 'queued', 'Pekerjaan masuk antrean background dan menunggu Cron Worker.', 0, 0, 0);
+  return runId ? { run_id: runId, status: 'queued', reused: false } : null;
+}
+
+async function runSync(env, onProgress = null, existingRunId = null) {
   const endpoint = safeHttpsUrl(env.R2_SYNC_API_URL);
   const apiKey = String(env.R2_SYNC_API_KEY ?? '').trim();
-  if (!endpoint) throw new Error('R2_SYNC_API_URL belum diatur sebagai URL HTTPS endpoint WordPress Sync.');
-  if (!apiKey) throw new Error('Secret R2_SYNC_API_KEY belum diatur.');
 
-  const runInsert = await env.DB.prepare(`INSERT INTO sync_runs (status, progress_percent, progress_stage, progress_message) VALUES ('running', 0, 'prepare', 'Menyiapkan sinkronisasi…')`).run();
-  const runId = runInsert.meta?.last_row_id;
+  let runId = Number(existingRunId || 0);
+  if (!runId) {
+    const runInsert = await env.DB.prepare(`INSERT INTO sync_runs (status, progress_percent, progress_stage, progress_message, started_at, heartbeat_at, trigger_source) VALUES ('running', 0, 'prepare', 'Menyiapkan sinkronisasi…', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'direct')`).run();
+    runId = Number(runInsert.meta?.last_row_id || 0);
+  } else {
+    await env.DB.prepare(`UPDATE sync_runs SET status = 'running', started_at = COALESCE(started_at, CURRENT_TIMESTAMP), finished_at = NULL,
+      progress_stage = 'prepare', progress_message = 'Background Worker mengambil pekerjaan…', heartbeat_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('queued','running')`).bind(runId).run();
+    await appendSyncJobEvent(env.DB, runId, 'started', 'prepare', 'Background Worker mulai memproses sinkronisasi.', 0, 0, 0);
+  }
   const emit = async (percent, stage, message, done = 0, total = 0) => {
+    const state = await env.DB.prepare('SELECT cancel_requested FROM sync_runs WHERE id = ?').bind(runId).first();
+    if (Number(state?.cancel_requested || 0) === 1) {
+      const cancelled = new Error('Pekerjaan dibatalkan oleh administrator.');
+      cancelled.code = 'SYNC_CANCELLED';
+      throw cancelled;
+    }
     const progress = await updateSyncProgress(env.DB, runId, percent, stage, message, done, total);
     if (onProgress) await onProgress(progress);
     return progress;
   };
   try {
+    if (!endpoint) throw new Error('R2_SYNC_API_URL belum diatur sebagai URL HTTPS endpoint WordPress Sync.');
+    if (!apiKey) throw new Error('Secret R2_SYNC_API_KEY belum diatur.');
     await emit(2, 'fetch', 'Menghubungkan ke WordPress Sync R2 Cloud Drive…');
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -1116,11 +1167,12 @@ async function runSync(env, onProgress = null) {
     });
 
     await env.DB.prepare(`UPDATE sync_runs SET finished_at = CURRENT_TIMESTAMP, status = 'success', progress_percent = 100,
-      progress_stage = 'complete', progress_message = 'Sinkronisasi selesai.', progress_done = ?, progress_total = ?,
+      progress_stage = 'complete', progress_message = 'Sinkronisasi selesai.', progress_done = ?, progress_total = ?, heartbeat_at = CURRENT_TIMESTAMP,
       videos_total = ?, batches_total = ?, anime_created = ?, episodes_created = ?, episodes_updated = ?,
       batches_created = ?, batches_updated = ?, metadata_updated = ? WHERE id = ?`)
       .bind(rawVideos.length + rawBatches.length, rawVideos.length + rawBatches.length, videoMap.size, batchMap.size,
         animeResult.created, episodeResult.created, episodeResult.updated, batchResult.created, batchResult.updated, metadataUpdated, runId).run();
+    await appendSyncJobEvent(env.DB, runId, 'completed', 'complete', 'Sinkronisasi selesai.', 100, rawVideos.length + rawBatches.length, rawVideos.length + rawBatches.length);
     const result = {
       success: true,
       run_id: runId,
@@ -1139,40 +1191,64 @@ async function runSync(env, onProgress = null) {
     return result;
   } catch (error) {
     const message = text(error?.message ?? error, 1000);
-    await env.DB.prepare(`UPDATE sync_runs SET finished_at = CURRENT_TIMESTAMP, status = 'error', progress_stage = 'error', progress_message = ?, error_message = ? WHERE id = ?`)
-      .bind(message, message, runId).run().catch(() => {});
-    if (onProgress) await onProgress({ run_id: runId, percent: 100, stage: 'error', message, error: true });
+    const cancelled = error?.code === 'SYNC_CANCELLED';
+    await env.DB.prepare(`UPDATE sync_runs SET finished_at = CURRENT_TIMESTAMP, status = ?, progress_stage = ?, progress_message = ?, error_message = ?, heartbeat_at = CURRENT_TIMESTAMP WHERE id = ?`)
+      .bind(cancelled ? 'cancelled' : 'error', cancelled ? 'cancelled' : 'error', message, cancelled ? '' : message, runId).run().catch(() => {});
+    await appendSyncJobEvent(env.DB, runId, cancelled ? 'cancelled' : 'failed', cancelled ? 'cancelled' : 'error', message, 100, 0, 0, cancelled ? 'warning' : 'error').catch(() => {});
+    if (onProgress) await onProgress({ run_id: runId, percent: 100, stage: cancelled ? 'cancelled' : 'error', message, error: !cancelled, cancelled });
     throw error;
   }
 }
 
-function syncStreamResponse(env) {
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    start(controller) {
-      const send = (event, payload) => {
-        try { controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`)); }
-        catch { /* The browser may have closed the stream. */ }
-      };
-      const heartbeat = setInterval(() => {
-        try { controller.enqueue(encoder.encode(': keep-alive\n\n')); } catch { /* client disconnected */ }
-      }, 12000);
-      (async () => {
-        send('progress', { percent: 0, stage: 'prepare', message: 'Menyiapkan sinkronisasi…' });
-        const result = await runSync(env, progress => send('progress', progress));
-        send('complete', result);
-      })().catch(error => send('error', { error: text(error?.message ?? error, 1000) }))
-        .finally(() => { clearInterval(heartbeat); try { controller.close(); } catch { /* already closed */ } });
+async function processBackgroundSyncQueue(env, scheduledTime = Date.now()) {
+  // Keep the event table bounded. Delete at most 1,000 old entries per Cron run.
+  await env.DB.prepare(`DELETE FROM sync_job_events WHERE id IN (
+    SELECT id FROM sync_job_events WHERE created_at < datetime('now', '-60 days') ORDER BY id LIMIT 1000
+  )`).run();
+
+  // Mark a job as failed if a previous scheduled invocation was interrupted.
+  const staleJobs = await env.DB.prepare(`SELECT id FROM sync_runs
+    WHERE status = 'running' AND COALESCE(heartbeat_at, started_at) < datetime('now', '-20 minutes')`).all();
+  if (staleJobs.results?.length) {
+    await env.DB.prepare(`UPDATE sync_runs SET status = 'error', finished_at = CURRENT_TIMESTAMP,
+        progress_stage = 'error', progress_message = 'Background Worker tidak mengirim heartbeat selama lebih dari 20 menit.',
+        error_message = 'Pekerjaan dihentikan oleh batas eksekusi atau worker tidak aktif. Silakan ulangi pekerjaan.', heartbeat_at = CURRENT_TIMESTAMP
+      WHERE status = 'running' AND COALESCE(heartbeat_at, started_at) < datetime('now', '-20 minutes')`).run();
+    for (const stale of staleJobs.results) {
+      await appendSyncJobEvent(env.DB, stale.id, 'failed', 'error',
+        'Pekerjaan tidak mengirim heartbeat selama lebih dari 20 menit dan ditandai gagal. Pekerjaan dapat diulang dari dashboard.',
+        100, 0, 0, 'error');
     }
-  });
-  return new Response(stream, {
-    headers: {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache, no-transform',
-      'connection': 'keep-alive',
-      'x-accel-buffering': 'no'
+  }
+
+  const active = await env.DB.prepare(`SELECT id FROM sync_runs WHERE status = 'running' ORDER BY id ASC LIMIT 1`).first();
+  if (active) return { status: 'busy', run_id: Number(active.id) };
+
+  let queued = await env.DB.prepare(`SELECT id FROM sync_runs WHERE status = 'queued' ORDER BY id ASC LIMIT 1`).first();
+  if (!queued) {
+    const autoEnabled = (await appSetting(env.DB, 'auto_sync_enabled', '1')) !== '0';
+    const time = new Date(Number(scheduledTime) || Date.now());
+    if (autoEnabled && time.getUTCMinutes() % 10 === 0) {
+      const slot = time.toISOString().slice(0, 16);
+      await enqueueSyncJob(env.DB, 'automatic', slot);
+      queued = await env.DB.prepare(`SELECT id FROM sync_runs WHERE auto_sync_slot = ? AND status = 'queued'`).bind(slot).first();
     }
-  });
+  }
+  if (!queued) return { status: 'idle' };
+
+  const jobId = Number(queued.id);
+  const claim = await env.DB.prepare(`UPDATE sync_runs SET status = 'running', started_at = CURRENT_TIMESTAMP, heartbeat_at = CURRENT_TIMESTAMP,
+      cancel_requested = 0, progress_stage = 'prepare', progress_message = 'Pekerjaan diambil oleh Background Worker.'
+    WHERE id = ? AND status = 'queued'`).bind(jobId).run();
+  if (Number(claim.meta?.changes || 0) !== 1) return { status: 'claim_lost', run_id: jobId };
+
+  try {
+    await runSync(env, null, jobId);
+    return { status: 'completed', run_id: jobId };
+  } catch (error) {
+    console.error('[AnimeStream background sync]', jobId, error?.message ?? error);
+    return { status: error?.code === 'SYNC_CANCELLED' ? 'cancelled' : 'failed', run_id: jobId, error: text(error?.message ?? error, 500) };
+  }
 }
 
 function parseGenres(value) {
@@ -1677,7 +1753,65 @@ async function handleApi(request, env) {
   if (path === '/api/admin/sync' && method === 'POST') {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
-    return syncStreamResponse(env);
+    const queued = await enqueueSyncJob(env.DB, 'manual');
+    if (!queued) return json({ success: false, error: 'Gagal membuat pekerjaan sinkronisasi.' }, 500);
+    if (queued.reused) return json({ success: false, error: 'Masih ada pekerjaan sinkronisasi yang berjalan atau menunggu.', run_id: queued.run_id, status: queued.status }, 409);
+    return json({ success: true, run_id: queued.run_id, status: 'queued', message: 'Pekerjaan masuk antrean background. Dashboard dapat ditutup; Worker akan melanjutkan melalui Cron Trigger.' }, 202);
+  }
+
+  if (path === '/api/admin/sync/jobs' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const limit = Math.min(50, Math.max(5, Number(url.searchParams.get('limit') || 20)));
+    const rows = await env.DB.prepare(`SELECT id, started_at, queued_at, finished_at, status, trigger_source, progress_percent, progress_stage,
+      progress_message, progress_done, progress_total, videos_total, batches_total, anime_created, episodes_created, episodes_updated,
+      batches_created, batches_updated, metadata_updated, error_message, cancel_requested
+      FROM sync_runs ORDER BY id DESC LIMIT ?`).bind(limit).all();
+    const items = rows.results || [];
+    const activeJob = items.find(item => ['queued','running'].includes(item.status)) || null;
+    const eventRun = activeJob || items[0] || null;
+    let events = [];
+    if (eventRun) {
+      const eventRows = await env.DB.prepare(`SELECT id, event_type, stage, level, message, progress_percent, progress_done, progress_total, created_at
+        FROM sync_job_events WHERE run_id = ? ORDER BY id DESC LIMIT 40`).bind(eventRun.id).all();
+      events = (eventRows.results || []).reverse();
+    }
+    return json({ success: true, items, active_job: activeJob, events, next_poll_ms: activeJob ? 2500 : 10000 });
+  }
+
+  if (path.startsWith('/api/admin/sync/jobs/') && path.endsWith('/cancel') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const runId = Number(path.slice('/api/admin/sync/jobs/'.length, -'/cancel'.length));
+    if (!Number.isInteger(runId) || runId <= 0) return json({ success: false, error: 'ID pekerjaan tidak valid.' }, 400);
+    const job = await env.DB.prepare('SELECT id, status FROM sync_runs WHERE id = ?').bind(runId).first();
+    if (!job) return json({ success: false, error: 'Pekerjaan tidak ditemukan.' }, 404);
+    if (job.status === 'queued') {
+      await env.DB.prepare(`UPDATE sync_runs SET status = 'cancelled', cancel_requested = 1, finished_at = CURRENT_TIMESTAMP,
+        progress_stage = 'cancelled', progress_message = 'Pekerjaan dibatalkan sebelum dimulai.' WHERE id = ? AND status = 'queued'`).bind(runId).run();
+      await appendSyncJobEvent(env.DB, runId, 'cancelled', 'cancelled', 'Pekerjaan dibatalkan sebelum dimulai.', 0, 0, 0, 'warning');
+      return json({ success: true, message: 'Pekerjaan antrean dibatalkan.' });
+    }
+    if (job.status === 'running') {
+      await env.DB.prepare('UPDATE sync_runs SET cancel_requested = 1, progress_message = ?, heartbeat_at = CURRENT_TIMESTAMP WHERE id = ? AND status = ?')
+        .bind('Permintaan pembatalan diterima. Menunggu tahap aman berikutnya…', runId, 'running').run();
+      await appendSyncJobEvent(env.DB, runId, 'cancel_requested', 'cancelling', 'Permintaan pembatalan diterima.', 0, 0, 0, 'warning');
+      return json({ success: true, message: 'Permintaan pembatalan diterima.' });
+    }
+    return json({ success: false, error: 'Pekerjaan sudah selesai atau tidak dapat dibatalkan.' }, 409);
+  }
+
+  if (path.startsWith('/api/admin/sync/jobs/') && path.endsWith('/retry') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const runId = Number(path.slice('/api/admin/sync/jobs/'.length, -'/retry'.length));
+    if (!Number.isInteger(runId) || runId <= 0) return json({ success: false, error: 'ID pekerjaan tidak valid.' }, 400);
+    const job = await env.DB.prepare('SELECT id, status FROM sync_runs WHERE id = ?').bind(runId).first();
+    if (!job) return json({ success: false, error: 'Pekerjaan tidak ditemukan.' }, 404);
+    if (!['error','cancelled'].includes(job.status)) return json({ success: false, error: 'Hanya pekerjaan gagal atau dibatalkan yang dapat diulangi.' }, 409);
+    const queued = await enqueueSyncJob(env.DB, 'retry');
+    if (!queued || queued.reused) return json({ success: false, error: 'Ada pekerjaan lain yang masih aktif.' }, 409);
+    return json({ success: true, run_id: queued.run_id, status: 'queued', message: 'Pekerjaan ulang masuk antrean background.' }, 202);
   }
 
   if (path === '/api/admin/metadata-test' && method === 'POST') {
@@ -1798,11 +1932,10 @@ async function handleApi(request, env) {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
     await env.DB.prepare(`UPDATE anime SET metadata_status = 'pending', manual_metadata = 0, metadata_error = '' WHERE manual_metadata = 0 AND (metadata_status IN ('not_found', 'partial') OR poster_url = '')`).run();
-    const priority = await appSetting(env.DB, 'metadata_priority', 'kitsu,ann,tenrai,tmdb,mal,anilist,jikan');
-    const limit = Math.min(20, Math.max(1, Number(await appSetting(env.DB, 'metadata_per_sync', env.METADATA_PER_SYNC || '10')) || 10));
-    const updated = await enrichPendingMetadata(env, limit, priority);
-    const remaining = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE metadata_status = 'pending' AND manual_metadata = 0`).first();
-    return json({ success: true, updated, message: `${updated} metadata diperbarui. Sisa antrean: ${Number(remaining?.n || 0)} series.` });
+    const queued = await enqueueSyncJob(env.DB, 'metadata_retry');
+    if (!queued) return json({ success: false, error: 'Gagal membuat antrean metadata.' }, 500);
+    if (queued.reused) return json({ success: false, error: 'Masih ada pekerjaan yang berjalan atau menunggu.', run_id: queued.run_id, status: queued.status }, 409);
+    return json({ success: true, run_id: queued.run_id, status: 'queued', message: 'Metadata gagal dimasukkan kembali ke antrean. Background Worker akan memprosesnya pada sinkronisasi berikutnya.' }, 202);
   }
 
   return json({ success: false, error: 'Endpoint API tidak ditemukan.' }, 404);
@@ -1820,6 +1953,7 @@ export default {
       '/admin/login': '/admin/login.html',
       '/admin/dashboard': '/admin/dashboard.html',
       '/admin/sync': '/admin/sync.html',
+      '/admin/background': '/admin/background.html',
       '/admin/series': '/admin/series.html',
       '/admin/metadata': '/admin/metadata.html',
       '/admin/slider': '/admin/slider.html',
@@ -1836,11 +1970,9 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(_event, env, ctx) {
-    ctx.waitUntil((async () => {
-      const enabled = await appSetting(env.DB, 'auto_sync_enabled', '1');
-      if (enabled === '0') return;
-      await runSync(env);
-    })().catch(error => console.error('[AnimeStream scheduled sync]', error?.message ?? error)));
+  async scheduled(controller, env) {
+    // Cron runs every minute for the durable D1-backed job queue. Automatic library
+    // synchronization is still created only once every ten minutes (UTC).
+    await processBackgroundSyncQueue(env, controller?.scheduledTime || Date.now());
   }
 };

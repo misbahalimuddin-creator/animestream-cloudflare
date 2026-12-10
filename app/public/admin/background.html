@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Pekerjaan Background - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="admin-pending" data-admin-page="background">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav active" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.14.0</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pekerjaan Background</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">LIBRARY CONNECTION</span><h1>Pekerjaan Background</h1><p>Monitor antrean sinkronisasi, progres yang berjalan, log, pembatalan, dan pengulangan pekerjaan.</p></div></section>
+        <div class="dashboard page-dashboard">
+          <section class="admin-panel active" id="panel-background">
+            <div class="admin-card"><div class="provider-health-heading"><div><h2>Monitor Pekerjaan</h2><p>Data diperbarui otomatis setiap 2,5 detik ketika ada pekerjaan aktif.</p></div><button class="button secondary" id="sync-jobs-refresh" type="button">↻ Segarkan</button></div><div id="sync-jobs-list" class="sync-jobs-list"><p class="muted">Memuat antrean…</p></div></div>
+            <div class="admin-card"><h3>Log pekerjaan</h3><p>Riwayat tahap sinkronisasi terakhir, termasuk pesan dan kesalahan.</p><div id="sync-job-events" class="sync-job-events"><p class="muted">Memuat log…</p></div></div>
+            <div class="admin-card"><h3>Bagaimana background berjalan?</h3><div class="feature-list"><span>✓ Pekerjaan disimpan di Cloudflare D1</span><span>✓ Cron Worker mengambil antrean setiap menit</span><span>✓ Progress dan log tersimpan meskipun browser ditutup</span><span>✓ Sinkronisasi otomatis tetap dijalankan setiap 10 menit</span><span>✓ Pekerjaan gagal dapat diulang dari dashboard</span></div><p class="form-note">Satu pekerjaan sinkronisasi diproses pada satu waktu untuk menghindari penulisan data yang saling bertabrakan.</p></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js" defer></script>
+</body>
+</html>

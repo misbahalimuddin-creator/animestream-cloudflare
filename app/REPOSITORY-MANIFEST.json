@@ -1,15 +1,17 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
   "database_name": "animestream-db",
   "database_binding": "DB",
-  "new_migration": "0010_synopsis_translation.sql",
+  "new_migration": "0011_background_sync_jobs.sql",
   "workers_ai_binding": "AI",
   "workers_ai_model": "@cf/zai-org/glm-4.7-flash",
   "zip_layout": "project contents at archive root; upload contents into permanent repository app/ folder",
   "workers_ai_model_provider": "Z.ai",
-  "synopsis_translation_language": "Indonesian"
+  "synopsis_translation_language": "Indonesian",
+  "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
+  "background_dashboard": "/admin/background"
 }

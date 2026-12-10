@@ -62,3 +62,25 @@ body.admin-pending .admin-layout{visibility:hidden}
 .ads-slot-grid small{font-size:10px;color:#8596ad;line-height:1.45}
 .ads-form-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){.ads-slot-grid{grid-template-columns:1fr}.ads-form-actions .button{width:100%}.settings-subheading{grid-column:auto}}
+
+
+/* v1.14.0: durable background sync queue and task monitor */
+.sync-jobs-list{display:grid;gap:11px;margin-top:13px}
+.sync-job-card{border:1px solid #354052;background:#171f2b;border-radius:7px;padding:13px;display:grid;gap:9px;min-width:0}
+.sync-job-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sync-job-title{font-size:12px;font-weight:800;color:#eef4fc;overflow-wrap:anywhere}
+.sync-job-meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#91a2b8;font-size:10px}
+.sync-job-message{color:#b7c5d7;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.sync-job-progress{height:9px;border-radius:20px;background:#303b4c;overflow:hidden}
+.sync-job-progress span{height:100%;display:block;background:linear-gradient(90deg,#0c70de,#42c7ff);border-radius:20px;transition:width .25s ease}
+.sync-job-actions{display:flex;gap:7px;flex-wrap:wrap}
+.sync-job-actions .button{font-size:10px;padding:7px 10px}
+.sync-job-events{display:grid;gap:0;margin-top:10px;max-height:360px;overflow:auto}
+.sync-job-event{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:9px 2px;border-bottom:1px solid #303b4c;font-size:10px}
+.sync-job-event time{color:#7f91a8;font-variant-numeric:tabular-nums}
+.sync-job-event p{margin:0;color:#c2cede;line-height:1.5;overflow-wrap:anywhere}
+.sync-job-event small{display:block;color:#7f91a8;margin-top:3px}
+.sync-events-heading{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.sync-events-heading h4{margin:0;color:#dce5f2;font-size:12px}
+.sync-job-empty{border:1px dashed #3a4658;border-radius:6px;padding:19px;text-align:center;color:#8697ad;font-size:11px}
+@media(max-width:650px){.sync-job-head{flex-direction:column}.sync-job-actions .button{flex:1}.sync-job-event{grid-template-columns:1fr;gap:3px}.background-job-panel .provider-health-heading{align-items:flex-start;flex-direction:column}.background-job-panel .provider-health-heading a{width:100%;text-align:center}}

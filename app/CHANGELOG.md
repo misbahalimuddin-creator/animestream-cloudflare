@@ -1,5 +1,14 @@
 # Changelog AnimeStream AutoSite
 
+## v1.14.0
+- Menambahkan antrean sinkronisasi background persisten berbasis Cloudflare D1; pekerjaan tetap diproses setelah halaman admin ditutup.
+- Menambahkan halaman Admin → Pekerjaan Background dengan status antrean, progres, tahap, jumlah item, log aktivitas, pembatalan, dan pengulangan pekerjaan gagal.
+- Mengubah sinkronisasi manual menjadi enqueue job; Cron Trigger mengambil satu pekerjaan setiap menit.
+- Mempertahankan sinkronisasi otomatis setiap 10 menit (UTC) melalui pemeriksaan slot di scheduled handler.
+- Menyimpan event progress dan heartbeat ke D1 serta menandai pekerjaan yang berhenti tanpa heartbeat lebih dari 20 menit sebagai gagal.
+- Mengubah tindakan Ulangi Metadata Gagal menjadi pekerjaan background agar tidak menahan request admin.
+- Menambahkan migration D1 `0011_background_sync_jobs.sql`; database lama tetap digunakan.
+
 ## v1.13.0
 - Sinopsis metadata diterjemahkan otomatis ke Bahasa Indonesia menggunakan Cloudflare Workers AI model `@cf/zai-org/glm-4.7-flash`, yang mendukung lebih dari 100 bahasa termasuk Bahasa Indonesia.
 - Mempertahankan sinopsis asli pada kolom `synopsis_original`; terjemahan gagal tidak mengganti teks asli.
