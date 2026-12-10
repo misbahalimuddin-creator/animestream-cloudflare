@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Kelola Series - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="admin-pending" data-admin-page="series">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav active" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.10.0</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Kelola Series</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">CATALOG MANAGER</span><h1>Kelola Series</h1><p>Cari dan kelola metadata, poster, banner, trailer, serta season series.</p></div></section>
+        <div class="dashboard page-dashboard">
+          <section class="admin-panel active" id="panel-series">
+<div class="panel-heading"><div><span class="eyebrow">CATALOG MANAGER</span><h2>Kelola Series Anime</h2><p>Ubah metadata, poster, banner, trailer, dan sinopsis secara manual atau cari ulang dari tujuh sumber metadata.</p></div></div>
+<div class="admin-card"><div class="series-toolbar"><input id="series-search" placeholder="Cari judul series..." type="search"/><button class="button secondary" id="series-search-button">Cari</button><button class="button secondary" id="series-reload-button">Segarkan</button></div><div class="series-list" id="series-list"><p class="muted">Hubungkan admin untuk memuat daftar series.</p></div></div>
+<div class="admin-card hidden" id="series-editor"><div class="editor-heading"><div><span class="eyebrow">SERIES EDITOR</span><h3 id="editor-title">Edit Series</h3></div><button class="button secondary" id="editor-close">Tutup</button></div><form class="editor-grid" id="series-form">
+<input id="edit-slug" type="hidden"/>
+<label>Judul Series<input id="edit-title" maxlength="240"/></label>
+<label>Status<input id="edit-status" maxlength="60"/></label>
+<label>Rating (0-10)<input id="edit-score" max="10" min="0" step="0.1" type="number"/></label>
+<label>Tahun<input id="edit-year" max="2100" min="1900" type="number"/></label>
+<label class="wide">Poster URL<input id="edit-poster" placeholder="https://..." type="url"/></label>
+<label class="wide">Banner / Cover URL<input id="edit-cover" placeholder="https://..." type="url"/></label>
+<label class="wide">Trailer URL<input id="edit-trailer" placeholder="https://youtube.com/watch?v=..." type="url"/></label>
+<label class="wide">Genre (pisahkan dengan koma)<input id="edit-genres" placeholder="Action, Adventure, Fantasy"/></label>
+<label class="wide">Sinopsis<textarea id="edit-synopsis" rows="5"></textarea></label>
+<div class="editor-actions wide"><button class="button primary" type="submit">Simpan Perubahan</button><button class="button secondary" id="refresh-series-metadata" type="button">Cari Ulang Semua Sumber Aktif</button></div>
+<div class="message wide" id="series-edit-message"></div>
+</form></div>
+</section>
+        </div>
+        <footer>AnimeStream AutoSite v1.10.0 · Cloudflare Workers + D1</footer>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js" defer></script>
+</body>
+</html>
