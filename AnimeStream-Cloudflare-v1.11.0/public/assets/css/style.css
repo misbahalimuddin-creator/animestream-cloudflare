@@ -1,0 +1,263 @@
+:root{--blue:#0c70de;--blue-dark:#075cb8;--purple:#694ba1;--page:#eef0f2;--panel:#fff;--panel-soft:#f6f7f9;--text:#222;--muted:#737b87;--line:#e4e7eb;--header:#101116;--shadow:0 2px 9px rgba(0,0,0,.08);--radius:3px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--page);color:var(--text);font:14px/1.5 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none;transition:color .15s ease}a:hover{color:var(--blue)}button,input,select{font:inherit}button{cursor:pointer}.top-header{height:60px;background:var(--header);color:#fff}.header-inner{max-width:1220px;height:60px;margin:auto;padding:0 20px;display:flex;align-items:center;gap:32px}.brand,.footer-brand{display:inline-flex;align-items:center;white-space:nowrap;font-size:24px;font-weight:900;font-style:italic;letter-spacing:-1.5px;color:#f8f8fb;text-shadow:0 1px 0 #333}.brand b,.footer-brand b{color:#38c9ff;margin-left:2px}.header-search{width:min(350px,42vw);height:35px;display:flex;background:#fff;border:1px solid #cbd0d7;border-radius:3px;overflow:hidden}.header-search input{width:100%;min-width:0;border:0;outline:0;padding:7px 12px;color:#333;background:transparent}.header-search button{width:42px;border:0;background:#fff;color:#777;font-size:25px;line-height:1}.header-actions{margin-left:auto;display:flex;align-items:center;gap:12px}.theme-toggle{display:flex;align-items:center;gap:7px;background:transparent;border:0;color:#cbd1d9;font-size:11px}.theme-toggle span{font-size:20px;color:#7abaff}.mobile-menu{display:none;background:transparent;color:#fff;border:0;font-size:22px}.main-nav{background:var(--blue);color:#fff}.nav-inner{max-width:1220px;margin:auto;padding:0 20px;display:flex;align-items:center;min-height:46px;gap:4px}.nav-inner>a{display:block;padding:12px 13px;line-height:22px;color:#fff}.nav-inner>a:hover,.nav-inner>a.active{background:rgba(0,0,0,.2);color:#fff}.nav-inner .surprise-link{margin-left:auto;background:rgba(0,0,0,.24);font-size:12px;padding:7px 13px;line-height:18px;border-radius:2px}
+.site-layout{max-width:1220px;margin:15px auto 30px;padding:0 20px;display:grid;grid-template-columns:minmax(0,2.45fr) minmax(260px,1fr);gap:14px;align-items:start}.main-content{min-width:0}.sidebar{min-width:0}.loading-panel{min-height:200px;background:var(--panel);display:flex;gap:12px;align-items:center;justify-content:center;color:var(--muted);box-shadow:var(--shadow)}.spinner{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.section-box{background:var(--panel);margin-bottom:15px;box-shadow:var(--shadow);overflow:hidden}.section-heading{min-height:36px;padding:7px 13px;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:space-between}.section-heading.purple{background:var(--purple)}.section-heading.blue{background:var(--blue)}.section-heading a{color:#fff;font-size:10px;text-transform:uppercase;padding:3px 7px;background:rgba(0,0,0,.2);border-radius:2px}.section-body{padding:11px}.featured-wrap{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px;margin-bottom:15px;min-height:280px}.featured-main{position:relative;min-height:280px;overflow:hidden;background:#101827 url('/assets/images/pattern.png') center/cover no-repeat;color:#fff}.featured-main:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,10,20,.94) 0%,rgba(5,10,20,.76) 58%,rgba(5,10,20,.2) 100%)}.featured-main .featured-inner{position:relative;z-index:1;height:100%;min-height:280px;display:flex;align-items:center;padding:25px 25px;gap:20px}.featured-copy{flex:1;min-width:0}.featured-copy h1{font-size:22px;line-height:1.2;margin:0 0 7px;text-transform:uppercase}.featured-meta{color:#ffd34d;font-size:12px;margin-bottom:7px}.featured-copy p{font-size:13px;color:#e1e5ed;max-width:470px;max-height:80px;overflow:hidden;margin:8px 0}.featured-score{display:inline-block;background:#f0c52e;color:#171717;font-weight:bold;border-radius:50%;padding:8px 7px;margin-bottom:8px}.featured-poster{width:115px;height:166px;flex:none;object-fit:cover;border:3px solid rgba(255,255,255,.2);box-shadow:0 5px 20px #0008}.featured-link{display:inline-block;margin-top:8px;background:var(--blue);color:#fff;padding:8px 13px;border-radius:2px;font-weight:bold;font-size:12px}.featured-link:hover{color:#fff;background:var(--blue-dark)}.featured-side{position:relative;min-height:280px;background:#101116;overflow:hidden;color:#fff}.featured-side img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;opacity:.68}.featured-side:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.88),transparent 72%)}.featured-side div{position:absolute;z-index:1;bottom:14px;left:12px;right:12px;font-size:13px;font-weight:bold;text-transform:uppercase}
+.card-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 10px}.anime-card{min-width:0;text-align:center}.poster-wrap{position:relative;width:100%;aspect-ratio: .70;background:#252a34;overflow:hidden;border-radius:2px}.poster-wrap img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .2s ease}.anime-card:hover .poster-wrap img{transform:scale(1.045)}.poster-wrap:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.72));pointer-events:none}.poster-tag{position:absolute;z-index:2;top:5px;right:5px;padding:2px 5px;background:var(--blue);color:#fff;border-radius:2px;font-size:10px;font-weight:bold}.poster-episode{position:absolute;z-index:2;bottom:5px;left:6px;color:#fff;font-size:11px;text-shadow:0 1px 3px #000}.anime-card-title{height:38px;overflow:hidden;padding:6px 3px 0;font-size:12px;line-height:1.25}.anime-card-title a{color:var(--text)}.anime-card-title a:hover{color:var(--blue)}.empty-state{padding:30px 18px;text-align:center;color:var(--muted);background:var(--panel)}.empty-state strong{display:block;font-size:16px;color:var(--text);margin-bottom:6px}.muted{color:var(--muted)}
+.side-box{background:var(--panel);margin-bottom:15px;box-shadow:var(--shadow)}.side-box h3{font-size:14px;font-weight:700;margin:0;padding:10px 13px;border-bottom:1px solid var(--line)}.filter-box form{padding:10px 11px}.filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.filter-grid select{width:100%;min-width:0;border:0;background:var(--panel-soft);color:var(--text);padding:8px 7px;font-size:11px;border-radius:2px}.primary-button{background:var(--blue);color:#fff;border:0;padding:9px 12px;font-size:12px;font-weight:bold;border-radius:2px}.primary-button:hover{background:var(--blue-dark)}.full-button{width:100%;margin-top:8px}.info-box p{padding:0 13px 10px;font-size:12px;line-height:1.6;margin:10px 0 0;color:var(--muted)}.popular-list{padding:0}.popular-item{display:grid;grid-template-columns:25px 48px 1fr;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);min-height:74px}.popular-item:last-child{border-bottom:0}.popular-rank{height:25px;display:grid;place-items:center;border:1px solid #b5c5d8;color:var(--blue);font-size:12px}.popular-item img{width:48px;height:57px;object-fit:cover}.popular-item strong{display:block;font-size:12px;line-height:1.3;margin-bottom:3px}.popular-item small{display:block;color:var(--muted);font-size:10px}.side-loading{padding:16px;color:var(--muted);font-size:12px}.genre-cloud{padding:9px;display:flex;flex-wrap:wrap;gap:5px}.genre-cloud a{border:1px solid var(--line);padding:4px 7px;font-size:11px;background:var(--panel-soft)}.genre-cloud a:hover{background:var(--blue);color:#fff;border-color:var(--blue)}
+.page-title{background:var(--panel);padding:12px 15px;margin-bottom:12px;border-left:3px solid var(--blue);box-shadow:var(--shadow)}.page-title h1{margin:0;font-size:20px}.page-title p{margin:4px 0 0;color:var(--muted);font-size:12px}.anime-detail{background:var(--panel);box-shadow:var(--shadow);margin-bottom:15px;overflow:hidden}.detail-banner{position:relative;min-height:300px;background:#0c1424 center/cover no-repeat;color:#fff}.detail-banner:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,12,20,.97),rgba(8,12,20,.82) 60%,rgba(8,12,20,.35))}.detail-info{position:relative;z-index:1;display:flex;gap:20px;padding:23px;align-items:flex-start}.detail-poster{width:170px;height:240px;object-fit:cover;flex:none;border:3px solid rgba(255,255,255,.18)}.detail-text{min-width:0}.detail-text h1{margin:0 0 8px;font-size:24px;line-height:1.2}.detail-text .alt-title{font-size:12px;color:#cbd3e2;margin-bottom:8px}.detail-score{color:#ffd34d;font-weight:bold;margin-bottom:8px}.detail-text .synopsis{max-width:690px;color:#d6dce7;font-size:13px;margin:8px 0 12px}.detail-meta{display:flex;flex-wrap:wrap;gap:6px}.detail-meta span{font-size:11px;background:#ffffff1b;border:1px solid #ffffff25;padding:4px 7px;border-radius:2px}.genre-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.genre-pills span{font-size:11px;color:#fff;background:#0c70de;padding:3px 7px;border-radius:2px}.episode-list{list-style:none;margin:0;padding:0}.episode-list li{border-bottom:1px solid var(--line)}.episode-list li:last-child{border-bottom:0}.episode-list a{padding:10px 13px;display:flex;align-items:center;gap:12px}.episode-num{width:60px;flex:none;color:var(--blue);font-weight:bold;font-size:12px}.episode-name{flex:1;font-size:13px}.episode-date{font-size:11px;color:var(--muted)}.watch-shell{background:#101116;padding:12px;box-shadow:var(--shadow);margin-bottom:15px}.watch-head{color:#fff;padding:5px 2px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}.watch-head h1{font-size:18px;margin:0}.player-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000}.player-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.watch-controls{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}.watch-controls a{display:inline-block;padding:8px 10px;background:var(--blue);color:#fff;font-size:12px;border-radius:2px}.watch-controls a.secondary{background:#383c46}.watch-description{background:var(--panel);padding:13px;margin-bottom:15px;box-shadow:var(--shadow)}.quality-label{color:#c8d1df;font-size:12px;margin-right:3px}.batch-list{display:grid;gap:9px}.batch-row{background:var(--panel);padding:12px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:15px}.batch-row strong{font-size:13px}.batch-row a{background:var(--blue);color:#fff;padding:7px 12px;font-size:11px;border-radius:2px;white-space:nowrap}.result-count{font-size:12px;color:var(--muted);padding:0 2px 9px}.site-footer{background:#111319;color:#aab0bc;padding:20px}.footer-inner{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:15px;font-size:11px}.footer-brand{font-size:17px}.toast{position:fixed;left:50%;bottom:20px;z-index:100;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#171a22;color:#fff;padding:10px 16px;border-radius:4px;box-shadow:var(--shadow);transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}
+/* Light/dark palette. The first launch defaults to the dark appearance shown in the reference preview. */
+body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--muted:#a0a5b1;--line:#343744;--shadow:0 2px 10px rgba(0,0,0,.22)}body.dark .brand{color:#fff}body.dark .side-box h3{color:#f1f2f5}body.dark .popular-item img{background:#30333c}body.dark .anime-card-title a{color:#e9ebf0}body.dark .page-title{border-color:var(--blue)}body.dark .detail-banner{background-color:#101116}body.dark .header-search{border-color:#41434c}body.dark .header-search input{background:#22242d;color:#fff}body.dark .header-search button{background:#22242d;color:#cdd2dc}body.dark .header-search input::placeholder{color:#9298a5}
+@media(max-width:1000px){.site-layout{grid-template-columns:minmax(0,1fr) 270px}.card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.featured-wrap{grid-template-columns:minmax(0,1fr) 150px}.featured-side{min-height:260px}.featured-main,.featured-main .featured-inner{min-height:260px}}
+@media(max-width:760px){.header-inner{padding:0 13px;gap:15px}.brand{font-size:20px}.header-search{flex:1;width:auto;margin-left:3px}.theme-toggle small{display:none}.mobile-menu{display:block}.nav-inner{display:none;padding:5px 12px 10px;align-items:stretch;flex-direction:column;gap:0}.main-nav.open .nav-inner{display:flex}.nav-inner>a{padding:9px 12px;border-bottom:1px solid #ffffff20}.nav-inner .surprise-link{margin:7px 0 0}.site-layout{display:block;padding:0 12px;margin-top:12px}.sidebar{margin-top:14px}.featured-wrap{grid-template-columns:1fr}.featured-side{display:none}.featured-main,.featured-main .featured-inner{min-height:245px}.featured-main .featured-inner{padding:18px}.featured-copy h1{font-size:19px}.featured-poster{width:92px;height:135px}.card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}.detail-info{padding:16px;gap:13px}.detail-poster{width:115px;height:166px}.detail-text h1{font-size:19px}.detail-text .synopsis{max-height:95px;overflow:hidden}.episode-date{display:none}.footer-inner{flex-direction:column;align-items:flex-start}.sidebar{display:grid;grid-template-columns:1fr 1fr;gap:10px}.side-box{margin:0}.popular-box,.genres-box{grid-column:span 2}}
+@media(max-width:440px){.header-inner{gap:9px}.brand{font-size:17px}.header-search{height:32px}.header-search input{font-size:12px;padding:5px 7px}.header-search button{width:31px}.card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.featured-main .featured-inner{gap:10px}.featured-poster{width:78px;height:116px}.featured-copy h1{font-size:17px}.featured-copy p{font-size:12px}.sidebar{display:block}.side-box{margin-bottom:10px}.popular-box,.genres-box{grid-column:auto}.detail-info{display:block}.detail-poster{float:left;width:100px;height:145px;margin:0 13px 8px 0}.detail-text h1{font-size:18px}.detail-text .synopsis{max-height:125px}.detail-meta{clear:both;padding-top:9px}.detail-banner{min-height:0}.watch-head{align-items:flex-start;flex-direction:column}.batch-row{align-items:flex-start;flex-direction:column}.batch-row a{align-self:flex-start}}
+
+
+/* AnimeStream WordPress-style single-series layout (ported to the standalone frontend). */
+.wp-series-detail{border:1px solid var(--line)}
+.wp-series-detail .detail-banner{min-height:310px;background-position:center;background-size:cover}
+.wp-series-detail .detail-banner:before{background:linear-gradient(90deg,rgba(10,13,20,.97),rgba(10,13,20,.86) 58%,rgba(10,13,20,.48))}
+.wp-series-detail .detail-info{gap:22px;padding:25px;align-items:center}
+.wp-series-detail .detail-poster{width:180px;height:255px;object-fit:cover;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.wp-series-detail .detail-text h1{font-size:27px;margin-bottom:7px}
+.series-kicker{font-size:10px;letter-spacing:2px;color:#68c7ff;font-weight:800;margin-bottom:7px}
+.meta-source{background:rgba(255,255,255,.1)!important;color:#d7e7f8!important}
+.series-action-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.trailer-button{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.series-info-strip{display:flex;gap:20px;flex-wrap:wrap;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px;font-size:11px;color:var(--muted)}
+.series-info-strip b{color:var(--text);margin-right:4px}
+.series-episodes-box{margin-top:14px}
+.series-episode-total{font-size:11px;opacity:.85}
+.season-tabs{display:flex;gap:7px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.season-tab{border:1px solid var(--line);background:var(--panel-soft);color:var(--text);padding:7px 12px;border-radius:2px;font-size:12px;cursor:pointer}
+.season-tab.active,.season-tab:hover{background:var(--blue);border-color:var(--blue);color:#fff}
+.season-panel{display:none}
+.season-panel.active{display:block}
+.season-panel-heading{display:flex;align-items:center;justify-content:space-between;padding:10px 15px;background:var(--panel-soft);border-bottom:1px solid var(--line);font-size:13px}
+.season-panel-heading span{color:var(--muted);font-size:11px}
+.series-episode-table{margin:0 14px 14px;background:var(--panel);border:1px solid var(--line)}
+.series-episode-head{display:grid;grid-template-columns:20% 1fr 18%;gap:8px;padding:9px 13px;border-bottom:1px solid var(--line);font-weight:700;color:var(--muted);font-size:11px}
+.episode-list{list-style:none;padding:0;margin:0;max-height:500px;overflow:auto}
+.episode-list li{border-bottom:1px solid var(--line)}
+.episode-list li:last-child{border-bottom:0}
+.episode-list a{display:grid;grid-template-columns:20% 1fr 18%;gap:8px;padding:11px 13px;align-items:center;color:var(--text);text-decoration:none}
+.episode-list a:hover{background:var(--blue);color:#fff}
+.episode-num{color:var(--blue);font-weight:700;font-size:12px}
+.episode-list a:hover .episode-num,.episode-list a:hover .episode-date{color:#fff}
+.episode-name{font-size:12px}
+.episode-date{font-size:11px;color:var(--muted);text-align:right}
+@media(max-width:760px){.wp-series-detail .detail-info{padding:16px;gap:13px}.wp-series-detail .detail-poster{width:125px;height:180px}.wp-series-detail .detail-text h1{font-size:20px}.series-info-strip{gap:8px 14px}.series-episode-table{margin:0 8px 9px}.series-episode-head,.episode-list a{grid-template-columns:25% 1fr}.series-episode-head span:last-child,.episode-date{display:none}}
+@media(max-width:440px){.wp-series-detail .detail-info{display:block}.wp-series-detail .detail-poster{float:left;width:100px;height:145px;margin:0 13px 8px 0}.wp-series-detail .detail-text h1{font-size:18px}.wp-series-detail .detail-meta{clear:both;padding-top:10px}.wp-series-detail .synopsis{max-height:125px;overflow:auto}.series-info-strip{display:grid;grid-template-columns:1fr 1fr}.series-episode-head,.episode-list a{grid-template-columns:27% 1fr}.episode-name{font-size:11px}.season-tab{padding:6px 9px;font-size:11px}}
+
+.series-source-links{display:flex;gap:6px;margin-top:9px}.series-source-links a{font-size:10px;text-decoration:none;color:#fff;background:#26364c;border:1px solid #52637a;border-radius:2px;padding:3px 7px}.series-source-links a:hover{background:#0c70de;border-color:#0c70de}
+.brand img{display:block;max-width:min(250px,30vw);max-height:40px;width:auto;height:auto;object-fit:contain}.footer-brand img{display:block;max-width:170px;max-height:32px;width:auto;height:auto;object-fit:contain}.brand span,.brand b{display:inline-block}
+
+/* v1.5 metadata provider attribution */
+.footer-inner{flex-wrap:wrap}.tmdb-attribution{display:flex;align-items:center;gap:7px;flex-basis:100%;font-size:10px;color:#7f8b9e}.tmdb-attribution img{width:48px;height:auto;max-height:15px;object-fit:contain}
+
+/* v1.8.0 editable homepage hero slider */
+.hero-slider{position:relative;height:320px;margin:0 0 15px;overflow:hidden;background:#101722;color:#fff;box-shadow:var(--shadow);isolation:isolate}
+.hero-slider-stage{position:absolute;inset:0}
+.hero-slide{position:absolute;inset:0;display:flex;align-items:center;gap:24px;padding:28px 52px 42px;opacity:0;transform:translateX(12px);pointer-events:none;transition:opacity .45s ease,transform .45s ease;z-index:0}
+.hero-slide.active{opacity:1;transform:translateX(0);pointer-events:auto;z-index:1}
+.hero-slide-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;filter:blur(1px);transform:scale(1.025)}
+.hero-slide-overlay{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,10,18,.97) 0%,rgba(5,10,18,.86) 47%,rgba(5,10,18,.35) 100%),linear-gradient(0deg,rgba(5,10,18,.45),transparent 45%);z-index:-1}
+.hero-slide-content{position:relative;z-index:2;max-width:calc(100% - 190px);min-width:0}
+.hero-slide-eyebrow{display:inline-block;color:#ffd34d;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px}
+.hero-slide-content h1{font-size:25px;line-height:1.18;text-transform:uppercase;margin:0 0 9px;max-width:720px;text-shadow:0 2px 4px #0008}
+.hero-slide-content p{font-size:13px;line-height:1.55;color:#e1e7f0;max-width:650px;max-height:76px;overflow:hidden;margin:0 0 13px}
+.hero-slide-button{display:inline-flex;align-items:center;background:var(--blue);color:#fff;padding:9px 15px;font-size:12px;font-weight:700;border-radius:2px;text-decoration:none}
+.hero-slide-button:hover{background:var(--blue-dark);color:#fff}
+.hero-slide-poster{position:relative;z-index:2;flex:none;width:126px;height:180px;object-fit:cover;border:3px solid rgba(255,255,255,.45);box-shadow:0 8px 24px #0008}
+.hero-slider-arrow{position:absolute;z-index:4;top:50%;transform:translateY(-50%);width:34px;height:44px;border:0;border-radius:2px;background:rgba(7,13,23,.62);color:#fff;font-size:30px;line-height:1;display:grid;place-items:center}
+.hero-slider-arrow:hover{background:var(--blue)}
+.hero-slider-arrow.prev{left:9px}.hero-slider-arrow.next{right:9px}
+.hero-slider-footer{position:absolute;z-index:5;left:52px;right:52px;bottom:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.hero-slider-dots{display:flex;gap:6px;pointer-events:auto}
+.hero-slider-dot{width:19px;height:4px;border:0;padding:0;background:rgba(255,255,255,.42);border-radius:4px;cursor:pointer;transition:width .2s,background .2s}
+.hero-slider-dot.active{width:34px;background:#fff}
+.hero-slider-counter{font-size:10px;color:#d5deeb;letter-spacing:1px}.hero-slider-counter b{color:#fff;font-size:12px}
+@media(max-width:1000px){.hero-slider{height:290px}.hero-slide{padding-left:45px;padding-right:45px}.hero-slide-content h1{font-size:22px}.hero-slide-poster{width:110px;height:158px}.hero-slider-footer{left:45px;right:45px}}
+@media(max-width:760px){.hero-slider{height:255px}.hero-slide{padding:20px 42px 40px;gap:12px}.hero-slide-content{max-width:calc(100% - 95px)}.hero-slide-content h1{font-size:18px}.hero-slide-content p{font-size:11px;max-height:68px}.hero-slide-poster{width:82px;height:122px;border-width:2px}.hero-slider-footer{left:42px;right:42px;bottom:10px}.hero-slider-arrow{width:28px;height:38px;font-size:25px}.hero-slider-arrow.prev{left:5px}.hero-slider-arrow.next{right:5px}}
+@media(max-width:440px){.hero-slider{height:235px}.hero-slide{padding:17px 34px 37px;gap:8px}.hero-slide-content{max-width:calc(100% - 72px)}.hero-slide-content h1{font-size:15px}.hero-slide-content p{font-size:10px;max-height:61px;line-height:1.4}.hero-slide-eyebrow{font-size:8px;margin-bottom:5px}.hero-slide-poster{width:68px;height:102px}.hero-slide-button{padding:7px 9px;font-size:10px}.hero-slider-footer{left:34px;right:34px}}
+
+
+/* v1.10.0: AnimeStream theme options, compact footer, responsive layout, and Ads Management slots */
+.section-heading.purple{background:var(--hot-series-color,#694ba1)}
+.footer-inner{display:flex;justify-content:center;align-items:center;min-height:58px}
+.footer-brand{display:inline-flex;align-items:center;gap:12px;font-size:16px;font-style:normal;letter-spacing:0;text-shadow:none;color:#f4f7fb;white-space:normal}
+.footer-brand:hover{color:#fff}
+.footer-logo{display:block;width:auto;height:auto;max-width:180px;max-height:42px;object-fit:contain}
+.footer-site-name{font-size:14px;font-weight:700;letter-spacing:.2px}
+.site-footer{padding:14px 16px}
+.theme-layout-two .top-header{height:68px;border-bottom:3px solid var(--blue)}
+.theme-layout-two .header-inner{height:68px}
+.theme-layout-two .main-nav{background:#101820;border-bottom:2px solid var(--blue)}
+.theme-layout-two .nav-inner>a.active,.theme-layout-two .nav-inner>a:hover{background:var(--blue)}
+.theme-layout-two .hero-slider{border-radius:5px}
+.theme-layout-two .section-box{border-radius:4px}
+.latest-style-2 .anime-card{background:var(--panel);border:1px solid var(--line);padding:5px;border-radius:4px}
+.latest-style-2 .anime-card-title{text-align:left;height:auto;min-height:38px}
+.latest-style-3 .poster-wrap{border-radius:9px}
+.latest-style-3 .anime-card{padding:3px}
+.latest-style-4 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.latest-style-4 .anime-card{display:grid;grid-template-columns:95px minmax(0,1fr);gap:9px;text-align:left;align-items:center;background:var(--panel-soft);padding:7px}
+.latest-style-4 .poster-wrap{width:95px;aspect-ratio:.72;grid-row:span 2}
+.latest-style-4 .anime-card-title{height:auto;align-self:end;text-align:left;font-weight:700}
+.latest-style-5 .poster-wrap img{transition:transform .25s,filter .25s}
+.latest-style-5 .anime-card:hover .poster-wrap img{filter:brightness(.78);transform:scale(1.06)}
+.latest-style-6 .poster-tag{left:5px;right:auto;top:5px}
+.latest-style-6 .anime-card-title{text-align:left;padding-left:1px;font-weight:600}
+.latest-style-7 .anime-card{border:1px solid var(--line);background:var(--panel);padding:4px;border-radius:3px}
+.latest-style-7 .poster-wrap{border-radius:0}
+.latest-style-8 .poster-wrap{aspect-ratio:1/1.08}
+.latest-style-8 .poster-wrap img{object-position:center 20%}
+.latest-style-9 .card-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.latest-style-9 .anime-card-title{font-size:10px;height:30px}
+.ad-slot{position:relative;z-index:2;max-width:100%;min-width:0;overflow:hidden;margin:0 0 14px;text-align:center}
+.ad-slot[hidden],.ad-floating[hidden]{display:none!important}
+.ad-slot-inner{max-width:100%;overflow-x:auto;overflow-y:hidden}
+.ad-slot-inner img,.ad-slot-inner iframe{max-width:100%;height:auto}
+.ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 15px}
+.ad-home-hot,.ad-home-latest,.ad-reader-top,.ad-reader-bottom{padding:0 1px}
+.ad-player-overlay{position:absolute;z-index:30;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:20px;color:#fff}
+.ad-player-overlay:empty{display:none}
+.ad-player-overlay .ad-slot-inner{max-width:min(95%,720px);max-height:90%;overflow:auto}
+.ad-close-inline,.ad-close{position:absolute;z-index:40;top:6px;right:6px;border:0;border-radius:3px;width:28px;height:28px;background:rgba(0,0,0,.75);color:#fff;font-size:22px;line-height:1;cursor:pointer}
+#ads-floating-layer{position:relative;z-index:9990}
+.ad-floating{position:fixed;z-index:9990;max-width:min(320px,28vw);max-height:70vh;overflow:auto;background:rgba(0,0,0,.7);padding:28px 6px 6px;color:#fff;box-shadow:0 4px 22px #0005}
+.ad-floating .ad-slot-inner{max-width:100%;overflow:auto}
+.ad-floating img,.ad-floating iframe{max-width:100%}
+.ad-float-center{inset:0;max-width:none;max-height:none;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.66);padding:40px}
+.ad-float-center .ad-slot-inner{max-width:min(94vw,600px);max-height:85vh}
+.ad-float-top{top:0;left:50%;transform:translateX(-50%);max-width:min(100vw,970px);width:max-content}
+.ad-float-left{left:0;top:90px}
+.ad-float-right{right:0;top:90px}
+.ad-float-bottom{left:50%;bottom:0;transform:translateX(-50%);max-width:min(100vw,970px);width:max-content}
+@media(max-width:1000px){.latest-style-9 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  .site-layout{width:100%;}
+  .latest-style-4 .card-grid{grid-template-columns:1fr}
+  .latest-style-9 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .footer-inner{align-items:center;justify-content:center}
+  .ad-floating{max-width:min(42vw,220px);max-height:45vh}
+  .ad-float-left,.ad-float-right{display:none}
+  .ad-float-top,.ad-float-bottom{max-width:100vw;width:100%;left:0;transform:none}
+  .ad-float-center{max-width:none;max-height:none;inset:0;width:100vw;height:100vh}
+}
+@media(max-width:480px){
+  .footer-brand{gap:8px;font-size:13px}
+  .footer-logo{max-width:125px;max-height:34px}
+  .footer-site-name{font-size:12px}
+  .latest-style-4 .anime-card{grid-template-columns:76px minmax(0,1fr)}
+  .latest-style-4 .poster-wrap{width:76px}
+  .latest-style-9 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ad-floating{max-width:calc(100vw - 24px)}
+}
+@media(max-width:360px){
+  .brand{font-size:15px}
+  .header-inner{padding:0 8px;gap:6px}
+  .card-grid{gap:8px 6px}
+  .hero-slider{height:220px}
+}
+
+
+/* v1.10.0 responsive hardening for narrow phones, tablets, and ad embeds */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+img,video,iframe,canvas,svg{max-width:100%}
+.ad-slot-inner{max-width:100%;overflow-wrap:anywhere}
+.ad-slot-inner iframe{max-width:100%;border:0}
+.ad-slot-inner img{max-width:100%;height:auto}
+@media(max-width:600px){
+  .header-inner{gap:8px;padding-left:10px;padding-right:10px}
+  .brand{max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+  .header-search{min-width:0}
+  .header-actions{gap:6px}
+  .theme-toggle{padding:3px}
+  .hero-slide{min-width:0}
+  .hero-slide-content{min-width:0}
+  .detail-info{min-width:0}
+  .watch-shell{padding:8px}
+  .watch-controls a{max-width:100%;overflow-wrap:anywhere}
+  .ad-slot{margin-bottom:10px}
+}
+@media(max-width:380px){
+  .header-inner{gap:5px;padding-left:7px;padding-right:7px}
+  .brand{font-size:14px;letter-spacing:-.8px;max-width:31vw}
+  .header-search input{font-size:11px}
+  .theme-toggle span{font-size:17px}
+  .mobile-menu{font-size:19px;padding:2px}
+  .nav-inner{padding-left:7px;padding-right:7px}
+  .site-layout{padding-left:8px;padding-right:8px}
+  .card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .featured-main,.featured-main .featured-inner{min-height:205px}
+  .featured-main .featured-inner{padding:13px 10px}
+  .featured-poster{width:60px;height:90px}
+  .featured-copy h1{font-size:14px}
+  .footer-brand{gap:6px}
+  .footer-logo{max-width:100px;max-height:28px}
+}
+
+/* v1.10.0: responsive adaptations of the nine AnimeStream Latest Release card templates */
+.latest-style-1 .card-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.latest-style-1 .poster-wrap{aspect-ratio:.70}
+.latest-style-2 .card-grid,.latest-style-3 .card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.latest-style-2 .poster-wrap{aspect-ratio:1.48;border-radius:3px}
+.latest-style-2 .anime-card-title{text-align:left;height:auto;min-height:38px;padding:7px 4px 2px}
+.latest-style-3 .poster-wrap{aspect-ratio:1.48;border-radius:0}
+.latest-style-3 .anime-card-title{text-align:left;height:auto;min-height:39px;padding:7px 2px 2px}
+.latest-style-4 .card-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.latest-style-4 .anime-card{position:relative;display:block;padding:0;background:transparent;border:0;text-align:left}
+.latest-style-4 .poster-wrap{width:100%;aspect-ratio:.73;border-radius:0}
+.latest-style-4 .anime-card-title{position:absolute;left:0;right:0;bottom:0;height:auto;min-height:44px;padding:17px 8px 8px;background:linear-gradient(transparent,rgba(0,0,0,.92));z-index:3;text-align:left;font-weight:700;color:#fff}
+.latest-style-4 .anime-card-title a{color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.latest-style-5 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.latest-style-5 .anime-card{display:grid;grid-template-columns:minmax(105px,155px) minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:transparent;padding:0}
+.latest-style-5 .poster-wrap{width:100%;aspect-ratio:1.48;border-radius:4px}
+.latest-style-5 .anime-card-title{text-align:left;height:auto;min-height:0;padding:0;font-size:13px;font-weight:600}
+.latest-style-6 .card-grid{grid-template-columns:1fr;gap:0}
+.latest-style-6 .anime-card{display:grid;grid-template-columns:90px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:12px 5px;border-bottom:1px solid var(--line)}
+.latest-style-6 .poster-wrap{width:90px;aspect-ratio:.71;border-radius:2px;grid-row:1}
+.latest-style-6 .anime-card-title{text-align:left;height:auto;min-height:0;padding:0;font-size:14px;font-weight:600}
+.latest-style-6 .poster-tag{left:5px;right:auto;top:5px}
+.latest-style-7 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.latest-style-7 .anime-card{padding:0;text-align:left;border:0;background:transparent}
+.latest-style-7 .poster-wrap{aspect-ratio:1.82;border-radius:3px}
+.latest-style-7 .anime-card-title{text-align:left;height:auto;min-height:40px;padding:7px 2px 0;font-size:13px;font-weight:600}
+.latest-style-8 .card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.latest-style-8 .anime-card{position:relative;text-align:left}
+.latest-style-8 .poster-wrap{aspect-ratio:.70;border-radius:4px}
+.latest-style-8 .poster-wrap:after{inset:35% 0 0;background:linear-gradient(transparent,rgba(20,26,36,.96))}
+.latest-style-8 .anime-card-title{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:9px 8px 10px;height:auto;text-align:left;color:#fff;font-weight:700}
+.latest-style-8 .anime-card-title a{color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.latest-style-9 .card-grid{grid-template-columns:1fr;gap:0}
+.latest-style-9 .anime-card{display:grid;grid-template-columns:137px minmax(0,1fr);gap:10px;align-items:center;text-align:left;padding:8px 2px;border-bottom:1px solid var(--line)}
+.latest-style-9 .poster-wrap{width:137px;aspect-ratio:1.78;border-radius:2px;grid-row:1}
+.latest-style-9 .anime-card-title{text-align:left;height:auto;min-height:0;padding:0;font-size:13px;font-weight:600}
+.latest-style-9 .poster-episode{bottom:4px;left:5px}
+@media(max-width:1000px){
+  .latest-style-1 .card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .latest-style-2 .card-grid,.latest-style-3 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .latest-style-4 .card-grid,.latest-style-8 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .latest-style-1 .card-grid,.latest-style-4 .card-grid,.latest-style-8 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .latest-style-2 .card-grid,.latest-style-3 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .latest-style-5 .card-grid{grid-template-columns:1fr}
+  .latest-style-7 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .latest-style-6 .anime-card{grid-template-columns:78px minmax(0,1fr);gap:10px}
+  .latest-style-6 .poster-wrap{width:78px}
+}
+@media(max-width:480px){
+  .latest-style-1 .card-grid,.latest-style-4 .card-grid,.latest-style-8 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .latest-style-2 .card-grid,.latest-style-3 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 7px}
+  .latest-style-5 .anime-card{grid-template-columns:112px minmax(0,1fr);gap:8px}
+  .latest-style-7 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .latest-style-9 .anime-card{grid-template-columns:112px minmax(0,1fr)}
+  .latest-style-9 .poster-wrap{width:112px}
+}
+@media(max-width:340px){
+  .latest-style-1 .card-grid,.latest-style-4 .card-grid,.latest-style-8 .card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .latest-style-5 .anime-card{grid-template-columns:92px minmax(0,1fr)}
+  .latest-style-9 .anime-card{grid-template-columns:96px minmax(0,1fr)}
+  .latest-style-9 .poster-wrap{width:96px}
+}
