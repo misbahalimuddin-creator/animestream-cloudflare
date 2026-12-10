@@ -1,8 +1,8 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
-  "description": "AnimeStream Cloudflare website; public pages do not expose admin dashboard links.",
+  "description": "AnimeStream Cloudflare website with Indonesian synopsis translation and AnimeStream theme-style footer.",
   "scripts": {
     "dev": "wrangler dev",
     "db:create": "wrangler d1 create animestream-db",

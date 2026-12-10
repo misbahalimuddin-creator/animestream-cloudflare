@@ -1,13 +1,20 @@
 # Changelog AnimeStream AutoSite
 
+## v1.13.0
+- Sinopsis metadata diterjemahkan otomatis ke Bahasa Indonesia menggunakan Cloudflare Workers AI model `@cf/zai-org/glm-4.7-flash`, yang mendukung lebih dari 100 bahasa termasuk Bahasa Indonesia.
+- Mempertahankan sinopsis asli pada kolom `synopsis_original`; terjemahan gagal tidak mengganti teks asli.
+- Menambahkan kontrol aktif/nonaktif terjemahan otomatis dan tindakan batch untuk sinopsis lama.
+- Memperbaiki tindakan ulang agar mencakup status gagal, AI belum tersedia, hasil tidak berubah, dan terjemahan yang sebelumnya dinonaktifkan.
+- Menampilkan satu tombol unduhan **Download Original** pada halaman episode dan batch; tautan kualitas tetap disimpan di data R2.
+- Menyesuaikan footer publik dengan struktur tema AnimeStream: menu footer, logo, copyright, nama situs, deskripsi, dan variasi layout 2.
+- Menambahkan binding Workers AI (`[ai] binding = "AI"`) dan migration D1 `0010_synopsis_translation.sql`.
+
 ## v1.12.0
 - Menetapkan struktur repository permanen: seluruh source code berada langsung di root repository, tanpa folder pembungkus versi.
 - Menetapkan nama Worker, database D1, branch production, serta perintah build/deploy sebagai konfigurasi tetap.
 - Menambahkan panduan migrasi satu kali dari struktur folder versi lama ke root repository.
 - Menambahkan panduan pembaruan berulang melalui repository GitHub yang sama.
 - Tidak ada perubahan fitur website dan tidak ada migration D1 baru.
-
-# Changelog AnimeStream AutoSite
 
 ## v1.11.0
 - Menghapus tautan “Admin / Sync Dashboard” dari sidebar publik di bawah Genres.

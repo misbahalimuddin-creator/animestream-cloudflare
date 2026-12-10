@@ -48,10 +48,8 @@
       ? `<img src="${esc(logoUrl)}" alt="${esc(logoText)}" loading="eager" referrerpolicy="no-referrer">`
       : textLogo;
     const brand = document.querySelector('.brand');
-    const footerBrand = document.querySelector('.footer-brand');
     if (brand) brand.innerHTML = html;
     if (brand) brand.setAttribute('aria-label', `${logoText} Home`);
-    if (footerBrand) footerBrand.setAttribute('aria-label', `${name} Home`);
     document.title = `${name} - Anime Streaming`;
     const faviconUrl = urlSafe(data.site_favicon_url || '');
     const favicon = document.querySelector('link[rel~="icon"][data-site-favicon]') || document.querySelector('link[rel~="icon"]');
@@ -67,11 +65,15 @@
     if (descriptionMeta) descriptionMeta.setAttribute('content', description);
     const footerLogo = document.querySelector('.footer-logo');
     const footerName = document.querySelector('.footer-site-name');
+    const footerDescription = document.querySelector('.footer-description');
+    const footerYear = document.getElementById('footer-year');
     if (footerLogo) {
       footerLogo.src = logoUrl || '/assets/images/favicon.svg';
       footerLogo.alt = `${name} logo`;
     }
     if (footerName) footerName.textContent = name;
+    if (footerDescription) footerDescription.textContent = description;
+    if (footerYear) footerYear.textContent = String(new Date().getFullYear());
   }
 
   function applySiteStyle(data = {}) {
@@ -387,8 +389,7 @@
 
   function renderWatch(data) {
     const ep = data.episode;
-    const qualityHtml = (ep.qualities || []).map(q => `<a href="${esc(urlSafe(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.label)} Download</a>`).join('');
-    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1><a href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link style="color:#9fc9ff;font-size:12px">Daftar Episode</a></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div><div class="watch-controls"><span class="quality-label">Download:</span>${ep.download_url ? `<a href="${esc(urlSafe(ep.download_url))}" target="_blank" rel="noopener noreferrer">Download Original</a>` : ''}${qualityHtml}</div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div><div class="watch-description"><strong>${esc(ep.anime_title)}</strong><p class="muted">Tautan video dan kualitas diambil langsung dari Library Embed R2 Cloud Drive.</p></div>`;
+    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1><a href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link style="color:#9fc9ff;font-size:12px">Daftar Episode</a></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div><div class="watch-controls"><span class="quality-label">Download:</span>${ep.download_url ? `<a href="${esc(urlSafe(ep.download_url))}" target="_blank" rel="noopener noreferrer">Download Original</a>` : '<span class="muted">Link original belum tersedia.</span>'}</div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div><div class="watch-description"><strong>${esc(ep.anime_title)}</strong><p class="muted">Gunakan tautan Download Original dari Library R2 Cloud Drive.</p></div>`;
     renderInlineAds();
     markNav('/anime');
   }
@@ -401,8 +402,7 @@
 
   function renderBatchDetail(data) {
     const item = data.item;
-    const qualities = (item.qualities || []).map(q => `<a href="${esc(urlSafe(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.label)}</a>`).join('');
-    main.innerHTML = pageTitle('Batch Download', item.title) + `<section class="section-box"><div class="section-body"><h2 style="font-size:17px;margin:0 0 8px">${esc(item.title)}</h2><p class="muted">Unduh paket dari Library Batch R2 Cloud Drive.</p><div class="watch-controls">${item.download_url ? `<a href="${esc(urlSafe(item.download_url))}" target="_blank" rel="noopener noreferrer">Download Batch</a>` : ''}${qualities}</div></div></section>`;
+    main.innerHTML = pageTitle('Batch Download', item.title) + `<section class="section-box"><div class="section-body"><h2 style="font-size:17px;margin:0 0 8px">${esc(item.title)}</h2><p class="muted">Unduh paket original dari Library Batch R2 Cloud Drive.</p><div class="watch-controls">${item.download_url ? `<a href="${esc(urlSafe(item.download_url))}" target="_blank" rel="noopener noreferrer">Download Original</a>` : '<span class="muted">Link original belum tersedia.</span>'}</div></div></section>`;
     markNav('/batch');
   }
 

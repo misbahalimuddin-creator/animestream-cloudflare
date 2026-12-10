@@ -69,8 +69,25 @@
     </aside>
   </main>
 
-  <footer class="site-footer">
-    <div class="footer-inner"><a class="footer-brand" href="/" data-link aria-label="Beranda"><img class="footer-logo" src="/assets/images/favicon.svg" alt="Logo"><strong class="footer-site-name">AnimeStream</strong></a></div>
+  <footer class="site-footer" id="footer">
+    <nav class="footermenu" aria-label="Menu footer">
+      <div class="footer-menu-inner">
+        <a href="/" data-link>Home</a>
+        <a href="/anime" data-link>Anime Lists</a>
+        <a href="/movies" data-link>Movies</a>
+        <a href="/schedule" data-link>Schedule</a>
+        <a href="/batch" data-link>Batch</a>
+      </div>
+    </nav>
+    <div class="footercopyright">
+      <div class="copyright">
+        <a class="footer-logo-link" href="/" data-link aria-label="Logo website"><img class="footer-logo" src="/assets/images/favicon.svg" alt="Logo AnimeStream"></a>
+        <div class="txt">
+          <span>Copyright © <span id="footer-year"></span> <strong class="footer-site-name">AnimeStream</strong>. All Rights Reserved</span>
+          <p class="footer-description">Tempat menonton anime dengan pembaruan episode otomatis.</p>
+        </div>
+      </div>
+    </div>
   </footer>
   <div id="ads-floating-layer" aria-label="Iklan mengambang"></div>
   <div id="toast" class="toast" role="status"></div>
