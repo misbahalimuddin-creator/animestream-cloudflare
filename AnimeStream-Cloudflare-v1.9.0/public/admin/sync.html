@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Sinkronisasi - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="admin-pending" data-admin-page="sync">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav active" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.9.0</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Sinkronisasi</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">LIBRARY CONNECTION</span><h1>Sinkronisasi</h1><p>Kelola koneksi dan pembaruan Library Embed serta Library Batch R2.</p></div></section>
+        <div class="dashboard page-dashboard">
+          <section class="admin-panel active" id="panel-sync">
+<div class="panel-heading"><div><span class="eyebrow">LIBRARY CONNECTION</span><h2>Sinkronisasi R2 Cloud Drive</h2><p>Mengambil video, embed, kualitas download, dan batch dari endpoint WordPress Sync.</p></div></div>
+<div class="admin-card sync-card"><div><h3>Sinkronisasi Library</h3><p>Jadwal otomatis menggunakan Cron Trigger setiap 10 menit. Sinkronisasi manual menampilkan progres setiap tahap pemrosesan.</p><div aria-live="polite" class="message" id="sync-message"></div></div><div class="sync-actions"><button class="button primary" id="sync-button">↻ Sinkronkan Sekarang</button><button class="button secondary" id="retry-button">Ulangi Metadata Gagal</button></div>
+<div aria-live="polite" class="sync-progress hidden" id="sync-progress-box"><div class="sync-progress-heading"><strong id="sync-progress-stage">Menyiapkan sinkronisasi</strong><span id="sync-progress-percent">0%</span></div><div class="progress-track"><div class="progress-value" id="sync-progress-bar" style="width:0%"></div></div><p id="sync-progress-message">Menunggu proses…</p><div class="progress-counts"><span id="sync-progress-count">0 / 0</span><span id="sync-progress-run">-</span></div></div>
+</div>
+<div class="admin-card"><h3>Panduan data yang diambil</h3><div class="feature-list"><span>✓ ID R2 sebagai identitas episode</span><span>✓ URL Embed dan download resmi R2</span><span>✓ Link kualitas video yang tersedia</span><span>✓ Library Batch terpisah dari episode</span><span>✓ Judul/tautan lama diperbarui tanpa membuat duplikat</span></div></div>
+</section>
+        </div>
+        <footer>AnimeStream AutoSite v1.9.0 · Cloudflare Workers + D1</footer>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js" defer></script>
+</body>
+</html>

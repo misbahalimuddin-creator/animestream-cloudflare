@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Metadata & Media - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="admin-pending" data-admin-page="metadata">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav active" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.9.0</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Metadata & Media</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">METADATA & ARTWORK</span><h1>Metadata & Media</h1><p>Atur dan bandingkan provider metadata anime.</p></div></section>
+        <div class="dashboard page-dashboard">
+          <section class="admin-panel active" id="panel-metadata">
+<div class="panel-heading"><div><span class="eyebrow">METADATA &amp; ARTWORK</span><h2>Uji dan Atur Sumber Metadata</h2><p>Bandingkan Kitsu, Anime News Network, Tenrai, TMDB, MyAnimeList Official, AniList, serta Jikan self-hosted secara terpisah. Hasil uji menampilkan status API, kecepatan respons, ketersediaan poster, dan akses CDN.</p></div></div>
+<form class="admin-card settings-form" id="metadata-settings-form">
+<label>Urutan prioritas penggabungan<select id="metadata-priority">
+<option value="kitsu,ann,tenrai,tmdb,mal,anilist,jikan">Kitsu → ANN → Tenrai → TMDB → MAL Official → AniList → Jikan</option>
+<option value="tenrai,kitsu,ann,tmdb,mal,anilist,jikan">Tenrai → Kitsu → ANN → TMDB → MAL Official → AniList → Jikan</option>
+<option value="tmdb,kitsu,ann,tenrai,mal,anilist,jikan">TMDB → Kitsu → ANN → Tenrai → MAL Official → AniList → Jikan</option>
+<option value="mal,tenrai,kitsu,ann,tmdb,anilist,jikan">MAL Official → Tenrai → Kitsu → ANN → TMDB → AniList → Jikan</option>
+<option value="anilist,kitsu,ann,tenrai,tmdb,mal,jikan">AniList → Kitsu → ANN → Tenrai → TMDB → MAL Official → Jikan</option>
+<option value="ann,kitsu,tenrai,tmdb,mal,anilist,jikan">ANN → Kitsu → Tenrai → TMDB → MAL Official → AniList → Jikan</option>
+</select></label>
+<label>Jumlah series diproses per sinkronisasi<input id="metadata-per-sync" max="20" min="1" type="number" value="10"/></label>
+<div class="check-row provider-toggle-row">
+<label><input checked="" id="use-kitsu" type="checkbox"/> Gunakan Kitsu</label>
+<label><input checked="" id="use-ann" type="checkbox"/> Gunakan Anime News Network (ANN)</label>
+<label><input checked="" id="use-tenrai" type="checkbox"/> Gunakan Tenrai</label>
+<label><input id="use-tmdb" type="checkbox"/> Gunakan TMDB</label>
+<label><input id="use-mal" type="checkbox"/> Gunakan MyAnimeList Official</label>
+<label><input checked="" id="use-anilist" type="checkbox"/> Gunakan AniList</label>
+<label><input id="use-jikan" type="checkbox"/> Gunakan Jikan self-hosted</label>
+</div>
+<div class="form-note" id="metadata-provider-config-status">Memeriksa konfigurasi kredensial provider…</div>
+<p class="form-note">Kitsu, ANN, dan Tenrai dapat diuji tanpa token. ANN menggunakan XML dan meminta atribusi serta tautan ke halaman ensiklopedia pada detail anime. TMDB memerlukan <code>TMDB_ACCESS_TOKEN</code>. MAL Official memerlukan <code>MAL_CLIENT_ID</code>. Jikan hanya dapat diuji jika kamu memiliki instance sendiri dan mengatur <code>JIKAN_API_BASE_URL</code>. API publik Jikan ditutup 1 Oktober 2026.</p>
+<p class="form-note">Semua sumber yang aktif dicoba. Kolom kosong dari sumber prioritas akan dilengkapi oleh sumber berikutnya. Pengujian manual tetap mencoba ketujuh sumber, termasuk yang sedang dinonaktifkan. Hasil tes tidak otomatis mengubah data series; tombol sinkronisasi/pencarian ulang yang melakukan penyimpanan.</p>
+<button class="button primary" type="submit">Simpan Pengaturan Metadata</button><div class="message" id="metadata-message"></div>
+</form>
+<div class="admin-card"><h3>Uji tujuh sumber metadata secara bersamaan</h3><p>Masukkan satu judul anime. Sistem menguji setiap provider secara terpisah, walaupun provider sedang dinonaktifkan untuk sinkronisasi. TMDB dan MAL Official akan menampilkan status butuh konfigurasi apabila Secret belum tersedia; Jikan akan meminta URL instance pribadi.</p><form class="metadata-test-row" id="metadata-test-form"><input id="metadata-test-title" maxlength="180" placeholder="Contoh: Tensei Shitara Slime Datta Ken" required="" type="text"/><button class="button primary" type="submit">Uji Semua Sumber</button></form><div class="metadata-test-result" id="metadata-test-result"></div></div>
+<div class="admin-card"><div class="provider-health-heading"><div><h3>Riwayat kestabilan provider</h3><p>Menampilkan tes terakhir untuk setiap sumber agar mudah membandingkan.</p></div><button class="button secondary" id="provider-health-refresh" type="button">↻ Segarkan</button></div><div class="provider-health-table" id="provider-health-table">Belum ada pengujian.</div></div>
+<div class="admin-card"><h3>Status metadata pada katalog</h3><div class="metadata-summary" id="metadata-summary-detail">-</div><div class="metadata-diagnostics" id="metadata-diagnostics"></div><p class="form-note">Video episode tetap berasal dari Embed R2 Cloud Drive. Ketujuh sumber ini hanya memasok metadata, poster, backdrop, dan tautan trailer jika tersedia.</p></div>
+<div class="admin-card security-note"><strong>Atribusi TMDB:</strong> Website ini menggunakan TMDB API. TMDB tidak mendukung atau menyertifikasi produk ini. Untuk penggunaan komersial, periksa persyaratan lisensi TMDB sebelum mengaktifkan sumber tersebut.</div>
+</section>
+        </div>
+        <footer>AnimeStream AutoSite v1.9.0 · Cloudflare Workers + D1</footer>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js" defer></script>
+</body>
+</html>
