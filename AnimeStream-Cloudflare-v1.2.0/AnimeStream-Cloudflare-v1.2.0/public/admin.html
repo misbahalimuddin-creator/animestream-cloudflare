@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><title>AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <main class="admin-shell">
+    <header class="admin-header"><a class="admin-brand" href="/">ANIME<b>STREAM</b></a><a href="/" class="back-link">← Buka Website</a></header>
+    <section class="admin-intro"><span class="eyebrow">CONTROL PANEL</span><h1>AnimeStream Sync Dashboard</h1><p>Kelola sinkronisasi Library Embed dan Library Batch dari R2 Cloud Drive. Data website tersimpan pada Cloudflare D1.</p></section>
+    <section class="admin-card auth-card">
+      <h2>Autentikasi Admin</h2>
+      <p>Masukkan <code>ADMIN_TOKEN</code> yang disimpan di Cloudflare Worker Secrets. Token tidak disimpan ke browser.</p>
+      <div class="token-row"><input id="admin-token" type="password" autocomplete="current-password" placeholder="Masukkan Admin Token"><button id="connect-button" class="button primary">Hubungkan</button></div>
+      <div id="auth-message" class="message" aria-live="polite"></div>
+    </section>
+    <section id="dashboard" class="dashboard hidden">
+      <div class="stats-grid">
+        <article class="stat-card"><span>Total Anime</span><strong id="count-anime">-</strong></article>
+        <article class="stat-card"><span>Total Episode</span><strong id="count-episodes">-</strong></article>
+        <article class="stat-card"><span>Total Batch</span><strong id="count-batches">-</strong></article>
+      </div>
+      <section class="admin-card sync-card">
+        <div><span class="eyebrow">AUTOMATIC SYNC</span><h2>Sinkronisasi Library R2</h2><p>Cron Trigger berjalan setiap 10 menit. Tombol di bawah menjalankan sinkronisasi langsung.</p></div>
+        <div class="sync-actions"><button id="sync-button" class="button primary">↻ Sinkronkan Sekarang</button><button id="retry-button" class="button secondary">Ulangi Metadata Gagal</button></div>
+        <div id="sync-message" class="message" aria-live="polite"></div>
+      </section>
+      <section class="admin-card history-card">
+        <h2>Status Sinkronisasi Terakhir</h2>
+        <div id="last-sync" class="history-content"><p>Belum ada riwayat sinkronisasi.</p></div>
+      </section>
+      <div class="security-note"><strong>Keamanan:</strong> API Key R2 tidak dimasukkan di halaman ini. Simpan API Key R2 pada Worker Secret bernama <code>R2_SYNC_API_KEY</code>. Admin Token dan API Key R2 merupakan dua secret yang berbeda.</div>
+    </section>
+    <footer>AnimeStream AutoSite v1.1.0 · Cloudflare Workers + D1</footer>
+  </main>
+  <script src="/assets/js/admin.js" defer></script>
+</body>
+</html>

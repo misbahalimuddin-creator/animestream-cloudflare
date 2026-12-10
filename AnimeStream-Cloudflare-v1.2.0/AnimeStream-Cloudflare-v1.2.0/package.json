@@ -1,0 +1,17 @@
+{
+  "name": "animestream-cloudflare-autosite",
+  "version": "1.2.0",
+  "private": true,
+  "description": "AnimeStream standalone frontend with Cloudflare Workers, D1 and R2 Cloud Drive WordPress Sync API integration.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:create": "wrangler d1 create animestream-db",
+    "db:migrate:local": "wrangler d1 migrations apply animestream-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply animestream-db --remote",
+    "deploy": "npm run db:migrate:remote && wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
