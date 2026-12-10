@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Login Admin - AnimeStream</title>
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body data-admin-page="login">
+  <main class="login-page">
+    <a class="admin-brand login-brand" href="/">ANIME<b>STREAM</b></a>
+    <section class="admin-card auth-card">
+      <span class="eyebrow">ADMINISTRATOR ACCESS</span>
+      <h1>Login AnimeStream</h1>
+      <p>Masuk menggunakan username dan password administrator yang disimpan pada Cloudflare Worker Secrets.</p>
+      <form id="login-form" class="login-grid">
+        <label>Username<input id="admin-username" type="text" autocomplete="username" required placeholder="Username admin"></label>
+        <label>Password<input id="admin-password" type="password" autocomplete="current-password" required placeholder="Password admin"></label>
+        <button id="connect-button" class="button primary" type="submit">Masuk</button>
+      </form>
+      <div id="auth-message" class="message" aria-live="polite"></div>
+      <a class="login-back-link" href="/">Kembali ke website</a>
+    </section>
+    <footer>AnimeStream AutoSite v1.10.0 · Cloudflare Workers + D1</footer>
+  </main>
+  <script src="/assets/js/admin.js" defer></script>
+</body>
+</html>
