@@ -1,5 +1,7 @@
-# Pembaruan AnimeStream v1.15.0
+# Pembaruan AnimeStream v1.17
 
-Unggah seluruh isi ZIP ke direktori proyek permanen di repository yang sama. Jika Root directory Cloudflare ditetapkan ke `app`, letakkan `package.json`, `wrangler.toml`, folder `worker`, `public`, dan `migrations` langsung di dalam `app`. Jangan menambahkan folder berdasarkan nomor versi.
+Upload seluruh isi ZIP ke folder permanen `app` pada repository GitHub yang sudah terhubung ke Cloudflare. Jangan membuat folder berdasarkan nomor versi.
 
-Setelah commit ke branch `main`, Cloudflare Workers Builds akan menjalankan `npm install` dan `npm run deploy`. Pertahankan Database ID, Worker name, dan Secrets yang telah dipasang.
+Cloudflare tetap menggunakan Root directory `app`, Build command `npm install`, Deploy command `npm run deploy`, dan branch `main`. Pertahankan seluruh Secret serta konfigurasi sebelumnya. Tambahkan Secret Production `GOOGLE_TRANSLATE_API_KEY` jika Google Cloud Translation akan digunakan.
+
+Migration baru: `0013_translation_provider_settings.sql`. Migration lama wajib tetap berada dalam folder `migrations`. Database D1 yang sama digunakan; jangan membuat database baru.

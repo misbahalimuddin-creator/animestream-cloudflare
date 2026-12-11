@@ -1,45 +1,91 @@
-# AnimeStream AutoSite v1.15.0
+# AnimeStream AutoSite v1.17
 
-## Pembaruan v1.15.0
-- Footer mengikuti footer-1 tema AnimeStream: logo kiri; nama website dan deskripsi dipisahkan tanda hubung pada sisi kanan; copyright di bawahnya.
-- SEO teknis: sitemap.xml, robots.txt, canonical URL, meta robots, Open Graph, Twitter Card, dan JSON-LD WebSite.
-- Verifikasi Google Search Console untuk properti URL-prefix melalui meta HTML tag.
+## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-## Deploy melalui repository permanen
-Pertahankan direktori repository yang sudah dihubungkan ke Cloudflare. Jika proyek berada di folder `app`, unggah isi ZIP ini ke dalam `app` (bukan membuat folder versi baru).
+Versi rilis ditampilkan dengan nomor pendek `1.17`, `1.18`, dan seterusnya. `package.json` tetap memakai format semver lengkap (`1.17.0`) agar kompatibel dengan tooling npm.
 
-Build command: `npm install`  
-Deploy command: `npm run deploy`  
-Root directory: `app` (jika folder permanen proyek bernama app).
+### Fitur terjemahan
+- Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
+- Provider fallback bawaan: Google Cloud Translation Basic v2.
+- Urutan provider bisa dibalik pada Admin → Pengaturan.
+- Fallback dapat diaktifkan atau dimatikan.
+- Jika provider utama gagal, Worker mencoba provider kedua. Jika keduanya gagal, sinopsis asli tetap dipertahankan.
+- Bahasa sumber dideteksi otomatis oleh Google jika provider Google digunakan; target selalu Bahasa Indonesia (`id`).
+- D1 menyimpan sinopsis asli, status, bahasa sumber, dan provider yang berhasil. Cache mencegah terjemahan ulang sinopsis yang sudah selesai.
+- Tombol Uji Kedua Provider tersedia pada halaman Pengaturan. Pengujian memakai satu teks contoh dan dapat memakai kuota/menimbulkan biaya provider.
 
-Database D1 dan Worker Secrets yang ada tetap digunakan. Migration `0012_seo_google_search_console.sql` menambahkan pengaturan SEO.
+### Menambahkan Google Cloud Translation
+1. Buat project di Google Cloud Console.
+2. Aktifkan Cloud Translation API (Basic v2).
+3. Pastikan Billing dan kuota API diaktifkan sesuai kebutuhan.
+4. Buat API Key dan batasi key hanya untuk Cloud Translation API.
+5. Pada Cloudflare Dashboard → Workers & Pages → `animestream-cloudflare` → Settings → Variables and Secrets, tambahkan Secret pada environment Production:
+   - Key: `GOOGLE_TRANSLATE_API_KEY`
+   - Value: API Key Google Cloud Translation.
+6. Jangan menaruh API Key pada GitHub, `wrangler.toml`, HTML, atau JavaScript frontend. Worker mengirimkannya ke Google melalui header `x-goog-api-key`.
+7. Buka Admin → Pengaturan. Pilih provider utama dan aktifkan fallback. Gunakan tombol **Uji Kedua Provider** untuk memeriksa koneksi.
 
-## Google Search Console
-1. Tambahkan properti URL-prefix pada Google Search Console.
-2. Pilih verifikasi HTML tag.
-3. Salin nilai `content` dari meta tag dan simpan pada Admin → Pengaturan → SEO & Google Search Console.
-4. Setelah Worker selesai deploy, buka homepage dan periksa source HTML apakah `google-site-verification` muncul.
-5. Selesaikan verifikasi pada Search Console.
-6. Submit `https://domain-utama/sitemap.xml` pada menu Sitemaps.
+Jika Secret Google belum ditambahkan, Cloudflare AI tetap dapat bekerja sebagai primary. Bila AI gagal dan Google belum dikonfigurasi, sinopsis asli dipertahankan serta status kegagalan dicatat.
 
-Untuk properti Domain, verifikasi DNS TXT tetap dilakukan pada DNS provider. Field meta tag tidak menggantikan verifikasi DNS.
+## Pengaturan permanen Cloudflare
 
-## SEO URL yang dibuat
-- `/sitemap.xml` - sitemap dinamis dari series, episode, batch, dan halaman utama.
-- `/robots.txt` - robots rules dan lokasi sitemap.
-- Canonical URL menggunakan domain aktif bila field canonical dikosongkan.
+Proyek tetap memakai repository GitHub yang sama dan folder permanen `app`. Jangan membuat folder berdasarkan nomor versi. Isi ZIP ini berada langsung di root arsip; unggah semua isinya ke dalam folder `app` pada repository.
 
-Google Search Console tidak menjamin semua URL terindeks. Google menentukan pengindeksan berdasarkan kualitas, aksesibilitas, kebijakan, dan keputusan crawling-nya sendiri.
+| Pengaturan | Nilai permanen |
+|---|---|
+| Repository | `misbahalimuddin-creator/animestream-cloudflare` |
+| Production branch | `main` |
+| Root directory | `app` |
+| Build command | `npm install` |
+| Deploy command | `npm run deploy` |
+| Worker name | `animestream-cloudflare` |
+| D1 database name | `animestream-db` |
+| D1 binding | `DB` |
+| D1 Database ID | `8ca4a391-c3c4-4e2e-b731-d715a10b9876` |
+| R2 Sync API | `https://drive.animekuid.com/?action=wp_sync_api` |
+| Cron Trigger | `* * * * *` (job worker memeriksa antrean; auto sync dikendalikan setting 10-menit) |
+| Workers AI binding | `AI` |
+| Workers AI model | `@cf/zai-org/glm-4.7-flash` |
 
+`wrangler.toml` pada paket ini mempertahankan binding D1, ID database, nama Worker, aset, HTML handling, Cron Trigger, variabel `SITE_NAME`, `R2_SYNC_API_URL`, `METADATA_PER_SYNC`, `JIKAN_API_BASE_URL`, serta binding Workers AI. Jangan mengganti ID D1 dengan database baru.
 
-## Pembaruan v1.16.0
+## Secret yang digunakan
 
-Perbaikan tombol tutup untuk iklan Float Center dan posisi floating lainnya. Konten iklan sekarang berada di dalam wrapper tersendiri sehingga skrip iklan tidak menghapus tombol tutup. Tombol tutup ditampilkan di pojok kanan atas kartu iklan, dapat digunakan dengan mouse maupun keyboard, dan tersedia di perangkat mobile.
+Pertahankan Secret yang sudah ada. Tambahkan Google key baru sebagai Secret Production jika ingin menggunakan provider Google.
 
-Untuk memperbarui, timpa isi folder `app` di repository GitHub dengan isi ZIP v1.16.0, lalu commit ke branch `main`. Root directory Cloudflare tetap `app`; Build command tetap `npm install`; Deploy command tetap `npm run deploy`. Tidak ada migration D1 baru dan tidak perlu mengganti Secret.
+| Secret | Keterangan |
+|---|---|
+| `ADMIN_USERNAME` | Username admin |
+| `ADMIN_PASSWORD` | Password admin |
+| `ADMIN_SESSION_SECRET` | Kunci sesi admin |
+| `R2_SYNC_API_KEY` | API Key WordPress Sync R2 Cloud Drive |
+| `TMDB_ACCESS_TOKEN` | Opsional, TMDB metadata |
+| `MAL_CLIENT_ID` | Opsional, MAL Official |
+| `TENRAI_SERVER_KEY` | Opsional, Tenrai |
+| `GOOGLE_TRANSLATE_API_KEY` | Opsional, Google Cloud Translation Basic v2 (baru) |
 
-## Pembaruan v1.16.0: Tombol tutup Float Center
+`GOOGLE_TRANSLATE_API_KEY` tidak perlu ditambahkan ke `wrangler.toml`; simpan melalui menu Variables and Secrets sebagai Secret. `AI` bukan Secret, melainkan binding Workers AI yang sudah ada di konfigurasi.
 
-Versi ini memperbaiki tombol tutup untuk iklan mengambang. Konten iklan sekarang dimasukkan ke elemen konten terpisah, sedangkan tombol tutup menjadi elemen saudara di dalam kartu iklan. Dengan demikian, `innerHTML` dari snippet iklan tidak menghapus tombol tutup. Tombol tutup memiliki kontras tinggi, berada di pojok kanan atas kartu iklan, dan digunakan untuk Float Center, Float Top, Float Left, Float Right, serta Float Bottom.
+## Cara update di repository permanen
+1. Ekstrak ZIP.
+2. Buka repository GitHub yang sama.
+3. Masuk ke folder `app`.
+4. Unggah seluruh isi ZIP ini ke dalam `app` dan timpa file yang sama. Jangan membuat folder `v1.17` atau folder versi baru.
+5. Jangan menghapus file migration lama. Tambahkan migration `0013_translation_provider_settings.sql` bersama migration sebelumnya.
+6. Commit ke branch `main`. Cloudflare Workers Builds otomatis menjalankan `npm install` dan `npm run deploy`.
+7. Pastikan deployment Production berhasil. `npm run deploy` menjalankan migration remote sebelum Worker diterbitkan.
 
-Untuk memperbarui, timpa file proyek yang berada di folder `app` pada repository GitHub yang sama dengan isi ZIP v1.16.0. Root directory Cloudflare tetap `app`, Build command `npm install`, dan Deploy command `npm run deploy`. Tidak ada migration D1 baru dan tidak perlu mengganti Secret.
+Root directory tetap `app`; tidak perlu diubah pada pembaruan berikutnya. Seluruh setting dashboard, SEO/GSC, metadata providers, logo/favicon, style, slider, Ads Management, background jobs, footer, dan API R2 lama dipertahankan.
+
+## Uji setelah deployment
+1. Buka `/admin/settings`.
+2. Pastikan status Workers AI tampil sesuai binding dan status Google menunjukkan Secret tersedia setelah ditambahkan.
+3. Pilih Cloudflare AI sebagai utama dan aktifkan fallback Google (default), atau balik urutannya.
+4. Klik **Uji Kedua Provider**. Google tidak akan berhasil sampai API Key dipasang dan Cloud Translation API aktif.
+5. Buka `/admin/metadata` dan jalankan terjemahan sinopsis lama jika ada data berstatus pending/failed.
+
+## Catatan biaya dan penggunaan
+- Google Cloud Translation Basic v2 ditagih berdasarkan karakter sesuai harga dan kuota Google Cloud yang berlaku untuk project.
+- Workers AI menggunakan neuron sesuai model dan tarif Cloudflare yang berlaku.
+- Fitur fallback hanya memanggil provider kedua saat provider utama gagal; bila fallback dimatikan, hanya provider utama yang digunakan.
+- Hasil terjemahan disimpan agar sinopsis yang sudah diterjemahkan tidak diproses berulang kali.

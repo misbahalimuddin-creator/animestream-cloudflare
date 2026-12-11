@@ -1,12 +1,12 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.16.0",
+  "version": "1.17",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
   "database_name": "animestream-db",
   "database_binding": "DB",
-  "new_migration": "0012_seo_google_search_console.sql",
+  "new_migration": "0013_translation_provider_settings.sql",
   "workers_ai_binding": "AI",
   "workers_ai_model": "@cf/zai-org/glm-4.7-flash",
   "zip_layout": "project contents at archive root; upload contents into permanent repository app/ folder",
@@ -14,7 +14,17 @@
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
-  "release_notes": "AnimeStream footer alignment, Google Search Console verification, dynamic sitemap.xml, robots.txt, canonical URLs, Open Graph and JSON-LD page SEO.",
+  "release_notes": "Adds Google Cloud Translation Basic v2 as an optional translation provider, configurable primary/fallback order with Workers AI, provider diagnostics, and retains all existing site, metadata, D1, Cron, R2 and SEO settings.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
-  "root_directory": "app"
+  "root_directory": "app",
+  "package_version_semver": "1.17.0",
+  "translation": {
+    "primary_default": "cloudflare_ai",
+    "fallback_default": "google_translate",
+    "configurable_order": true,
+    "google_api_key_secret": "GOOGLE_TRANSLATE_API_KEY",
+    "cloudflare_ai_binding": "AI",
+    "target_language": "id",
+    "source_text_preserved": true
+  }
 }

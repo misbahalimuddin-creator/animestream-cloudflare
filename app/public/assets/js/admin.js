@@ -355,10 +355,15 @@
     setChecked('seo-index-enabled', s.seo_index_enabled !== false);
     setChecked('auto-sync-enabled', s.auto_sync_enabled !== false);
     setChecked('translate-synopsis-enabled', s.translate_synopsis_enabled !== false);
-    const translationAiStatus = $('translation-ai-status');
-    if (translationAiStatus) translationAiStatus.textContent = s.ai_translation_available
-      ? 'Workers AI terhubung. Sinopsis baru dapat diterjemahkan otomatis.'
-      : 'Workers AI belum terdeteksi. Periksa binding [ai] binding = "AI" di wrangler.toml dan status Workers AI pada akun Cloudflare.';
+    setValue('translation-primary-provider', s.translation_primary_provider || 'cloudflare_ai');
+    setChecked('translation-fallback-enabled', s.translation_fallback_enabled !== false);
+    const translationProviderStatus = $('translation-provider-status');
+    if (translationProviderStatus) {
+      const aiStatus = s.ai_translation_available ? 'Cloudflare Workers AI: siap' : 'Cloudflare Workers AI: belum terhubung';
+      const googleStatus = s.google_translate_configured ? 'Google Cloud Translation: Secret tersedia' : 'Google Cloud Translation: perlu Secret GOOGLE_TRANSLATE_API_KEY';
+      const primaryLabel = s.translation_primary_provider === 'google_translate' ? 'Google Cloud Translation' : 'Cloudflare Workers AI';
+      translationProviderStatus.textContent = `${aiStatus} · ${googleStatus} · Utama: ${primaryLabel} · Cadangan: ${s.translation_fallback_enabled ? 'aktif' : 'nonaktif'}`;
+    }
     setChecked('home-slider-enabled', s.home_slider_enabled !== false);
     setChecked('home-slider-autoplay', s.home_slider_autoplay !== false);
     setValue('home-slider-interval', s.home_slider_interval || 6);
@@ -390,6 +395,8 @@
       seo_index_enabled: checked('seo-index-enabled', settingsCache.seo_index_enabled !== false),
       auto_sync_enabled: checked('auto-sync-enabled', settingsCache.auto_sync_enabled !== false),
       translate_synopsis_enabled: checked('translate-synopsis-enabled', settingsCache.translate_synopsis_enabled !== false),
+      translation_primary_provider: value('translation-primary-provider', settingsCache.translation_primary_provider || 'cloudflare_ai'),
+      translation_fallback_enabled: checked('translation-fallback-enabled', settingsCache.translation_fallback_enabled !== false),
       metadata_priority: value('metadata-priority', settingsCache.metadata_priority || 'kitsu,ann,tenrai,tmdb,mal,anilist,jikan'),
       metadata_per_sync: Number(value('metadata-per-sync', settingsCache.metadata_per_sync || 10)),
       use_kitsu: checked('use-kitsu', settingsCache.use_kitsu !== false),
@@ -523,9 +530,12 @@
       const samples = (data.samples || []).map(item => `<li><strong>${esc(item.title)}</strong><small>${esc(item.metadata_status)} · ${esc(item.metadata_error || 'Belum ada detail error')}</small></li>`).join('');
       const translationCounts = (data.synopsis_translation?.by_status || []).map(item => `${esc(item.status)}: ${num(item.n)}`).join(' · ');
       const translationStatus = document.getElementById('synopsis-translation-status');
-      if (translationStatus) translationStatus.textContent = data.synopsis_translation?.ai_available
-        ? `Workers AI aktif · Antrean sinopsis: ${num(data.synopsis_translation?.pending)} · ${translationCounts || 'Belum ada data terjemahan'}`
-        : `Workers AI belum terhubung · Antrean sinopsis: ${num(data.synopsis_translation?.pending)}`;
+      if (translationStatus) {
+        const ai = data.synopsis_translation?.ai_available ? 'Workers AI siap' : 'Workers AI belum aktif';
+        const google = data.synopsis_translation?.google_available ? 'Google siap' : 'Google belum dikonfigurasi';
+        const providerCounts = (data.synopsis_translation?.by_provider || []).map(item => `${esc(item.provider || 'provider tidak tercatat')}: ${num(item.n)}`).join(' · ');
+        translationStatus.textContent = `${ai} · ${google} · Provider utama: ${data.synopsis_translation?.primary_provider || 'cloudflare_ai'} · Cadangan: ${data.synopsis_translation?.fallback_enabled ? 'aktif' : 'nonaktif'} · Antrean sinopsis: ${num(data.synopsis_translation?.pending)} · ${translationCounts || 'Belum ada data terjemahan'}${providerCounts ? ` · Hasil per provider: ${providerCounts}` : ''}`;
+      }
       holder.innerHTML = `<p class="form-note">Poster belum tersedia: <strong>${num(data.missing_posters)}</strong>. Status metadata: ${counts || 'belum ada data'}.</p>${samples ? `<ul class="metadata-error-list">${samples}</ul>` : ''}`;
     } catch (error) { holder.innerHTML = `<p class="message error">${esc(error.message)}</p>`; }
   }
@@ -563,6 +573,24 @@
       if (retryButton) retryButton.disabled = false;
       if (translateButton) translateButton.disabled = false;
     }
+  }
+
+  async function testTranslationProviders() {
+    const button = $('test-translation-providers');
+    const holder = $('translation-test-message');
+    if (button) button.disabled = true;
+    if (holder) message(holder, 'Sedang menguji Cloudflare Workers AI dan Google Cloud Translation…', '');
+    try {
+      const result = await call('/api/admin/test-translation', { method: 'POST', body: JSON.stringify({}) });
+      const lines = (result.results || []).map(item => {
+        const label = item.provider === 'google_translate' ? 'Google Cloud Translation' : 'Cloudflare Workers AI';
+        const state = item.success ? `Berhasil · ${num(item.latency_ms)} ms` : `Gagal · ${item.message || 'Tidak ada detail error'}`;
+        return `${label}: ${state}`;
+      });
+      if (holder) message(holder, `${lines.join(' | ')}. ${result.note || ''}`, result.results?.every(item => item.success) ? 'success' : (result.results?.some(item => item.success) ? '' : 'error'));
+      await loadSettings();
+    } catch (error) { if (holder) message(holder, error.message, 'error'); }
+    finally { if (button) button.disabled = false; }
   }
 
   async function loadProviderHealth() {
@@ -671,6 +699,7 @@
   on('provider-health-refresh', 'click', loadProviderHealth);
   on('translate-synopsis-button', 'click', () => translateExistingSynopses(false));
   on('retry-synopsis-translation-button', 'click', () => translateExistingSynopses(true));
+  on('test-translation-providers', 'click', testTranslationProviders);
   on('logs-refresh', 'click', loadLogs);
   on('retry-button', 'click', async () => {
     const button = $('retry-button'); if (button) button.disabled = true;

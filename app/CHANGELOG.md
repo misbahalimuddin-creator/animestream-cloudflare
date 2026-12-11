@@ -1,5 +1,16 @@
 # Changelog AnimeStream AutoSite
 
+## v1.17
+- Menambahkan Google Cloud Translation Basic v2 sebagai provider terjemahan sinopsis opsional.
+- Mempertahankan Cloudflare Workers AI (GLM-4.7-Flash) sebagai provider utama bawaan yang lebih hemat; Google menjadi fallback bawaan.
+- Menambahkan pilihan provider utama dan fallback aktif/nonaktif pada Admin → Pengaturan. Urutan dapat dibalik menjadi Google utama dan Workers AI cadangan.
+- Menambahkan tombol Uji Kedua Provider beserta status konfigurasi, waktu respons, dan hasil terjemahan. Pengujian provider dapat memakai kuota/biaya provider.
+- Menyimpan nama provider yang menghasilkan terjemahan pada D1, tanpa menyimpan API Key.
+- Menambahkan Secret opsional GOOGLE_TRANSLATE_API_KEY; API Key dikirim melalui header x-goog-api-key dan tidak dimasukkan ke wrangler.toml atau frontend.
+- Mempertahankan seluruh konfigurasi sebelumnya: Worker animestream-cloudflare, D1 animestream-db dan Database ID yang sudah ada, R2 WordPress Sync URL, Cron Trigger, binding Workers AI, semua provider metadata, SEO/GSC, theme, slider, footer, Ads Management, background sync, serta Secret lama.
+- Format rilis disingkat menjadi 1.17 (package.json tetap menggunakan format semver 1.17.0).
+- Menambahkan migration D1 0013_translation_provider_settings.sql; tidak menghapus tabel maupun data sebelumnya.
+
 ## v1.16.0
 - Memperbaiki tombol tutup Float Center yang sebelumnya dapat hilang karena konten iklan mengganti innerHTML container.
 - Memisahkan wrapper iklan dan kontrol tutup sehingga snippet iklan tidak menghapus tombol tutup.

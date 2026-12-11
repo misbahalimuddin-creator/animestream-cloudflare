@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
   <title>Pengaturan - AnimeStream Admin</title>
-  <link rel="stylesheet" href="/assets/css/admin.css">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1.17">
 </head>
 <body class="admin-pending" data-admin-page="settings">
   <div class="admin-layout">
@@ -12,7 +12,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.15.0</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.17</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengaturan</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
@@ -24,8 +24,14 @@
 <form class="admin-card settings-form" id="general-settings-form">
 <label>Nama Website<input id="site-name" maxlength="80" value="AnimeStream"/></label>
 <label class="wide">Deskripsi Website<input id="site-description" maxlength="320" value="Tempat menonton anime dengan pembaruan episode otomatis."/></label>
+<div class="settings-subheading"><h3>Terjemahan Sinopsis</h3><p>Pilih provider utama dan gunakan provider kedua sebagai cadangan otomatis bila provider utama gagal.</p></div>
 <div class="check-row"><label><input checked="" id="translate-synopsis-enabled" type="checkbox"/> Terjemahkan sinopsis otomatis ke Bahasa Indonesia</label></div>
-<p class="form-note">Menggunakan Cloudflare Workers AI (Z.ai GLM-4.7-Flash). Teks sinopsis asli tetap disimpan. Pemakaian Workers AI mengikuti tarif token Cloudflare. Jika AI gagal atau belum tersedia, website tetap menggunakan sinopsis asli.</p><p class="form-note" id="translation-ai-status">Memeriksa binding Workers AI…</p>
+<label>Provider Terjemahan Utama<select id="translation-primary-provider"><option value="cloudflare_ai">Cloudflare Workers AI · GLM-4.7-Flash</option><option value="google_translate">Google Cloud Translation · Basic v2</option></select></label>
+<div class="check-row"><label><input checked="" id="translation-fallback-enabled" type="checkbox"/> Gunakan provider kedua secara otomatis jika provider utama gagal</label></div>
+<p class="form-note">Jika Cloudflare AI dipilih sebagai utama, Google Translation menjadi cadangan. Jika Google dipilih sebagai utama, Cloudflare AI menjadi cadangan. Sinopsis asli tetap disimpan dan tidak diganti ketika kedua provider gagal.</p>
+<p class="form-note" id="translation-provider-status">Memeriksa konfigurasi provider terjemahan…</p>
+<p class="form-note">Google memerlukan Secret <code>GOOGLE_TRANSLATE_API_KEY</code> pada Worker Production dan Cloud Translation API aktif di Google Cloud. Workers AI menggunakan binding <code>AI</code> yang sudah ada. Secret Google tidak boleh dimasukkan ke GitHub atau file wrangler.toml.</p>
+<button class="button secondary" id="test-translation-providers" type="button">Uji Kedua Provider</button><div class="message" id="translation-test-message"></div>
 <label>Teks Logo Header/Footer<input id="site-logo-text" maxlength="80" value="AnimeStream"/></label>
 <label class="wide">URL Logo Gambar (opsional)<input id="site-logo-url" placeholder="https://domainkamu.com/logo.png" type="url"/></label>
 <p class="form-note">Kosongkan URL logo untuk menggunakan logo teks. Logo harus berupa URL HTTPS yang dapat diakses publik.</p>
@@ -55,10 +61,10 @@
 <div class="admin-card security-note"><strong>Keamanan:</strong> API Key R2, TMDB token, MAL Client ID, username, password, dan session secret hanya disimpan sebagai Cloudflare Worker Secrets. Jangan memasukkan nilai rahasia ke repository GitHub.</div>
 </section>
         </div>
-        <footer>AnimeStream AutoSite v1.15.0 · Cloudflare Workers + D1</footer>
+        <footer>AnimeStream AutoSite v1.17 · Cloudflare Workers + D1</footer>
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js" defer></script>
+  <script src="/assets/js/admin.js?v=1.17" defer></script>
 </body>
 </html>
