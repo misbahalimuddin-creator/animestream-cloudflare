@@ -1,6 +1,6 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.25",
+  "version": "1.26",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
@@ -17,7 +17,7 @@
   "release_notes": "Mengganti permalink series menjadi /anime/{slug} dan permalink episode menjadi /episode/{slug-series-season-n-episode-n}; memperbarui seluruh tautan episode dan sitemap, serta mempertahankan URL /watch/{id} lama sebagai fallback yang diarahkan ke permalink baru. Tidak ada migration D1 baru.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
   "root_directory": "app",
-  "package_version_semver": "1.25.0",
+  "package_version_semver": "1.26.0",
   "translation": {
     "primary_default": "cloudflare_ai",
     "fallback_default": "google_translate",

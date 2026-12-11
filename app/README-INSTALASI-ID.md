@@ -1,6 +1,6 @@
-# AnimeStream AutoSite v1.25
+# AnimeStream AutoSite v1.26
 
-## Pembaruan v1.25: permalink series dan episode yang ramah SEO
+## Pembaruan v1.26: panel download lebih ringkas dan melebar
 
 - Series menggunakan URL `/anime/judul-anime`.
 - Episode menggunakan URL `/episode/judul-anime-season-1-episode-1`.
@@ -26,7 +26,7 @@
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek seperti `1.24` dan `1.25`. `package.json` tetap memakai format semver lengkap (`1.25.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.25` dan `1.26`. `package.json` tetap memakai format semver lengkap (`1.26.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
@@ -135,3 +135,12 @@ Gunakan repository dan folder `app` yang sama. Unggah isi ZIP ini ke `app/`, tim
 - Migration `0014_public_catalog_performance.sql` menambahkan indeks D1 untuk pengurutan judul dan pencarian episode terbaru.
 
 Migration baru akan dijalankan otomatis oleh `npm run deploy` sebelum Worker diterbitkan. Pertahankan database D1 dan binding `DB` yang sudah ada. Jangan membuat database baru.
+
+
+## Pembaruan v1.26: ukuran panel download
+
+- Panel Download episode dan batch kini memakai lebar penuh kontainer, sama dengan lebar pemutar video.
+- Batas `max-width: 520px` dihapus agar panel tidak tampil pendek/sempit.
+- Tinggi header, judul biru, dan tab All / Animeku Drive diperkecil lagi dengan padding dan ukuran huruf lebih rapat.
+- Cache-busting CSS dan JavaScript dinaikkan ke `v=1.26`.
+- Tidak ada perubahan endpoint, struktur D1, atau migration.

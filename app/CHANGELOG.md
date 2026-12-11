@@ -1,3 +1,10 @@
+## v1.26
+
+- Memperlebar panel download episode dan batch hingga 100% lebar kontainer, agar sama panjang dengan pemutar video dan tidak dibatasi `max-width: 520px`.
+- Memperkecil lagi tinggi panel dengan mengurangi padding, ukuran teks, dan tinggi tab All / Animeku Drive.
+- Memperbarui cache-busting stylesheet dan JavaScript ke `v=1.26`.
+- Tidak ada perubahan database, endpoint, maupun migration D1.
+
 ## v1.25
 
 - Mengubah permalink series menjadi `/anime/{judul-anime}` dan mempertahankan pola tersebut sebagai URL kanonis halaman series.
