@@ -1,8 +1,8 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "private": true,
-  "description": "AnimeStream Cloudflare website with immediate active navigation, consistent menu order, and no release schedule menu.",
+  "description": "AnimeStream Cloudflare website with series, episodes, batch download links, and embedded trailer preview.",
   "scripts": {
     "dev": "wrangler dev",
     "db:create": "wrangler d1 create animestream-db",

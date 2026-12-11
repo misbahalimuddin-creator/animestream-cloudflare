@@ -1,3 +1,15 @@
+## v1.21
+
+- Memperbaiki bagian Download Batch yang sebelumnya tidak dirender ke halaman series.
+- Menampilkan batch per season dalam struktur yang konsisten dengan daftar episode; klik Season 1, Season 2, dan seterusnya membuka halaman batch yang cocok di R2 Cloud Drive berdasarkan ID batch.
+- Memperbaiki pencocokan judul batch terhadap series dan penentuan nomor season.
+- Menambahkan pengaturan Urutan Episode pada Admin → Pengaturan: Episode 0 sampai terakhir atau terakhir sampai Episode 0.
+- Mengurutkan episode memakai nomor episode, dengan natural sorting sebagai fallback saat nomor tidak tersedia.
+- Panel Info sidebar menampilkan status, tipe, tahun, rating, jumlah season, jumlah episode, genre, dan sinopsis series yang sedang dibuka.
+- Trailer YouTube diputar langsung di preview modal pada halaman series. Tombol × dan tombol Escape menutup preview serta menghentikan pemutaran.
+- Menyesuaikan halaman detail batch dengan tampilan referensi download yang diberikan.
+- Menambahkan migration `0015_episode_sort_order.sql`; tidak membuat database baru dan tidak mengubah binding D1.
+
 ## v1.20
 
 - Public read APIs now send short-lived cache headers so browsers can reuse catalogue responses instead of always requesting fresh copies.

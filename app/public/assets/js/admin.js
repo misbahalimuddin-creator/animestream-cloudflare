@@ -362,6 +362,7 @@
     setValue('latest-release-count', s.latest_release_count ?? 20);
     setValue('latest-card-style', s.latest_card_style || '1');
     setValue('anime-sort-order', s.anime_sort_order || 'az');
+    setValue('episode-sort-order', s.episode_sort_order || 'asc');
     setValue('latest-release-mode', s.latest_release_mode || 'episode');
     setValue('site-logo-text', s.site_logo_text || s.site_name || 'AnimeStream');
     setValue('site-logo-url', s.site_logo_url || '');
@@ -404,6 +405,7 @@
       latest_release_count: Number(value('latest-release-count', settingsCache.latest_release_count ?? 20)),
       latest_card_style: value('latest-card-style', settingsCache.latest_card_style || '1'),
       anime_sort_order: value('anime-sort-order', settingsCache.anime_sort_order || 'az'),
+      episode_sort_order: value('episode-sort-order', settingsCache.episode_sort_order || 'asc'),
       latest_release_mode: value('latest-release-mode', settingsCache.latest_release_mode || 'episode'),
       site_logo_text: value('site-logo-text', settingsCache.site_logo_text || settingsCache.site_name || 'AnimeStream').trim(),
       site_logo_url: value('site-logo-url', settingsCache.site_logo_url || '').trim(),

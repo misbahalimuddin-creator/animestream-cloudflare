@@ -1,12 +1,12 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.20",
+  "version": "1.21",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
   "database_name": "animestream-db",
   "database_binding": "DB",
-  "new_migration": "0014_public_catalog_performance.sql",
+  "new_migration": "0015_episode_sort_order.sql",
   "workers_ai_binding": "AI",
   "workers_ai_model": "@cf/zai-org/glm-4.7-flash",
   "zip_layout": "project contents at archive root; upload contents into permanent repository app/ folder",
@@ -14,10 +14,10 @@
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
-  "release_notes": "Improves public catalogue loading: enables short-lived HTTP caching for public read APIs, removes forced no-store browser fetches, avoids unnecessary batch-list requests on anime detail pages, reuses batch data during SPA navigation, and adds D1 indexes for title and latest-episode queries.",
+  "release_notes": "Adds visible per-season batch catalogue rows linking directly to the matching R2 Cloud Drive batch page; adds configurable episode ordering; renders series metadata in the Info sidebar; embeds YouTube trailers in a closable preview; and updates the batch download view to match the supplied reference.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
   "root_directory": "app",
-  "package_version_semver": "1.20.0",
+  "package_version_semver": "1.21.0",
   "translation": {
     "primary_default": "cloudflare_ai",
     "fallback_default": "google_translate",
@@ -32,7 +32,6 @@
       "Home",
       "Anime Lists",
       "Movies",
-      "Batch",
       "Bookmark",
       "Surprise Me"
     ],
@@ -40,10 +39,21 @@
       "Home",
       "Anime Lists",
       "Movies",
-      "Batch",
       "Bookmark"
     ],
     "active_state": "immediate on navigation, persistent for the current route, aria-current=page",
     "release_schedule_menu": "removed from header, footer, client route, and sitemap"
+  },
+  "episode_sort_order": {
+    "setting_key": "episode_sort_order",
+    "default": "asc",
+    "options": [
+      "asc",
+      "desc"
+    ]
+  },
+  "batch_links": {
+    "target_base": "https://drive.animekuid.com/?id=",
+    "opens": "matching R2 Cloud Drive batch page per season"
   }
 }

@@ -88,7 +88,7 @@ body.admin-pending .admin-sidebar{visibility:visible}
 @media(max-width:650px){.sync-job-head{flex-direction:column}.sync-job-actions .button{flex:1}.sync-job-event{grid-template-columns:1fr;gap:3px}.background-job-panel .provider-health-heading{align-items:flex-start;flex-direction:column}.background-job-panel .provider-health-heading a{width:100%;text-align:center}}
 
 
-/* v1.19: current admin menu is visible immediately, including during session checks. */
+/* v1.21: current admin menu is visible immediately, including during session checks. */
 .admin-nav{transition:none}
 .admin-nav.active,.admin-nav[aria-current="page"]{background:#0c70de!important;color:#fff!important;font-weight:800;box-shadow:inset 3px 0 0 #83d7ff}
 .admin-nav:focus-visible{outline:2px solid #83d7ff;outline-offset:1px}

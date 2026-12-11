@@ -1,8 +1,17 @@
-# AnimeStream AutoSite v1.20
+# AnimeStream AutoSite v1.21
+
+## Pembaruan v1.21: batch per season, urutan episode, info series, dan trailer
+
+- Bagian Download Batch sekarang tampil di halaman series dengan struktur tabel serupa Daftar Episode. Setiap season diarahkan langsung ke halaman batch yang sesuai di `https://drive.animekuid.com/?id=<R2_ID>`.
+- Pengaturan baru Admin → Pengaturan → Urutan Episode menyediakan urutan Episode 0 sampai terakhir atau kebalikannya.
+- Panel Info di sidebar menampilkan informasi series yang sedang dibuka.
+- Trailer YouTube diputar di jendela preview pada halaman series dan dapat ditutup tanpa berpindah ke YouTube.
+- Halaman detail batch lokal mengikuti tata letak judul dan tab pada gambar referensi.
+- Migration baru `0015_episode_sort_order.sql` menambahkan nilai default urutan episode. Database D1 lama tetap dipakai.
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek `1.19`, `1.20`, dan seterusnya. `package.json` tetap memakai format semver lengkap (`1.18.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.20` dan `1.21`. `package.json` tetap memakai format semver lengkap (`1.21.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
@@ -71,7 +80,7 @@ Pertahankan Secret yang sudah ada. Tambahkan Google key baru sebagai Secret Prod
 2. Buka repository GitHub yang sama.
 3. Masuk ke folder `app`.
 4. Unggah seluruh isi ZIP ini ke dalam `app` dan timpa file yang sama. Jangan membuat folder `v1.17` atau folder versi baru.
-5. Jangan menghapus file migration lama. Tambahkan migration `0013_translation_provider_settings.sql` bersama migration sebelumnya.
+5. Jangan menghapus file migration lama. Unggah seluruh folder `migrations`, termasuk migration baru `0015_episode_sort_order.sql`; proses deploy akan menerapkan migration yang belum dijalankan.
 6. Commit ke branch `main`. Cloudflare Workers Builds otomatis menjalankan `npm install` dan `npm run deploy`.
 7. Pastikan deployment Production berhasil. `npm run deploy` menjalankan migration remote sebelum Worker diterbitkan.
 
@@ -107,8 +116,7 @@ Gunakan repository dan folder `app` yang sama. Unggah isi ZIP ini ke `app/`, tim
 - Halaman publik membaca data katalog dari Cloudflare D1. Metadata eksternal digunakan saat sinkronisasi, bukan saat pengunjung membuka halaman.
 - Endpoint baca publik memakai cache HTTP singkat. Browser dapat memakai ulang respons yang baru diterima.
 - Permintaan API frontend tidak lagi memaksa `no-store`. Endpoint admin dan perubahan data tetap memakai header `no-store`.
-- Halaman detail tidak lagi meminta seluruh daftar batch jika data D1 tidak menunjukkan kemungkinan batch untuk seri tersebut.
-- Daftar batch yang sudah dimuat digunakan kembali selama 60 detik saat berpindah halaman tanpa reload.
+- Endpoint batch dibaca dari D1 dan daftar hasilnya digunakan kembali selama 60 detik saat berpindah halaman tanpa reload.
 - Migration `0014_public_catalog_performance.sql` menambahkan indeks D1 untuk pengurutan judul dan pencarian episode terbaru.
 
 Migration baru akan dijalankan otomatis oleh `npm run deploy` sebelum Worker diterbitkan. Pertahankan database D1 dan binding `DB` yang sudah ada. Jangan membuat database baru.

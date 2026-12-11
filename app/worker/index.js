@@ -167,7 +167,7 @@ async function readPublicSiteSettings(db, env) {
     'site_name','site_description','site_logo_text','site_logo_url','site_favicon_url',
     'theme_layout','default_theme','theme_color','hot_series_count','hot_series_color','latest_release_count','latest_card_style',
     'home_slides_json','home_slider_enabled','home_slider_autoplay','home_slider_interval','ads_settings_json',
-    'site_canonical_url','google_site_verification','seo_index_enabled','anime_sort_order','latest_release_mode'
+    'site_canonical_url','google_site_verification','seo_index_enabled','anime_sort_order','episode_sort_order','latest_release_mode'
   )`).all();
   const saved = Object.fromEntries((rows.results || []).map(row => [row.setting_key, row.setting_value]));
   return {
@@ -187,6 +187,7 @@ async function readPublicSiteSettings(db, env) {
     latest_release_count: Math.max(1, Math.min(60, Number(saved.latest_release_count || 20) || 20)),
     latest_card_style: String(Math.max(1, Math.min(9, Number(saved.latest_card_style || 1) || 1))),
     anime_sort_order: saved.anime_sort_order === 'za' ? 'za' : 'az',
+    episode_sort_order: saved.episode_sort_order === 'desc' ? 'desc' : 'asc',
     latest_release_mode: saved.latest_release_mode === 'series' ? 'series' : 'episode',
     home_slides: normalizeHomeSlides(parseSettingJson(saved.home_slides_json, [])),
     home_slider_enabled: saved.home_slider_enabled !== '0',
@@ -1483,7 +1484,8 @@ function mapAnime(row) {
     trailer_url: row.trailer_url || '',
     manual_metadata: Number(row.manual_metadata || 0) === 1,
     episode_count: Number(row.episode_count || 0),
-    latest_episode: row.latest_episode || ''
+    latest_episode: row.latest_episode || '',
+    has_batch: Boolean(row.has_batch)
   };
 }
 
@@ -1757,7 +1759,7 @@ async function handleApi(request, env) {
   }
 
   if (path === '/api/batches' && method === 'GET') {
-    const rows = await env.DB.prepare('SELECT * FROM batches ORDER BY created_at DESC LIMIT 100').all();
+    const rows = await env.DB.prepare('SELECT * FROM batches ORDER BY created_at DESC LIMIT 7000').all();
     return publicJson({ success: true, items: (rows.results ?? []).map(row => ({ id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) })) }, 200, 60);
   }
 
@@ -1803,6 +1805,7 @@ async function handleApi(request, env) {
       latest_release_count: Math.max(1, Math.min(60, Number(saved.latest_release_count || 20) || 20)),
       latest_card_style: String(Math.max(1, Math.min(9, Number(saved.latest_card_style || 1) || 1))),
       anime_sort_order: saved.anime_sort_order === 'za' ? 'za' : 'az',
+      episode_sort_order: saved.episode_sort_order === 'desc' ? 'desc' : 'asc',
       latest_release_mode: saved.latest_release_mode === 'series' ? 'series' : 'episode',
       home_slides: normalizeHomeSlides(parseSettingJson(saved.home_slides_json, [])),
       home_slider_enabled: saved.home_slider_enabled !== '0',
@@ -1900,6 +1903,7 @@ async function handleApi(request, env) {
       latest_release_count: String(Math.max(1, Math.min(60, Number(body.latest_release_count || 20) || 20))),
       latest_card_style: String(Math.max(1, Math.min(9, Number(body.latest_card_style || 1) || 1))),
       anime_sort_order: body.anime_sort_order === 'za' ? 'za' : 'az',
+      episode_sort_order: body.episode_sort_order === 'desc' ? 'desc' : 'asc',
       latest_release_mode: body.latest_release_mode === 'series' ? 'series' : 'episode',
       auto_sync_enabled: body.auto_sync_enabled === false ? '0' : '1',
       translate_synopsis_enabled: body.translate_synopsis_enabled === false ? '0' : '1',
