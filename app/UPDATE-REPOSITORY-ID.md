@@ -1,4 +1,4 @@
-# Pembaruan AnimeStream v1.17
+# Pembaruan AnimeStream v1.19
 
 Upload seluruh isi ZIP ke folder permanen `app` pada repository GitHub yang sudah terhubung ke Cloudflare. Jangan membuat folder berdasarkan nomor versi.
 

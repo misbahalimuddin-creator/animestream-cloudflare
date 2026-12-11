@@ -78,7 +78,6 @@ async function buildSitemap(request, env) {
   add('/anime', '', '0.9', 'daily');
   add('/movies', '', '0.7', 'weekly');
   add('/batch', '', '0.7', 'daily');
-  add('/schedule', '', '0.7', 'daily');
   for (const row of (animeRows.results || [])) add(`/anime/${encodeURIComponent(row.slug)}`, row.lastmod, '0.8', 'weekly');
   for (const row of (episodeRows.results || [])) add(`/watch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
   for (const row of (batchRows.results || [])) add(`/batch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
@@ -155,7 +154,7 @@ async function readPublicSiteSettings(db, env) {
     'site_name','site_description','site_logo_text','site_logo_url','site_favicon_url',
     'theme_layout','default_theme','theme_color','hot_series_count','hot_series_color','latest_release_count','latest_card_style',
     'home_slides_json','home_slider_enabled','home_slider_autoplay','home_slider_interval','ads_settings_json',
-    'site_canonical_url','google_site_verification','seo_index_enabled'
+    'site_canonical_url','google_site_verification','seo_index_enabled','anime_sort_order','latest_release_mode'
   )`).all();
   const saved = Object.fromEntries((rows.results || []).map(row => [row.setting_key, row.setting_value]));
   return {
@@ -174,6 +173,8 @@ async function readPublicSiteSettings(db, env) {
     hot_series_color: saved.hot_series_color ? safeHexColor(saved.hot_series_color, '') : '',
     latest_release_count: Math.max(1, Math.min(60, Number(saved.latest_release_count || 20) || 20)),
     latest_card_style: String(Math.max(1, Math.min(9, Number(saved.latest_card_style || 1) || 1))),
+    anime_sort_order: saved.anime_sort_order === 'za' ? 'za' : 'az',
+    latest_release_mode: saved.latest_release_mode === 'series' ? 'series' : 'episode',
     home_slides: normalizeHomeSlides(parseSettingJson(saved.home_slides_json, [])),
     home_slider_enabled: saved.home_slider_enabled !== '0',
     home_slider_autoplay: saved.home_slider_autoplay !== '0',
@@ -1663,11 +1664,17 @@ async function handleApi(request, env) {
 
   if (path === '/api/home' && method === 'GET') {
     const siteSettings = await readPublicSiteSettings(env.DB, env);
-    const latest = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.slug AS anime_slug, a.poster_url
-      FROM episodes e JOIN anime a ON a.slug = e.anime_slug
-      ORDER BY e.updated_at DESC, e.created_at DESC LIMIT ?`).bind(siteSettings.latest_release_count).all();
+    const latest = siteSettings.latest_release_mode === 'series'
+      ? await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode,
+            EXISTS(SELECT 1 FROM batches b WHERE lower(b.title) LIKE '%' || lower(a.title) || '%') AS has_batch
+          FROM anime a JOIN episodes e ON e.anime_slug = a.slug
+          GROUP BY a.slug ORDER BY latest_episode DESC LIMIT ?`).bind(siteSettings.latest_release_count).all()
+      : await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.slug AS anime_slug, a.poster_url
+          FROM episodes e JOIN anime a ON a.slug = e.anime_slug
+          ORDER BY e.updated_at DESC, e.created_at DESC LIMIT ?`).bind(siteSettings.latest_release_count).all();
     const hot = siteSettings.hot_series_count > 0
-      ? await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode
+      ? await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode,
+            EXISTS(SELECT 1 FROM batches b WHERE lower(b.title) LIKE '%' || lower(a.title) || '%') AS has_batch
           FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug
           WHERE a.media_type = 'tv' GROUP BY a.slug
           HAVING COUNT(e.r2_id) > 0 ORDER BY COALESCE(a.score, 0) DESC, episode_count DESC, latest_episode DESC LIMIT ?`).bind(siteSettings.hot_series_count).all()
@@ -1681,7 +1688,7 @@ async function handleApi(request, env) {
     return json({
       success: true,
       ...siteSettings,
-      latest: (latest.results ?? []).map(mapEpisode),
+      latest: (latest.results ?? []).map(siteSettings.latest_release_mode === 'series' ? mapAnime : mapEpisode),
       hot: (hot.results ?? []).map(mapAnime),
       movies: (movies.results ?? []).map(mapAnime),
       genres: [...genreSet].sort()
@@ -1706,10 +1713,11 @@ async function handleApi(request, env) {
     else if (status) { where.push('a.status LIKE ?'); args.push(`%${status}%`); }
     if (season) { where.push('a.season LIKE ?'); args.push(`%${season}%`); }
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode
+    const rows = await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode,
+        EXISTS(SELECT 1 FROM batches b WHERE lower(b.title) LIKE '%' || lower(a.title) || '%') AS has_batch
       FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug ${clause}
-      GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY COALESCE(MAX(e.updated_at), a.updated_at) DESC LIMIT ? OFFSET ?`)
-      .bind(...args, limit, offset).all();
+      GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY CASE WHEN ? = 'za' THEN a.title END COLLATE NOCASE DESC, CASE WHEN ? = 'az' THEN a.title END COLLATE NOCASE ASC LIMIT ? OFFSET ?`)
+      .bind(...args, (await appSetting(env.DB, 'anime_sort_order', 'az')), (await appSetting(env.DB, 'anime_sort_order', 'az')), limit, offset).all();
     const countClause = where.length ? `WHERE ${where.join(' AND ')} AND EXISTS (SELECT 1 FROM episodes e WHERE e.anime_slug = a.slug)` : `WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.anime_slug = a.slug)`;
     const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime a ${countClause}`).bind(...args).first();
     return json({ success: true, items: (rows.results ?? []).map(mapAnime), total: Number(count?.n || 0), limit, offset });
@@ -1779,6 +1787,8 @@ async function handleApi(request, env) {
       hot_series_color: saved.hot_series_color ? safeHexColor(saved.hot_series_color, '') : '',
       latest_release_count: Math.max(1, Math.min(60, Number(saved.latest_release_count || 20) || 20)),
       latest_card_style: String(Math.max(1, Math.min(9, Number(saved.latest_card_style || 1) || 1))),
+      anime_sort_order: saved.anime_sort_order === 'za' ? 'za' : 'az',
+      latest_release_mode: saved.latest_release_mode === 'series' ? 'series' : 'episode',
       home_slides: normalizeHomeSlides(parseSettingJson(saved.home_slides_json, [])),
       home_slider_enabled: saved.home_slider_enabled !== '0',
       home_slider_autoplay: saved.home_slider_autoplay !== '0',
@@ -1874,6 +1884,8 @@ async function handleApi(request, env) {
       hot_series_color: body.hot_series_color ? safeHexColor(body.hot_series_color, '') : '',
       latest_release_count: String(Math.max(1, Math.min(60, Number(body.latest_release_count || 20) || 20))),
       latest_card_style: String(Math.max(1, Math.min(9, Number(body.latest_card_style || 1) || 1))),
+      anime_sort_order: body.anime_sort_order === 'za' ? 'za' : 'az',
+      latest_release_mode: body.latest_release_mode === 'series' ? 'series' : 'episode',
       auto_sync_enabled: body.auto_sync_enabled === false ? '0' : '1',
       translate_synopsis_enabled: body.translate_synopsis_enabled === false ? '0' : '1',
       translation_primary_provider: body.translation_primary_provider === 'google_translate' ? 'google_translate' : 'cloudflare_ai',

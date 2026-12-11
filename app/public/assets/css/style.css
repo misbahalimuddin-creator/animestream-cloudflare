@@ -294,3 +294,21 @@ img,video,iframe,canvas,svg{max-width:100%}
   .site-footer .footer-copyright{font-size:10px}
 }
 @media(max-width:360px){.site-footer .footercopyright .copyright{gap:8px}.site-footer .footer-logo-link{max-width:70px}.site-footer .footer-logo{max-width:70px;max-height:36px}}
+
+
+/* v1.19: immediate, persistent active state for public navigation. */
+.nav-inner>a{transition:none}
+.nav-inner>a.active,.nav-inner>a[aria-current="page"],.theme-layout-two .nav-inner>a.active{background:#064f96!important;color:#fff!important;font-weight:800;box-shadow:inset 0 -3px 0 #83d7ff}
+.nav-inner>a:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+@media(max-width:760px){.nav-inner>a.active,.nav-inner>a[aria-current="page"],.theme-layout-two .nav-inner>a.active{background:#064f96!important;box-shadow:inset 4px 0 0 #83d7ff}}
+
+/* v1.19: Series cards, status badges, and per-season batch links */
+.poster-wrap{position:relative;overflow:hidden}
+.series-rating{position:absolute;left:7px;top:7px;z-index:2;background:#f5c542;color:#27200a;padding:4px 7px;border-radius:4px;font-size:11px;font-weight:800}
+.series-status{position:absolute;right:7px;top:7px;z-index:2;padding:4px 7px;border-radius:4px;font-size:10px;font-weight:800;text-transform:uppercase;color:#fff}
+.series-status.complete{background:#16834b}.series-status.ongoing{background:#2563a8}
+.series-episode-count{position:absolute;left:7px;bottom:7px;z-index:2;background:rgba(0,0,0,.78);color:#fff;padding:4px 7px;border-radius:4px;font-size:10px;font-weight:700}
+.series-batch-section{margin:22px 0;padding:16px;background:var(--panel-bg,#171a22);border-radius:8px}
+.series-batch-section h2{font-size:18px;margin:0 0 12px}
+.series-batch-buttons{display:flex;flex-wrap:wrap;gap:9px}
+.season-batch-button{display:inline-flex;padding:10px 16px;border-radius:5px;background:var(--primary,#1478dc);color:#fff;text-decoration:none;font-weight:700}

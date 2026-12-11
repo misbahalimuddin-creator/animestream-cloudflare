@@ -262,7 +262,10 @@
     const name = isEpisode ? item.anime_title : item.title;
     const tag = isEpisode ? 'EP' : (item.media_type === 'movie' ? 'MOVIE' : 'TV');
     const subtitle = isEpisode ? (item.label || item.title || 'Episode') : (item.score ? `★ ${formatScore(item.score)}` : (item.status || 'Anime'));
-    return `<article class="anime-card"><a href="${target}" data-link aria-label="${esc(name)}"><div class="poster-wrap">${imageTag(item.poster_url, name)}<span class="poster-tag">${tag}</span><span class="poster-episode">${esc(subtitle)}</span></div></a><div class="anime-card-title"><a href="${target}" data-link>${esc(name)}</a></div></article>`;
+    const complete = !isEpisode && /finished|complete|completed/i.test(String(item.status || ''));
+    const statusLabel = !isEpisode ? (complete ? 'Complete' : 'Ongoing') : '';
+    const episodeLabel = !isEpisode ? (complete ? 'Episode Lengkap' : `${item.episode_count || 0} Episode`) : '';
+    return `<article class="anime-card"><a href="${target}" data-link aria-label="${esc(name)}"><div class="poster-wrap">${imageTag(item.poster_url, name)}${!isEpisode ? `<span class="series-rating">${item.score ? `★ ${esc(formatScore(item.score))}` : '★ N/A'}</span><span class="series-status ${complete ? 'complete' : 'ongoing'}">${statusLabel}</span><span class="series-episode-count">${episodeLabel}</span>` : `<span class="poster-tag">${tag}</span><span class="poster-episode">${esc(subtitle)}</span>`}</div></a><div class="anime-card-title"><a href="${target}" data-link>${esc(name)}</a></div></article>`;
   }
 
   function cards(items, mode = 'anime') {
@@ -372,7 +375,7 @@
     applySiteStyle(data);
     const featureHtml = renderHeroSlider(data);
     const hotHtml = cards((data.hot || []).slice(0, 5), 'anime');
-    const latestHtml = cards(data.latest || [], 'episode');
+    const latestHtml = cards(data.latest || [], data.latest_release_mode === 'series' ? 'anime' : 'episode');
     const movieHtml = cards((data.movies || []).slice(0, 5), 'anime');
     const latestStyle = Math.max(1, Math.min(9, Number(data.latest_card_style || 1)));
     const latestSection = section('Latest Release', latestHtml, 'blue', '/anime').replace('class="section-box"', `class="section-box latest-style-${latestStyle}"`);
@@ -405,7 +408,7 @@
     setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} judul anime. ${subtitle}`);
   }
 
-  function renderDetail(data) {
+  async function renderDetail(data) {
     const anime = data.anime;
     const episodes = Array.isArray(data.episodes) ? data.episodes : [];
     const seasons = Array.isArray(data.seasons) && data.seasons.length ? [...data.seasons] : [...new Set(episodes.map(ep => ep.season_label || 'Season 1'))];
@@ -413,6 +416,23 @@
     seasons.sort((a, b) => seasonSort(b) - seasonSort(a) || String(b).localeCompare(String(a)));
     const firstSeason = seasons[0] || 'Season 1';
     const trailer = urlSafe(anime.trailer_url);
+    let availableBatches = [];
+    try {
+      const batchData = await api('/api/batches');
+      const norm = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      availableBatches = (batchData.items || []).filter(batch => {
+        const bt = norm(batch.title), at = norm(anime.title);
+        return bt.includes(at) || at.split(' ').filter(w => w.length > 2).every(w => bt.includes(w));
+      });
+    } catch (_) { availableBatches = []; }
+    const batchSection = seasons.map((season, index) => {
+      const seasonNo = (String(season).match(/season\s*(\d+)/i) || [])[1] || String(index + 1);
+      const matches = availableBatches.filter(batch => {
+        const bt = norm(batch.title);
+        return bt.includes(`season ${seasonNo}`) || (seasons.length === 1 && !/season\s*\d+/i.test(bt));
+      });
+      return matches.length ? `<a class="season-batch-button" href="/batch/${encodeURIComponent(matches[0].id)}" data-link>Download ${esc(season)}</a>` : '';
+    }).join('');
     const seasonTabs = seasons.map((season, index) => `<button class="season-tab ${season === firstSeason ? 'active' : ''}" type="button" data-season-tab="${esc(season)}">${esc(season)}</button>`).join('');
     const seasonPanels = seasons.map(season => {
       const items = episodes.filter(ep => (ep.season_label || 'Season 1') === season).sort((x, y) => Number(y.number || 0) - Number(x.number || 0));
@@ -523,17 +543,11 @@
     } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
   }
 
-  async function loadSchedule() {
-    showLoading();
-    try {
-      const data = await api('/api/anime?status=Currently%20Airing&type=tv');
-      renderAnimeList(data, 'Anime Schedule', 'Series yang berstatus Currently Airing menurut metadata.');
-      markNav('/schedule');
-    } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
-  }
-
   let publicConfigReady = Promise.resolve();
   async function runRoute() {
+    // Update the selected menu immediately; do not wait for settings/API requests.
+    const initialPath = location.pathname.replace(/\/+$/, '') || '/';
+    markNav(initialPath);
     await publicConfigReady;
     if (heroSliderTimer) { clearInterval(heroSliderTimer); heroSliderTimer = null; }
     const path = location.pathname.replace(/\/+$/, '') || '/';
@@ -553,7 +567,6 @@
     } else if (path === '/anime') await loadAnime('tv');
     else if (path === '/movies') await loadAnime('movie');
     else if (path === '/batch') await loadBatches();
-    else if (path === '/schedule') await loadSchedule();
     else if (path === '/bookmark') await loadBookmarks();
     else if (path.startsWith('/anime/')) await loadAnimeDetail(path.slice('/anime/'.length));
     else if (path.startsWith('/watch/')) await loadWatch(path.slice('/watch/'.length));
@@ -561,16 +574,24 @@
     else { main.innerHTML = pageTitle('Halaman Tidak Ditemukan') + '<div class="empty-state">Halaman yang kamu cari tidak tersedia. <a href="/" data-link>Kembali ke Home</a></div>'; }
   }
 
-  function markNav(path) {
+  function markNav(path = location.pathname) {
+    const currentPath = String(path || '/').split('?')[0].replace(/\/+$/, '') || '/';
+    let activeHref = currentPath;
+    if (currentPath.startsWith('/anime/') || currentPath.startsWith('/watch/')) activeHref = '/anime';
+    else if (currentPath.startsWith('/batch/')) activeHref = '/batch';
     document.querySelectorAll('.nav-inner a[data-link]').forEach(link => {
       const href = link.getAttribute('href');
-      const active = href === path || (path.startsWith('/anime/') && href === '/anime') || (path.startsWith('/watch/') && href === '/anime');
-      link.classList.toggle('active', Boolean(active));
+      const active = href === activeHref;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     });
   }
 
   function navigate(path) {
     history.pushState({}, '', path);
+    // Keep the clicked menu highlighted while content is loading.
+    markNav(new URL(path, location.origin).pathname);
     document.getElementById('main-nav').classList.remove('open');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     runRoute();
@@ -625,6 +646,7 @@
       const data = await api(`/api/anime?${params.toString()}`);
       renderAnimeList(data, 'Filter Search');
       history.pushState({}, '', `/?${params.toString()}`);
+      markNav('/');
     } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
   });
 

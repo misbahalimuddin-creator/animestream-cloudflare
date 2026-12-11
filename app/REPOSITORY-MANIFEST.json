@@ -1,6 +1,6 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.17",
+  "version": "1.18",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
@@ -14,10 +14,10 @@
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
-  "release_notes": "Adds Google Cloud Translation Basic v2 as an optional translation provider, configurable primary/fallback order with Workers AI, provider diagnostics, and retains all existing site, metadata, D1, Cron, R2 and SEO settings.",
+  "release_notes": "Improves navigation consistency and UX: menu items are ordered consistently, active menu background appears immediately and remains selected, and the Anime Release Schedule menu/route is removed from the public navigation and sitemap. Retains all existing site, D1, R2, SEO, translation, ads, slider, and background sync configuration.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
   "root_directory": "app",
-  "package_version_semver": "1.17.0",
+  "package_version_semver": "1.18.0",
   "translation": {
     "primary_default": "cloudflare_ai",
     "fallback_default": "google_translate",
@@ -26,5 +26,24 @@
     "cloudflare_ai_binding": "AI",
     "target_language": "id",
     "source_text_preserved": true
+  },
+  "navigation": {
+    "public_header_order": [
+      "Home",
+      "Anime Lists",
+      "Movies",
+      "Batch",
+      "Bookmark",
+      "Surprise Me"
+    ],
+    "public_footer_order": [
+      "Home",
+      "Anime Lists",
+      "Movies",
+      "Batch",
+      "Bookmark"
+    ],
+    "active_state": "immediate on navigation, persistent for the current route, aria-current=page",
+    "release_schedule_menu": "removed from header, footer, client route, and sitemap"
   }
 }

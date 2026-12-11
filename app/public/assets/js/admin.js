@@ -2,6 +2,20 @@
   const usernameInput = document.getElementById('admin-username');
   const passwordInput = document.getElementById('admin-password');
   const page = document.body.dataset.adminPage || 'dashboard';
+  // Mark the current admin page synchronously, before session/settings requests.
+  function setActiveAdminNav(activePage) {
+    document.querySelectorAll('.admin-nav[data-page]').forEach(link => {
+      const active = link.dataset.page === activePage;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  setActiveAdminNav(page);
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.admin-nav[data-page]');
+    if (link) setActiveAdminNav(link.dataset.page);
+  }, true);
   let settingsCache = {};
   const $ = id => document.getElementById(id);
   const setValue = (id, value) => { const el = $(id); if (el) el.value = value ?? ''; };
@@ -347,6 +361,8 @@
     setValue('hot-series-count', s.hot_series_count ?? 10);
     setValue('latest-release-count', s.latest_release_count ?? 20);
     setValue('latest-card-style', s.latest_card_style || '1');
+    setValue('anime-sort-order', s.anime_sort_order || 'az');
+    setValue('latest-release-mode', s.latest_release_mode || 'episode');
     setValue('site-logo-text', s.site_logo_text || s.site_name || 'AnimeStream');
     setValue('site-logo-url', s.site_logo_url || '');
     setValue('site-favicon-url', s.site_favicon_url || '');
@@ -387,6 +403,8 @@
       hot_series_count: Number(value('hot-series-count', settingsCache.hot_series_count ?? 10)),
       latest_release_count: Number(value('latest-release-count', settingsCache.latest_release_count ?? 20)),
       latest_card_style: value('latest-card-style', settingsCache.latest_card_style || '1'),
+      anime_sort_order: value('anime-sort-order', settingsCache.anime_sort_order || 'az'),
+      latest_release_mode: value('latest-release-mode', settingsCache.latest_release_mode || 'episode'),
       site_logo_text: value('site-logo-text', settingsCache.site_logo_text || settingsCache.site_name || 'AnimeStream').trim(),
       site_logo_url: value('site-logo-url', settingsCache.site_logo_url || '').trim(),
       site_favicon_url: value('site-favicon-url', settingsCache.site_favicon_url || '').trim(),

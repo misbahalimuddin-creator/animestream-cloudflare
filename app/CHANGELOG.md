@@ -1,5 +1,14 @@
 # Changelog AnimeStream AutoSite
 
+## v1.19
+- Menata ulang urutan menu publik secara konsisten: Home, Anime Lists, Movies, Batch, Bookmark, dan Surprise Me. Footer menggunakan urutan yang sama tanpa tombol Surprise Me.
+- Menghapus menu Schedule/Jadwal Rilis Anime dari header, footer, router frontend, dan sitemap XML.
+- Memperbarui penanda menu aktif segera saat klik navigasi, sebelum permintaan data atau konfigurasi selesai. Penanda aktif tetap tertahan pada menu yang sesuai dengan halaman saat ini.
+- Menambahkan `aria-current="page"` dan indikator aktif dengan kontras lebih jelas pada desktop dan mobile.
+- Memperbaiki sidebar admin agar menu aktif langsung terlihat selama pemeriksaan sesi berlangsung; konten utama tetap ditahan sampai sesi terverifikasi.
+- Tidak ada migration D1 baru. Semua konfigurasi Worker, D1, Secret, R2, terjemahan, metadata, SEO, slider, iklan, dan background sync dipertahankan.
+
+
 ## v1.17
 - Menambahkan Google Cloud Translation Basic v2 sebagai provider terjemahan sinopsis opsional.
 - Mempertahankan Cloudflare Workers AI (GLM-4.7-Flash) sebagai provider utama bawaan yang lebih hemat; Google menjadi fallback bawaan.
@@ -77,3 +86,9 @@ v1.15.0
 
 ## v1.9.0
 - Memisahkan halaman dashboard admin.
+
+## v1.19
+- Tambah pengaturan urutan Anime Lists A-Z atau Z-A.
+- Tambah pilihan Latest Release: Episode atau Series.
+- Kartu Series menampilkan rating, label Complete/Ongoing, dan jumlah episode.
+- Hilangkan menu Batch dari navigasi publik; tautan batch tersedia per season pada halaman series bila ditemukan di Library Batch.

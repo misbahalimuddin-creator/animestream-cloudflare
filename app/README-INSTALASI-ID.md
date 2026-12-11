@@ -1,8 +1,8 @@
-# AnimeStream AutoSite v1.17
+# AnimeStream AutoSite v1.19
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek `1.17`, `1.18`, dan seterusnya. `package.json` tetap memakai format semver lengkap (`1.17.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek `1.18`, `1.19`, dan seterusnya. `package.json` tetap memakai format semver lengkap (`1.18.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
@@ -89,3 +89,14 @@ Root directory tetap `app`; tidak perlu diubah pada pembaruan berikutnya. Seluru
 - Workers AI menggunakan neuron sesuai model dan tarif Cloudflare yang berlaku.
 - Fitur fallback hanya memanggil provider kedua saat provider utama gagal; bila fallback dimatikan, hanya provider utama yang digunakan.
 - Hasil terjemahan disimpan agar sinopsis yang sudah diterjemahkan tidak diproses berulang kali.
+
+## Pembaruan v1.19: navigasi publik dan penanda menu aktif
+- Urutan menu header: Home, Anime Lists, Movies, Batch, Bookmark, Surprise Me.
+- Urutan menu footer: Home, Anime Lists, Movies, Batch, Bookmark.
+- Menu Schedule/Jadwal Rilis Anime dihapus dari header, footer, routing frontend, dan sitemap.
+- Menu aktif langsung diberi latar saat pengguna mengklik, lalu tetap disorot sesuai URL/halaman yang sedang dibuka. Penyorotan tidak menunggu pemuatan API.
+- Sidebar admin tetap terlihat selama validasi sesi berlangsung agar menu aktif tidak muncul terlambat; konten utama admin tetap tersembunyi sampai autentikasi sesi selesai.
+- Tidak ada migration D1 baru.
+
+## Pembaruan permanen berikutnya
+Gunakan repository dan folder `app` yang sama. Unggah isi ZIP ini ke `app/`, timpa file yang berubah, dan pertahankan migration lama. Root directory Cloudflare tetap `app`; tidak perlu diganti.

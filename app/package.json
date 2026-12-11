@@ -1,8 +1,8 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
-  "description": "AnimeStream Cloudflare website with dual translation providers (Cloudflare Workers AI and Google Cloud Translation), background sync, metadata providers, SEO, and Ads Management.",
+  "description": "AnimeStream Cloudflare website with immediate active navigation, consistent menu order, and no release schedule menu.",
   "scripts": {
     "dev": "wrangler dev",
     "db:create": "wrangler d1 create animestream-db",
