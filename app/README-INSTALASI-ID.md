@@ -66,7 +66,7 @@ Proyek tetap memakai repository GitHub yang sama dan folder permanen `app`. Jang
 
 | Pengaturan | Nilai permanen |
 |---|---|
-| Repository | `misbahalimuddin-creator/animestream-cloudflare` |
+| Repository | `nama akun github kalian/animestream-cloudflare` |
 | Production branch | `main` |
 | Root directory | `app` |
 | Build command | `npm install` |
