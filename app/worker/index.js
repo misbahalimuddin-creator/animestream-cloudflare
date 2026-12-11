@@ -79,7 +79,7 @@ async function buildSitemap(request, env) {
     env.DB.prepare(`SELECT a.slug, MAX(COALESCE(e.updated_at, a.updated_at)) AS lastmod
       FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug
       GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY lastmod DESC LIMIT 12000`).all(),
-    env.DB.prepare('SELECT r2_id, updated_at FROM episodes ORDER BY updated_at DESC LIMIT 30000').all(),
+    env.DB.prepare('SELECT r2_id, anime_slug, season_label, episode_number, episode_label, title, updated_at FROM episodes ORDER BY updated_at DESC LIMIT 30000').all(),
     env.DB.prepare('SELECT r2_id, updated_at FROM batches ORDER BY updated_at DESC LIMIT 7000').all()
   ]);
   const entries = new Map();
@@ -92,7 +92,7 @@ async function buildSitemap(request, env) {
   add('/movies', '', '0.7', 'weekly');
   add('/batch', '', '0.7', 'daily');
   for (const row of (animeRows.results || [])) add(`/anime/${encodeURIComponent(row.slug)}`, row.lastmod, '0.8', 'weekly');
-  for (const row of (episodeRows.results || [])) add(`/watch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
+  for (const row of (episodeRows.results || [])) add(`/episode/${encodeURIComponent(episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title))}`, row.updated_at, '0.6', 'monthly');
   for (const row of (batchRows.results || [])) add(`/batch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
   const body = [...entries.values()].map(item => `  <url><loc>${xmlEscape(item.loc)}</loc>${item.lastmod ? `<lastmod>${item.lastmod}</lastmod>` : ''}<changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority></url>`).join('\n');
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>`, {
@@ -207,6 +207,30 @@ function slugify(value) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 90);
   return normalized || 'anime-tanpa-judul';
+}
+
+function episodeSlugFromParts(animeSlug, seasonLabel, episodeNumber, episodeLabel = '', episodeTitle = '') {
+  const seasonMatch = String(seasonLabel || 'Season 1').match(/season\s*0*(\d+)(?:\s*part\s*0*(\d+))?/i);
+  const seasonNumber = Math.max(1, Number(seasonMatch?.[1] || 1));
+  const seasonPart = Number(seasonMatch?.[2] || 0);
+  let number = Number(episodeNumber);
+  if (!Number.isFinite(number) || number < 0 || (number === 0 && !/\b(?:episode|ep|eps|e)\s*0*0\b/i.test(String(episodeLabel || episodeTitle || '')))) {
+    const match = `${episodeLabel || ''} ${episodeTitle || ''}`.match(/(?:episode|episodes|ep|eps|e)\s*0*(\d+(?:\.\d+)?)/i);
+    if (match) number = Number(match[1]);
+  }
+  if (!Number.isFinite(number) || number < 0) number = 0;
+  const episodePart = Number.isInteger(number) ? String(number) : String(number);
+  return `${String(animeSlug || 'anime').toLowerCase()}-season-${seasonNumber}${seasonPart ? `-part-${seasonPart}` : ''}-episode-${episodePart}`;
+}
+
+function parseEpisodeSlug(value) {
+  const match = String(value || '').match(/^(.+)-season-(\d+)(?:-part-(\d+))?-episode-(\d+(?:\.\d+)?)$/i);
+  if (!match) return null;
+  return {
+    animeSlug: match[1],
+    seasonLabel: `Season ${Number(match[2])}${match[3] ? ` Part ${Number(match[3])}` : ''}`,
+    episodeNumber: Number(match[4])
+  };
 }
 
 function cleanTitle(value) {
@@ -1503,6 +1527,7 @@ function mapEpisode(row) {
     qualities: Array.isArray(qualities) ? qualities : [],
     anime_slug: row.anime_slug,
     anime_title: row.anime_title || '',
+    slug: episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title),
     poster_url: row.poster_url || '',
     created_at: row.created_at || '',
     updated_at: row.updated_at || ''
@@ -1749,6 +1774,18 @@ async function handleApi(request, env) {
     const mappedEpisodes = (episodes.results ?? []).map(mapEpisode);
     const seasons = [...new Set(mappedEpisodes.map(item => item.season_label || 'Season 1'))];
     return publicJson({ success: true, anime: mapAnime(anime), seasons, episodes: mappedEpisodes }, 200, 60);
+  }
+
+  if (path.startsWith('/api/episode/') && method === 'GET') {
+    const requestedSlug = decodeURIComponent(path.slice('/api/episode/'.length));
+    const parsed = parseEpisodeSlug(requestedSlug);
+    if (!parsed) return json({ success: false, error: 'Permalink episode tidak valid.' }, 400);
+    const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url
+      FROM episodes e JOIN anime a ON a.slug = e.anime_slug
+      WHERE e.anime_slug = ? AND e.season_label = ?`).bind(parsed.animeSlug, parsed.seasonLabel).all();
+    const episode = (rows.results || []).map(mapEpisode).find(item => item.slug === requestedSlug);
+    if (!episode) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
+    return publicJson({ success: true, episode }, 200, 30);
   }
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
@@ -2190,6 +2227,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    // Permanent redirect from the old opaque /watch/{r2-id} URL to the
+    // readable, canonical /episode/{series-season-episode} permalink.
+    if (request.method === 'GET' && url.pathname.startsWith('/watch/')) {
+      const legacyId = decodeURIComponent(url.pathname.slice('/watch/'.length));
+      try {
+        const row = await env.DB.prepare(`SELECT anime_slug, season_label, episode_number, episode_label, title
+          FROM episodes WHERE r2_id = ?`).bind(legacyId).first();
+        if (row) {
+          const canonicalPath = `/episode/${encodeURIComponent(episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title))}`;
+          return Response.redirect(new URL(canonicalPath, url.origin).toString(), 301);
+        }
+      } catch (_) {
+        // If the database is temporarily unavailable, let the SPA legacy
+        // route try its API fallback instead of failing the page request.
+      }
+    }
     if (url.pathname === '/sitemap.xml' && request.method === 'GET') return buildSitemap(request, env);
     if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
 

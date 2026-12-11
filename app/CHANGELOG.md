@@ -1,3 +1,13 @@
+## v1.25
+
+- Mengubah permalink series menjadi `/anime/{judul-anime}` dan mempertahankan pola tersebut sebagai URL kanonis halaman series.
+- Mengubah permalink episode menjadi `/episode/{judul-anime}-season-{nomor-season}-episode-{nomor-episode}`, misalnya `/episode/sousou-no-frieren-season-1-episode-1`.
+- Memperbarui tautan dari daftar episode dan Latest Release agar langsung menggunakan permalink episode baru.
+- Menambahkan endpoint pembacaan episode berdasarkan permalink baru.
+- Memperbarui sitemap XML agar mendaftarkan URL episode baru, bukan `/watch/{r2-id}`.
+- URL lama `/watch/{r2-id}` tetap berfungsi sebagai fallback dan setelah data episode ditemukan browser mengganti alamat ke permalink baru.
+- Tidak ada migration D1 baru.
+
 ## v1.24
 
 - Memperkecil tampilan panel download episode dan batch: menghapus tinggi minimum 300px, merapatkan jarak, dan mengurangi padding header, judul biru, serta tab All / Animeku Drive.

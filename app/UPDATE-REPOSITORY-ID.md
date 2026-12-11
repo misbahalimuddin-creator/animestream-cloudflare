@@ -1,3 +1,8 @@
+# Update AnimeStream Cloudflare v1.25
+
+Unggah semua isi ZIP ke folder `app` pada repository GitHub yang sama, timpa file yang berubah, lalu commit ke branch `main`. Root Directory tetap `app`. Tidak ada migration D1 baru dan tidak perlu mengganti binding `DB` atau Database ID.
+
+Permalink series: `/anime/judul-anime`. Permalink episode: `/episode/judul-anime-season-1-episode-1`. URL lama `/watch/{r2-id}` tetap ditangani sebagai fallback.
 # Pembaruan AnimeStream v1.19
 
 Upload seluruh isi ZIP ke folder permanen `app` pada repository GitHub yang sudah terhubung ke Cloudflare. Jangan membuat folder berdasarkan nomor versi.

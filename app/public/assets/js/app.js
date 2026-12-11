@@ -325,9 +325,23 @@
   const bookmarkButton = slug => `<button class="primary-button" type="button" data-bookmark="${esc(slug)}">${isBookmarked(slug) ? '★ Tersimpan' : '☆ Bookmark'}</button>`;
   const formatScore = score => score && Number(score) > 0 ? Number(score).toFixed(1) : 'N/A';
 
+  function episodePermalink(item) {
+    if (item?.slug) return String(item.slug);
+    const seasonMatch = String(item?.season_label || 'Season 1').match(/season\s*0*(\d+)(?:\s*part\s*0*(\d+))?/i);
+    const seasonNumber = Number(seasonMatch?.[1] || 1);
+    const seasonPart = Number(seasonMatch?.[2] || 0);
+    let episodeNumber = Number(item?.number);
+    if (!Number.isFinite(episodeNumber) || episodeNumber < 0 || (episodeNumber === 0 && !/\b(?:episode|ep|eps|e)\s*0*0\b/i.test(String(item?.label || item?.title || '')))) {
+      const match = `${item?.label || ''} ${item?.title || ''}`.match(/(?:episode|episodes|ep|eps|e)\s*0*(\d+(?:\.\d+)?)/i);
+      if (match) episodeNumber = Number(match[1]);
+    }
+    if (!Number.isFinite(episodeNumber) || episodeNumber < 0) episodeNumber = 0;
+    return `${String(item?.anime_slug || 'anime').toLowerCase()}-season-${seasonNumber}${seasonPart ? `-part-${seasonPart}` : ''}-episode-${episodeNumber}`;
+  }
+
   function card(item, mode = 'anime') {
     const isEpisode = mode === 'episode';
-    const target = isEpisode ? `/watch/${encodeURIComponent(item.id)}` : `/anime/${encodeURIComponent(item.slug)}`;
+    const target = isEpisode ? `/episode/${encodeURIComponent(episodePermalink(item))}` : `/anime/${encodeURIComponent(item.slug)}`;
     const name = isEpisode ? item.anime_title : item.title;
     const tag = isEpisode ? 'EP' : (item.media_type === 'movie' ? 'MOVIE' : 'TV');
     const subtitle = isEpisode ? (item.label || item.title || 'Episode') : (item.score ? `★ ${formatScore(item.score)}` : (item.status || 'Anime'));
@@ -538,7 +552,7 @@
         const natural = left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' });
         return episodeOrder === 'asc' ? natural : -natural;
       });
-      const list = items.length ? `<div class="series-episode-table"><div class="series-episode-head"><span>Episode</span><span>Judul Episode</span><span>Status</span></div><ul class="episode-list">${items.map(ep => `<li><a href="/watch/${encodeURIComponent(ep.id)}" data-link><span class="episode-num">${esc(ep.label || `Episode ${ep.number}`)}</span><span class="episode-name">${esc(anime.title)} ${esc(ep.label || '')}</span><span class="episode-date">Tersedia · Nonton ›</span></a></li>`).join('')}</ul></div>` : '<div class="empty-state">Belum ada episode di season ini.</div>';
+      const list = items.length ? `<div class="series-episode-table"><div class="series-episode-head"><span>Episode</span><span>Judul Episode</span><span>Status</span></div><ul class="episode-list">${items.map(ep => `<li><a href="/episode/${encodeURIComponent(episodePermalink(ep))}" data-link><span class="episode-num">${esc(ep.label || `Episode ${ep.number}`)}</span><span class="episode-name">${esc(anime.title)} ${esc(ep.label || '')}</span><span class="episode-date">Tersedia · Nonton ›</span></a></li>`).join('')}</ul></div>` : '<div class="empty-state">Belum ada episode di season ini.</div>';
       return `<section class="season-panel ${season === firstSeason ? 'active' : ''}" data-season-panel="${esc(season)}"><div class="season-panel-heading"><strong>${esc(season)}</strong><span>${items.length} episode</span></div>${list}</section>`;
     }).join('');
     const backdrop = anime.cover_url || anime.poster_url || '';
@@ -617,9 +631,18 @@
     catch (error) { main.innerHTML = `<div class="empty-state"><strong>Anime tidak ditemukan.</strong>${esc(error.message)}</div>`; }
   }
 
-  async function loadWatch(id) {
+  async function loadWatch(id, legacyPath = false) {
     showLoading();
-    try { renderWatch(await api(`/api/watch/${encodeURIComponent(id)}`)); }
+    try {
+      const data = await api(`/api/watch/${encodeURIComponent(id)}`);
+      if (legacyPath && data.episode?.slug) history.replaceState({}, '', `/episode/${encodeURIComponent(data.episode.slug)}`);
+      renderWatch(data);
+    } catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode tidak ditemukan.</strong>${esc(error.message)}</div>`; }
+  }
+
+  async function loadEpisodeSlug(slug) {
+    showLoading();
+    try { renderWatch(await api(`/api/episode/${encodeURIComponent(slug)}`)); }
     catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode tidak ditemukan.</strong>${esc(error.message)}</div>`; }
   }
 
@@ -674,7 +697,8 @@
     else if (path === '/batch') await loadBatches();
     else if (path === '/bookmark') await loadBookmarks();
     else if (path.startsWith('/anime/')) await loadAnimeDetail(path.slice('/anime/'.length));
-    else if (path.startsWith('/watch/')) await loadWatch(path.slice('/watch/'.length));
+    else if (path.startsWith('/episode/')) await loadEpisodeSlug(path.slice('/episode/'.length));
+    else if (path.startsWith('/watch/')) await loadWatch(path.slice('/watch/'.length), true);
     else if (path.startsWith('/batch/')) await loadBatch(path.slice('/batch/'.length));
     else { main.innerHTML = pageTitle('Halaman Tidak Ditemukan') + '<div class="empty-state">Halaman yang kamu cari tidak tersedia. <a href="/" data-link>Kembali ke Home</a></div>'; }
   }
@@ -682,7 +706,7 @@
   function markNav(path = location.pathname) {
     const currentPath = String(path || '/').split('?')[0].replace(/\/+$/, '') || '/';
     let activeHref = currentPath;
-    if (currentPath.startsWith('/anime/') || currentPath.startsWith('/watch/')) activeHref = '/anime';
+    if (currentPath.startsWith('/anime/') || currentPath.startsWith('/episode/') || currentPath.startsWith('/watch/')) activeHref = '/anime';
     else if (currentPath.startsWith('/batch/')) activeHref = '/batch';
     document.querySelectorAll('.nav-inner a[data-link]').forEach(link => {
       const href = link.getAttribute('href');

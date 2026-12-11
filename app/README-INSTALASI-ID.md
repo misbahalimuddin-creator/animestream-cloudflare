@@ -1,6 +1,14 @@
-# AnimeStream AutoSite v1.24
+# AnimeStream AutoSite v1.25
 
-## Pembaruan v1.24: memperkecil panel download dan menghapus panel Info sidebar
+## Pembaruan v1.25: permalink series dan episode yang ramah SEO
+
+- Series menggunakan URL `/anime/judul-anime`.
+- Episode menggunakan URL `/episode/judul-anime-season-1-episode-1`.
+- Sitemap XML dan tautan internal menggunakan permalink episode baru.
+- URL lama `/watch/{r2-id}` tetap dapat dibuka dan dialihkan ke URL episode baru setelah data ditemukan.
+- Tidak ada migration D1 baru.
+
+## Catatan versi sebelumnya: v1.24: memperkecil panel download dan menghapus panel Info sidebar
 
 - Menghapus elemen panel Info sidebar dari HTML dan seluruh fungsi JavaScript yang dapat menampilkannya.
 - Memperkecil tinggi halaman download episode dan batch agar lebih ringkas.
@@ -18,7 +26,7 @@
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek seperti `1.23` dan `1.24`. `package.json` tetap memakai format semver lengkap (`1.24.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.24` dan `1.25`. `package.json` tetap memakai format semver lengkap (`1.25.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
