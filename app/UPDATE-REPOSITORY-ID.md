@@ -1,4 +1,4 @@
-# Update AnimeStream Cloudflare v1.27
+# Update AnimeStream Cloudflare v1.28
 
 Unggah semua isi ZIP ke folder `app` pada repository GitHub yang sama, timpa file yang berubah, lalu commit ke branch `main`. Root Directory tetap `app`. Tidak ada migration D1 baru dan tidak perlu mengganti binding `DB` atau Database ID.
 

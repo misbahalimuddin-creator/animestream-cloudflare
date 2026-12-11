@@ -1,6 +1,6 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.27",
+  "version": "1.28",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
@@ -14,10 +14,10 @@
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
-  "release_notes": "Menambahkan tombol navigasi Prev, Semua Episode, dan Next pada halaman episode. Prev/Next mengikuti urutan kronologis dan dapat berpindah antar-season; Semua Episode kembali ke halaman series. Menghapus tautan Daftar Episode di header pemutar dan slot reader2 di bawah pemutar. Tidak ada migration D1 baru.",
+  "release_notes": "Memperkecil tombol navigasi episode Prev, Semua Episode, dan Next agar lebih ringkas. Tinggi tombol desktop menjadi 38px dan mobile 34px, dengan ukuran teks dan jarak yang diperkecil. Tidak ada migration D1 baru.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
   "root_directory": "app",
-  "package_version_semver": "1.27.0",
+  "package_version_semver": "1.28.0",
   "translation": {
     "primary_default": "cloudflare_ai",
     "fallback_default": "google_translate",

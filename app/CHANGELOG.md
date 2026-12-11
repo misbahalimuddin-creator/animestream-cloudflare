@@ -1,3 +1,11 @@
+## v1.28
+
+- Memperkecil tombol navigasi episode Prev, Semua Episode, dan Next agar tidak terlalu besar.
+- Mengurangi tinggi tombol menjadi 38px pada desktop dan 34px pada layar mobile.
+- Memperkecil ukuran teks, ikon, padding, dan jarak antar tombol tanpa mengubah fungsi navigasinya.
+- Memperbarui cache-busting stylesheet dan JavaScript ke `v=1.28`.
+- Tidak ada perubahan database atau migration D1.
+
 ## v1.27
 
 - Menambahkan tombol Prev, Semua Episode, dan Next di antara pemutar video dan panel download.

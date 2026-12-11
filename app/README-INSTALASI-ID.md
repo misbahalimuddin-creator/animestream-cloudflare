@@ -1,6 +1,6 @@
-# AnimeStream AutoSite v1.27
+# AnimeStream AutoSite v1.28
 
-## Pembaruan v1.27: navigasi episode
+## Pembaruan v1.28: navigasi episode
 
 - Tombol Prev dan Next berpindah ke episode sebelumnya atau berikutnya dalam satu series, termasuk saat berpindah season. Navigasi memakai urutan kronologis.
 - Tombol Semua Episode kembali ke halaman series `/anime/<slug-series>`.
@@ -35,7 +35,7 @@
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek seperti `1.26` dan `1.27`. `package.json` tetap memakai format semver lengkap (`1.27.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.26` dan `1.28`. `package.json` tetap memakai format semver lengkap (`1.28.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
