@@ -1,17 +1,16 @@
-# AnimeStream AutoSite v1.21
+# AnimeStream AutoSite v1.22
 
-## Pembaruan v1.21: batch per season, urutan episode, info series, dan trailer
+## Pembaruan v1.22: tampilan tautan download episode dan batch
 
-- Bagian Download Batch sekarang tampil di halaman series dengan struktur tabel serupa Daftar Episode. Setiap season diarahkan langsung ke halaman batch yang sesuai di `https://drive.animekuid.com/?id=<R2_ID>`.
-- Pengaturan baru Admin → Pengaturan → Urutan Episode menyediakan urutan Episode 0 sampai terakhir atau kebalikannya.
-- Panel Info di sidebar menampilkan informasi series yang sedang dibuka.
-- Trailer YouTube diputar di jendela preview pada halaman series dan dapat ditutup tanpa berpindah ke YouTube.
-- Halaman detail batch lokal mengikuti tata letak judul dan tab pada gambar referensi.
-- Migration baru `0015_episode_sort_order.sql` menambahkan nilai default urutan episode. Database D1 lama tetap dipakai.
+- Bagian Download Batch pada halaman series hanya menampilkan tautan Season 1, Season 2, dan seterusnya. Baris tabel judul batch dan status tidak lagi ditampilkan.
+- Setiap Season membuka tautan download yang tersimpan pada item terkait di Library Batch. Jika item tidak memiliki URL download langsung, website menggunakan halaman item R2 Cloud Drive berdasarkan ID.
+- Halaman download episode dan batch memakai desain yang sama: judul Download, panel judul biru, dan tab All serta Animeku Drive.
+- Halaman episode tetap menampilkan pemutar video. Panel download dengan desain referensi ditempatkan setelah pemutar.
+- Versi ini hanya mengubah frontend. Tidak ada migration D1 baru, penggantian database, atau perubahan binding Cloudflare.
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek seperti `1.20` dan `1.21`. `package.json` tetap memakai format semver lengkap (`1.21.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.21` dan `1.22`. `package.json` tetap memakai format semver lengkap (`1.22.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
@@ -80,7 +79,7 @@ Pertahankan Secret yang sudah ada. Tambahkan Google key baru sebagai Secret Prod
 2. Buka repository GitHub yang sama.
 3. Masuk ke folder `app`.
 4. Unggah seluruh isi ZIP ini ke dalam `app` dan timpa file yang sama. Jangan membuat folder `v1.17` atau folder versi baru.
-5. Jangan menghapus file migration lama. Unggah seluruh folder `migrations`, termasuk migration baru `0015_episode_sort_order.sql`; proses deploy akan menerapkan migration yang belum dijalankan.
+5. Jangan menghapus file migration lama. Pertahankan seluruh folder `migrations`, termasuk migration `0015_episode_sort_order.sql` dari versi sebelumnya. Versi 1.22 tidak menambahkan migration baru.
 6. Commit ke branch `main`. Cloudflare Workers Builds otomatis menjalankan `npm install` dan `npm run deploy`.
 7. Pastikan deployment Production berhasil. `npm run deploy` menjalankan migration remote sebelum Worker diterbitkan.
 

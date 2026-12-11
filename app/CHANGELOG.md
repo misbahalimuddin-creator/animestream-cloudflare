@@ -1,3 +1,11 @@
+## v1.22
+
+- Menyederhanakan bagian Download Batch pada halaman series. Hanya tautan Season 1, Season 2, dan seterusnya yang ditampilkan; tabel judul dan status batch dihilangkan.
+- Setiap tautan season menggunakan URL download yang tersimpan pada item terkait di Library Batch R2 Cloud Drive. Jika URL tersebut kosong, website memakai halaman item berdasarkan ID batch.
+- Menyatukan desain halaman download episode dan batch: judul Download, panel judul biru, serta tab All dan Animeku Drive.
+- Halaman episode tetap mempertahankan pemutar video; panel download ditampilkan setelah pemutar dengan desain yang sama seperti halaman batch.
+- Tidak ada perubahan skema D1 atau migration baru.
+
 ## v1.21
 
 - Memperbaiki bagian Download Batch yang sebelumnya tidak dirender ke halaman series.

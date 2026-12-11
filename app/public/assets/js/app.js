@@ -75,6 +75,11 @@
   const normalizeBatchText = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const R2_DRIVE_PAGE_BASE = 'https://drive.animekuid.com/?id=';
   const r2DrivePageUrl = id => `${R2_DRIVE_PAGE_BASE}${encodeURIComponent(String(id || ''))}`;
+  function renderDownloadPanel(title, id, libraryDownloadUrl = '') {
+    const safeTitle = String(title || 'File Download').trim();
+    const driveUrl = urlSafe(libraryDownloadUrl) || r2DrivePageUrl(id);
+    return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>Download ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><div class="batch-download-tabs"><span class="active">All</span><a href="${esc(driveUrl)}" target="_blank" rel="noopener noreferrer">Animeku Drive</a></div></div></section>`;
+  }
   function getBatchSeasonLabel(value) {
     const text = String(value || '');
     let match = text.match(/\bseason[\s._-]*0*(\d+)(?:[\s._-]+(?:part|cour)[\s._-]*0*(\d+))?/i);
@@ -524,16 +529,7 @@
       <section class="section-box series-batch-box">
         <div class="section-heading blue"><span>Download Batch ${esc(anime.title)}</span><span class="series-episode-total">${batchForSeason.length} Season</span></div>
         <div class="season-tabs batch-season-tabs" aria-label="Download batch per season">
-          ${batchForSeason.map(entry => `<a class="season-tab batch-season-link" href="${esc(r2DrivePageUrl(entry.batch.id))}">${esc(entry.season)}</a>`).join('')}
-        </div>
-        <div class="season-panel active">
-          <div class="season-panel-heading"><strong>Daftar Batch</strong><span>${batchForSeason.length} paket tersedia</span></div>
-          <div class="series-episode-table">
-            <div class="series-episode-head"><span>Season</span><span>Judul Batch</span><span>Status</span></div>
-            <ul class="episode-list batch-episode-list">
-              ${batchForSeason.map(entry => `<li><a href="${esc(r2DrivePageUrl(entry.batch.id))}"><span class="episode-num">${esc(entry.season)}</span><span class="episode-name">${esc(entry.batch.title)}</span><span class="episode-date">Tersedia · Download ›</span></a></li>`).join('')}
-            </ul>
-          </div>
+          ${batchForSeason.map(entry => `<a class="season-tab batch-season-link" href="${esc(urlSafe(entry.batch.download_url) || r2DrivePageUrl(entry.batch.id))}" target="_blank" rel="noopener noreferrer">${esc(entry.season)}</a>`).join('')}
         </div>
       </section>` : '';
 
@@ -593,7 +589,8 @@
 
   function renderWatch(data) {
     const ep = data.episode;
-    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1><a href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link style="color:#9fc9ff;font-size:12px">Daftar Episode</a></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div><div class="watch-controls"><span class="quality-label">Download:</span>${ep.download_url ? `<a href="${esc(urlSafe(ep.download_url))}" target="_blank" rel="noopener noreferrer">Download Original</a>` : '<span class="muted">Link original belum tersedia.</span>'}</div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div><div class="watch-description"><strong>${esc(ep.anime_title)}</strong><p class="muted">Gunakan tautan Download Original dari Library R2 Cloud Drive.</p></div>`;
+    const episodeTitle = `${ep.anime_title} ${ep.label || ep.title}`.trim();
+    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1><a href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link style="color:#9fc9ff;font-size:12px">Daftar Episode</a></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div>${renderDownloadPanel(episodeTitle, ep.id, ep.download_url)}`;
     renderInlineAds();
     setPageSeo(`${ep.anime_title} ${ep.label || ep.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${ep.anime_title} ${ep.season_label || 'Season 1'} ${ep.label || ep.title}.`, '', { '@type': 'TVEpisode', name: `${ep.anime_title} ${ep.label || ep.title}`, partOfSeries: { '@type': 'TVSeries', name: ep.anime_title }, episodeNumber: Number(ep.number || 0) || undefined });
     markNav('/anime');
@@ -608,9 +605,8 @@
 
   function renderBatchDetail(data) {
     const item = data.item;
-    const driveUrl = r2DrivePageUrl(item.id);
-    main.innerHTML = `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>Download ${esc(item.title)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(item.title)}</div><div class="batch-download-tabs"><span class="active">All</span><a href="${esc(driveUrl)}">Animeku Drive</a></div><div class="batch-download-action"><p>Paket batch tersedia di R2 Cloud Drive.</p><a class="primary-button" href="${esc(driveUrl)}">Buka Halaman Download Batch</a></div></div></section>`;
-    setPageSeo(`${item.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `Informasi dan tautan unduhan batch ${item.title}.`);
+    main.innerHTML = renderDownloadPanel(item.title, item.id, item.download_url);
+    setPageSeo(`Download ${item.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `Informasi dan tautan unduhan batch ${item.title}.`);
     markNav('/batch');
   }
 
