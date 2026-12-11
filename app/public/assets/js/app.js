@@ -585,10 +585,53 @@
     markNav('/anime');
   }
 
+  function navigationEpisodeNumber(item) {
+    const value = Number(item?.number);
+    if (Number.isFinite(value) && (value > 0 || /(?:episode|ep|eps|e)\s*0*0\b/i.test(String(item?.label || item?.title || '')))) return value;
+    const match = `${item?.label || ''} ${item?.title || ''}`.match(/(?:episode|episodes|ep|eps|e)\s*0*(\d+(?:\.\d+)?)/i);
+    return match ? Number(match[1]) : null;
+  }
+
+  function navigationSeasonParts(value) {
+    const match = String(value || 'Season 1').match(/season\s*0*(\d+)(?:\s*part\s*0*(\d+))?/i);
+    return [Number(match?.[1] || 1), Number(match?.[2] || 0)];
+  }
+
+  function renderEpisodeNavigation(ep, navigation) {
+    const items = (Array.isArray(navigation) ? [...navigation] : []).filter(item => item?.anime_slug === ep.anime_slug);
+    items.sort((a, b) => {
+      const [seasonA, partA] = navigationSeasonParts(a.season_label);
+      const [seasonB, partB] = navigationSeasonParts(b.season_label);
+      if (seasonA !== seasonB) return seasonA - seasonB;
+      if (partA !== partB) return partA - partB;
+      const numberA = navigationEpisodeNumber(a);
+      const numberB = navigationEpisodeNumber(b);
+      if (numberA !== null && numberB !== null && numberA !== numberB) return numberA - numberB;
+      if (numberA !== null && numberB === null) return -1;
+      if (numberA === null && numberB !== null) return 1;
+      return String(a.label || a.title || '').localeCompare(String(b.label || b.title || ''), undefined, { numeric: true, sensitivity: 'base' });
+    });
+    let index = items.findIndex(item => item.slug === ep.slug);
+    if (index < 0) {
+      const number = navigationEpisodeNumber(ep);
+      index = items.findIndex(item => item.anime_slug === ep.anime_slug && item.season_label === ep.season_label && navigationEpisodeNumber(item) === number);
+    }
+    const previous = index > 0 ? items[index - 1] : null;
+    const next = index >= 0 && index < items.length - 1 ? items[index + 1] : null;
+    const previousControl = previous
+      ? `<a class="episode-nav-button episode-nav-prev" href="/episode/${encodeURIComponent(previous.slug)}" data-link>‹ Prev</a>`
+      : '<span class="episode-nav-button episode-nav-prev is-disabled" aria-disabled="true">‹ Prev</span>';
+    const nextControl = next
+      ? `<a class="episode-nav-button episode-nav-next" href="/episode/${encodeURIComponent(next.slug)}" data-link>Next ›</a>`
+      : '<span class="episode-nav-button episode-nav-next is-disabled" aria-disabled="true">Next ›</span>';
+    return `<nav class="episode-navigation" aria-label="Navigasi episode">${previousControl}<a class="episode-nav-button episode-nav-all" href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link><span aria-hidden="true">▦</span> Semua Episode</a>${nextControl}</nav>`;
+  }
+
   function renderWatch(data) {
     const ep = data.episode;
     const episodeTitle = `${ep.anime_title} ${ep.label || ep.title}`.trim();
-    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1><a href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link style="color:#9fc9ff;font-size:12px">Daftar Episode</a></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div>${renderDownloadPanel(episodeTitle, ep.id, ep.download_url)}`;
+    const navigation = renderEpisodeNavigation(ep, data.navigation || []);
+    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url)}`;
     renderInlineAds();
     setPageSeo(`${ep.anime_title} ${ep.label || ep.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${ep.anime_title} ${ep.season_label || 'Season 1'} ${ep.label || ep.title}.`, '', { '@type': 'TVEpisode', name: `${ep.anime_title} ${ep.label || ep.title}`, partOfSeries: { '@type': 'TVSeries', name: ep.anime_title }, episodeNumber: Number(ep.number || 0) || undefined });
     markNav('/anime');

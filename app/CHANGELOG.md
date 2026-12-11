@@ -1,3 +1,13 @@
+## v1.27
+
+- Menambahkan tombol Prev, Semua Episode, dan Next di antara pemutar video dan panel download.
+- Prev/Next mengikuti urutan kronologis episode dan dapat berpindah antar-season dalam series yang sama.
+- Tombol Semua Episode kembali ke halaman detail series.
+- Menghapus tautan Daftar Episode pada pojok kanan atas judul pemutar.
+- Menghilangkan slot reader2 di bawah pemutar agar tidak menyisipkan teks/promosi di antara navigasi episode dan panel download.
+- API episode mengirim daftar navigasi episode dari series yang sama.
+- Cache-busting CSS dan JavaScript dinaikkan ke `v=1.27`.
+
 ## v1.26
 
 - Memperlebar panel download episode dan batch hingga 100% lebar kontainer, agar sama panjang dengan pemutar video dan tidak dibatasi `max-width: 520px`.

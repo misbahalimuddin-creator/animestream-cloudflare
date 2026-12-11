@@ -344,3 +344,14 @@ img,video,iframe,canvas,svg{max-width:100%}
 .batch-download-action .primary-button{text-decoration:none;display:inline-flex;padding:7px 11px}
 @media(max-width:760px){.batch-episode-list a{grid-template-columns:25% 1fr}.batch-episode-list .series-episode-head span:last-child,.batch-episode-list .episode-date{display:none}.batch-download-card{margin:6px 0 0}.batch-download-heading{font-size:14px;padding:6px 10px}.batch-download-tabs{min-height:29px}.batch-download-tabs span,.batch-download-tabs a{font-size:12px;padding:5px 10px}.trailer-preview-modal{padding:10px}}
 @media(max-width:440px){.batch-season-link{min-width:78px;padding:6px 9px}.batch-episode-list a{grid-template-columns:27% 1fr}.batch-download-page-title{padding:5px 9px}.batch-download-page-title h1{font-size:14px}.batch-download-heading{font-size:13px;padding:6px 9px}.batch-download-tabs span,.batch-download-tabs a{font-size:11px;padding:4px 9px}.trailer-preview-head strong{font-size:12px}}
+
+/* Episode navigation placed directly between the video player and download panel. */
+.episode-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px;width:100%}
+.episode-nav-button{min-width:0;min-height:60px;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px;border:0;border-radius:4px;background:#252525;color:#d5d9e0;text-align:center;font-size:16px;font-weight:500;line-height:1.2;box-shadow:0 2px 3px rgba(0,0,0,.18)}
+.episode-nav-button:hover{color:#fff;background:#30343d}
+.episode-nav-all{background:#2479bd;color:#fff;font-weight:600}
+.episode-nav-all:hover{background:#1768a8;color:#fff}
+.episode-nav-all span{font-size:20px;line-height:1}
+.episode-nav-button.is-disabled{background:#101010;color:#60656d;cursor:not-allowed;pointer-events:none}
+@media(max-width:600px){.episode-navigation{gap:7px;margin-bottom:12px}.episode-nav-button{min-height:52px;padding:8px 5px;font-size:13px}.episode-nav-all span{font-size:17px}}
+@media(max-width:360px){.episode-nav-button{font-size:12px;gap:4px}}

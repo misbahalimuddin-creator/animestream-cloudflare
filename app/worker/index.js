@@ -1780,19 +1780,41 @@ async function handleApi(request, env) {
     const requestedSlug = decodeURIComponent(path.slice('/api/episode/'.length));
     const parsed = parseEpisodeSlug(requestedSlug);
     if (!parsed) return json({ success: false, error: 'Permalink episode tidak valid.' }, 400);
+    // Return the full series episode sequence so Prev/Next can cross season boundaries.
     const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
-      WHERE e.anime_slug = ? AND e.season_label = ?`).bind(parsed.animeSlug, parsed.seasonLabel).all();
-    const episode = (rows.results || []).map(mapEpisode).find(item => item.slug === requestedSlug);
+      WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(parsed.animeSlug).all();
+    const mapped = (rows.results || []).map(mapEpisode);
+    const episode = mapped.find(item => item.slug === requestedSlug);
     if (!episode) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
-    return publicJson({ success: true, episode }, 200, 30);
+    const navigation = mapped.map(item => ({
+      slug: item.slug,
+      number: item.number,
+      label: item.label,
+      title: item.title,
+      season_label: item.season_label,
+      anime_slug: item.anime_slug
+    }));
+    return publicJson({ success: true, episode, navigation }, 200, 30);
   }
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/watch/'.length));
     const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
     if (!row) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
-    return publicJson({ success: true, episode: mapEpisode(row) }, 200, 30);
+    const siblings = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url
+      FROM episodes e JOIN anime a ON a.slug = e.anime_slug
+      WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(row.anime_slug).all();
+    const mapped = (siblings.results || []).map(mapEpisode);
+    const navigation = mapped.map(item => ({
+      slug: item.slug,
+      number: item.number,
+      label: item.label,
+      title: item.title,
+      season_label: item.season_label,
+      anime_slug: item.anime_slug
+    }));
+    return publicJson({ success: true, episode: mapEpisode(row), navigation }, 200, 30);
   }
 
   if (path === '/api/batches' && method === 'GET') {
