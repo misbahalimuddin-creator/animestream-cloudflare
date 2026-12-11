@@ -21,6 +21,112 @@ function safeHttpsUrl(value) {
   }
 }
 
+function normalizeCanonicalOrigin(value) {
+  const safe = safeHttpsUrl(value);
+  if (!safe) return '';
+  try { return new URL(safe).origin; } catch { return ''; }
+}
+
+function normalizeGoogleVerification(value) {
+  let raw = text(value, 500);
+  const content = raw.match(/content\s*=\s*[\"']([^\"']+)[\"']/i);
+  if (content) raw = content[1];
+  raw = raw.replace(/^google-site-verification\s*=\s*/i, '').trim();
+  return /^[A-Za-z0-9_-]{8,200}$/.test(raw) ? raw : '';
+}
+
+function xmlEscape(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+function htmlEscapeAttribute(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/\"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function canonicalOriginFor(request, configured) {
+  return normalizeCanonicalOrigin(configured) || new URL(request.url).origin;
+}
+
+function lastmodIso(value) {
+  if (!value) return '';
+  const raw = String(value).trim().replace(' ', 'T');
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(raw) ? raw : `${raw}Z`);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+async function buildSitemap(request, env) {
+  const settings = await readPublicSiteSettings(env.DB, env);
+  const origin = canonicalOriginFor(request, settings.site_canonical_url);
+  if (!settings.seo_index_enabled) {
+    return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>', {
+      headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' }
+    });
+  }
+  const [animeRows, episodeRows, batchRows] = await Promise.all([
+    env.DB.prepare(`SELECT a.slug, MAX(COALESCE(e.updated_at, a.updated_at)) AS lastmod
+      FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug
+      GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY lastmod DESC LIMIT 12000`).all(),
+    env.DB.prepare('SELECT r2_id, updated_at FROM episodes ORDER BY updated_at DESC LIMIT 30000').all(),
+    env.DB.prepare('SELECT r2_id, updated_at FROM batches ORDER BY updated_at DESC LIMIT 7000').all()
+  ]);
+  const entries = new Map();
+  const add = (path, lastmod, priority, changefreq) => {
+    const loc = `${origin}${path}`;
+    if (!entries.has(loc)) entries.set(loc, { loc, lastmod: lastmodIso(lastmod), priority, changefreq });
+  };
+  add('/', '', '1.0', 'daily');
+  add('/anime', '', '0.9', 'daily');
+  add('/movies', '', '0.7', 'weekly');
+  add('/batch', '', '0.7', 'daily');
+  add('/schedule', '', '0.7', 'daily');
+  for (const row of (animeRows.results || [])) add(`/anime/${encodeURIComponent(row.slug)}`, row.lastmod, '0.8', 'weekly');
+  for (const row of (episodeRows.results || [])) add(`/watch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
+  for (const row of (batchRows.results || [])) add(`/batch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
+  const body = [...entries.values()].map(item => `  <url><loc>${xmlEscape(item.loc)}</loc>${item.lastmod ? `<lastmod>${item.lastmod}</lastmod>` : ''}<changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority></url>`).join('\n');
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>`, {
+    headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900, s-maxage=3600', 'x-content-type-options': 'nosniff' }
+  });
+}
+
+async function buildRobots(request, env) {
+  const settings = await readPublicSiteSettings(env.DB, env);
+  const origin = canonicalOriginFor(request, settings.site_canonical_url);
+  const body = settings.seo_index_enabled
+    ? `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/admin\nDisallow: /api/auth\n\nSitemap: ${origin}/sitemap.xml\n`
+    : `User-agent: *\nDisallow: /\n`;
+  return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+}
+
+async function injectPublicSeo(response, request, env) {
+  const contentType = response.headers.get('content-type') || '';
+  if (!response.ok || !contentType.toLowerCase().includes('text/html')) return response;
+  const settings = await readPublicSiteSettings(env.DB, env);
+  const origin = canonicalOriginFor(request, settings.site_canonical_url);
+  const requestUrl = new URL(request.url);
+  const canonicalPath = requestUrl.pathname === '/' ? '/' : requestUrl.pathname.replace(/\/+$/, '');
+  const canonical = `${origin}${canonicalPath}`;
+  const tags = [
+    `<link rel="canonical" href="${htmlEscapeAttribute(canonical)}">`,
+    `<meta name="robots" content="${settings.seo_index_enabled ? 'index,follow,max-image-preview:large' : 'noindex,nofollow'}">`,
+    `<meta property="og:site_name" content="${htmlEscapeAttribute(settings.site_name)}">`,
+    `<meta property="og:title" content="${htmlEscapeAttribute(`${settings.site_name} - Anime Streaming`)}">`,
+    `<meta property="og:description" content="${htmlEscapeAttribute(settings.site_description)}">`,
+    `<meta property="og:url" content="${htmlEscapeAttribute(canonical)}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    settings.google_site_verification ? `<meta name="google-site-verification" content="${htmlEscapeAttribute(settings.google_site_verification)}">` : '',
+    `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: settings.site_name, description: settings.site_description, url: origin }).replace(/</g, '\\u003c')}</script>`
+  ].filter(Boolean).join('\n  ');
+  const html = await response.text();
+  if (!/<\/head>/i.test(html)) return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
+  const rewritten = html.replace(/<\/head>/i, `  ${tags}\n</head>`);
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  headers.delete('etag');
+  headers.set('cache-control', 'public, max-age=60, s-maxage=300');
+  return new Response(rewritten, { status: response.status, statusText: response.statusText, headers });
+}
+
 function safeHexColor(value, fallback = '#0c70de') {
   const color = String(value ?? '').trim();
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : fallback;
@@ -48,7 +154,8 @@ async function readPublicSiteSettings(db, env) {
   const rows = await db.prepare(`SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN (
     'site_name','site_description','site_logo_text','site_logo_url','site_favicon_url',
     'theme_layout','default_theme','theme_color','hot_series_count','hot_series_color','latest_release_count','latest_card_style',
-    'home_slides_json','home_slider_enabled','home_slider_autoplay','home_slider_interval','ads_settings_json'
+    'home_slides_json','home_slider_enabled','home_slider_autoplay','home_slider_interval','ads_settings_json',
+    'site_canonical_url','google_site_verification','seo_index_enabled'
   )`).all();
   const saved = Object.fromEntries((rows.results || []).map(row => [row.setting_key, row.setting_value]));
   return {
@@ -57,6 +164,9 @@ async function readPublicSiteSettings(db, env) {
     site_logo_text: text(saved.site_logo_text || saved.site_name || 'AnimeStream', 80),
     site_logo_url: safeHttpsUrl(saved.site_logo_url),
     site_favicon_url: safeHttpsUrl(saved.site_favicon_url),
+    site_canonical_url: normalizeCanonicalOrigin(saved.site_canonical_url),
+    google_site_verification: normalizeGoogleVerification(saved.google_site_verification),
+    seo_index_enabled: saved.seo_index_enabled !== '0',
     theme_layout: saved.theme_layout === '2' ? '2' : '1',
     default_theme: saved.theme_layout === '2' ? 'darkmode' : (saved.default_theme === 'lightmode' ? 'lightmode' : 'darkmode'),
     theme_color: safeHexColor(saved.theme_color),
@@ -1584,6 +1694,9 @@ async function handleApi(request, env) {
       site_logo_text: saved.site_logo_text || saved.site_name || 'AnimeStream',
       site_logo_url: saved.site_logo_url || '',
       site_favicon_url: saved.site_favicon_url || '',
+      site_canonical_url: normalizeCanonicalOrigin(saved.site_canonical_url),
+      google_site_verification: normalizeGoogleVerification(saved.google_site_verification),
+      seo_index_enabled: saved.seo_index_enabled !== '0',
       theme_layout: saved.theme_layout === '2' ? '2' : '1',
       default_theme: saved.theme_layout === '2' ? 'darkmode' : (saved.default_theme === 'lightmode' ? 'lightmode' : 'darkmode'),
       theme_color: safeHexColor(saved.theme_color),
@@ -1673,6 +1786,9 @@ async function handleApi(request, env) {
       site_logo_text: text(body.site_logo_text || body.site_name || 'AnimeStream', 80) || 'AnimeStream',
       site_logo_url: safeHttpsUrl(body.site_logo_url),
       site_favicon_url: safeHttpsUrl(body.site_favicon_url),
+      site_canonical_url: normalizeCanonicalOrigin(body.site_canonical_url),
+      google_site_verification: normalizeGoogleVerification(body.google_site_verification),
+      seo_index_enabled: body.seo_index_enabled === false ? '0' : '1',
       theme_layout: body.theme_layout === '2' ? '2' : '1',
       default_theme: body.theme_layout === '2' ? 'darkmode' : (body.default_theme === 'lightmode' ? 'lightmode' : 'darkmode'),
       theme_color: safeHexColor(body.theme_color),
@@ -1945,6 +2061,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    if (url.pathname === '/sitemap.xml' && request.method === 'GET') return buildSitemap(request, env);
+    if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
 
     const adminRoutes = {
       '/admin': '/admin/dashboard.html',
@@ -1967,7 +2085,8 @@ export default {
       return env.ASSETS.fetch(new Request(assetUrl, request));
     }
 
-    return env.ASSETS.fetch(request);
+    const publicResponse = await env.ASSETS.fetch(request);
+    return injectPublicSeo(publicResponse, request, env);
   },
 
   async scheduled(controller, env) {

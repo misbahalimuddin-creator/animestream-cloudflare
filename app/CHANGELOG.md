@@ -1,3 +1,14 @@
+## v1.15.0
+
+- Footer publik disusun mengikuti footer-1 tema AnimeStream: logo di sisi kiri, nama website dan deskripsi pada baris yang sama dipisahkan tanda hubung, dan copyright berada di bawahnya.
+- Tahun copyright diperbarui otomatis mengikuti tahun berjalan.
+- Menambahkan canonical URL yang dapat diatur dari dashboard.
+- Menambahkan verifikasi Google Search Console melalui meta HTML tag (URL-prefix property).
+- Menyediakan sitemap XML dinamis untuk halaman utama, daftar anime, series, episode, dan batch.
+- Menyediakan robots.txt dinamis dengan referensi sitemap serta pembatasan area admin.
+- Menambahkan meta robots, canonical, Open Graph, Twitter Card, dan JSON-LD WebSite pada halaman publik.
+- Menambahkan SEO title, description, canonical, Open Graph, dan JSON-LD per jenis halaman melalui frontend.
+
 # Changelog AnimeStream AutoSite
 
 ## v1.14.0

@@ -1,10 +1,5 @@
-# Pembaruan AnimeStream v1.14.0
+# Pembaruan AnimeStream v1.15.0
 
-1. Ekstrak ZIP; file proyek ada langsung di root ZIP.
-2. Buka repository GitHub yang sama.
-3. Masuk ke folder permanen `app/` yang telah dijadikan Root directory Cloudflare.
-4. Unggah seluruh isi ZIP ke dalam `app/` dan timpa file dengan path yang sama.
-5. Pastikan folder `migrations/` ikut terunggah, terutama `0011_background_sync_jobs.sql`. Jangan menghapus migration sebelumnya.
-6. Commit ke branch `main`. Workers Builds akan deploy otomatis.
+Unggah seluruh isi ZIP ke direktori proyek permanen di repository yang sama. Jika Root directory Cloudflare ditetapkan ke `app`, letakkan `package.json`, `wrangler.toml`, folder `worker`, `public`, dan `migrations` langsung di dalam `app`. Jangan menambahkan folder berdasarkan nomor versi.
 
-Pertahankan Cloudflare Root directory `app`, Build command `npm install`, Deploy command `npm run deploy`, Worker yang sama, D1 yang sama, dan semua Secret Production. Tidak perlu membuat repository, Worker, atau database baru.
+Setelah commit ke branch `main`, Cloudflare Workers Builds akan menjalankan `npm install` dan `npm run deploy`. Pertahankan Database ID, Worker name, dan Secrets yang telah dipasang.

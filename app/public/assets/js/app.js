@@ -11,6 +11,39 @@
   let activeAdsSettings = { enabled: false, show_float_mobile: false, slots: {} };
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+  function upsertMeta(selector, attribute, value) {
+    if (!value) return;
+    let node = document.querySelector(selector);
+    if (!node) { node = document.createElement('meta'); document.head.appendChild(node); }
+    node.setAttribute(attribute, value);
+  }
+
+  function setPageSeo(title, description, image = '', schema = null) {
+    const siteName = String(publicSiteConfig.site_name || 'AnimeStream');
+    const safeTitle = String(title || `${siteName} - Anime Streaming`).slice(0, 180);
+    const safeDescription = String(description || publicSiteConfig.site_description || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const canonicalBase = String(publicSiteConfig.site_canonical_url || location.origin).replace(/\/$/, '');
+    const canonical = `${canonicalBase}${location.pathname === '/' ? '/' : location.pathname.replace(/\/$/, '')}`;
+    document.title = safeTitle;
+    upsertMeta('meta[name="description"]', 'content', safeDescription);
+    upsertMeta('meta[property="og:title"]', 'content', safeTitle);
+    upsertMeta('meta[property="og:description"]', 'content', safeDescription);
+    upsertMeta('meta[property="og:type"]', 'content', schema?.['@type'] === 'TVSeries' ? 'video.tv_show' : 'website');
+    upsertMeta('meta[property="og:url"]', 'content', canonical);
+    if (image) upsertMeta('meta[property="og:image"]', 'content', image);
+    upsertMeta('meta[name="twitter:card"]', 'content', image ? 'summary_large_image' : 'summary');
+    upsertMeta('meta[name="twitter:title"]', 'content', safeTitle);
+    upsertMeta('meta[name="twitter:description"]', 'content', safeDescription);
+    let canonicalNode = document.querySelector('link[rel="canonical"]');
+    if (!canonicalNode) { canonicalNode = document.createElement('link'); canonicalNode.rel = 'canonical'; document.head.appendChild(canonicalNode); }
+    canonicalNode.href = canonical;
+    let dataNode = document.getElementById('page-structured-data');
+    if (schema) {
+      if (!dataNode) { dataNode = document.createElement('script'); dataNode.id = 'page-structured-data'; dataNode.type = 'application/ld+json'; document.head.appendChild(dataNode); }
+      dataNode.textContent = JSON.stringify({ '@context': 'https://schema.org', ...schema });
+    } else if (dataNode) dataNode.remove();
+  }
   const urlSafe = value => {
     if (value === null || value === undefined || String(value).trim() === '') return '';
     try { const url = new URL(String(value), location.origin); return url.protocol === 'https:' || url.origin === location.origin ? url.href : ''; }
@@ -66,12 +99,14 @@
     const footerLogo = document.querySelector('.footer-logo');
     const footerName = document.querySelector('.footer-site-name');
     const footerDescription = document.querySelector('.footer-description');
+    const footerCopyrightName = document.querySelector('.footer-copyright-name');
     const footerYear = document.getElementById('footer-year');
     if (footerLogo) {
       footerLogo.src = logoUrl || '/assets/images/favicon.svg';
       footerLogo.alt = `${name} logo`;
     }
     if (footerName) footerName.textContent = name;
+    if (footerCopyrightName) footerCopyrightName.textContent = name;
     if (footerDescription) footerDescription.textContent = description;
     if (footerYear) footerYear.textContent = String(new Date().getFullYear());
   }
@@ -326,6 +361,7 @@
     renderInlineAds();
     mountGlobalAds();
     initHeroSlider();
+    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, data.site_description || publicSiteConfig.site_description || 'Temukan anime dan episode terbaru.', '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
     markNav('/');
   }
 
@@ -343,6 +379,7 @@
 
   function renderAnimeList(data, title, subtitle = '') {
     main.innerHTML = pageTitle(title, `${data.total || 0} judul ditemukan. ${subtitle}`) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
+    setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} judul anime. ${subtitle}`);
   }
 
   function renderDetail(data) {
@@ -384,6 +421,7 @@
       <div class="season-tabs" role="tablist" aria-label="Pilih season">${seasonTabs}</div>
       <div class="season-panels">${seasonPanels || '<div class="empty-state">Episode belum tersedia.</div>'}</div>
     </section>`;
+    setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, anime.synopsis || `Informasi ${anime.title}, season, dan daftar episode.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: anime.synopsis || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
     markNav('/anime');
   }
 
@@ -391,18 +429,21 @@
     const ep = data.episode;
     main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1><a href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link style="color:#9fc9ff;font-size:12px">Daftar Episode</a></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div><div class="watch-controls"><span class="quality-label">Download:</span>${ep.download_url ? `<a href="${esc(urlSafe(ep.download_url))}" target="_blank" rel="noopener noreferrer">Download Original</a>` : '<span class="muted">Link original belum tersedia.</span>'}</div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div><div class="watch-description"><strong>${esc(ep.anime_title)}</strong><p class="muted">Gunakan tautan Download Original dari Library R2 Cloud Drive.</p></div>`;
     renderInlineAds();
+    setPageSeo(`${ep.anime_title} ${ep.label || ep.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${ep.anime_title} ${ep.season_label || 'Season 1'} ${ep.label || ep.title}.`, '', { '@type': 'TVEpisode', name: `${ep.anime_title} ${ep.label || ep.title}`, partOfSeries: { '@type': 'TVSeries', name: ep.anime_title }, episodeNumber: Number(ep.number || 0) || undefined });
     markNav('/anime');
   }
 
   function renderBatches(items) {
     const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div><a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a></div>`).join('')}</div>` : '<div class="empty-state"><strong>Belum ada Batch.</strong>Data Batch akan muncul setelah sinkronisasi.</div>';
     main.innerHTML = pageTitle('Anime Batch', 'Paket batch disinkronkan dari Library Batch R2 Cloud Drive.') + rows;
+    setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, 'Daftar paket anime batch yang tersedia untuk diunduh.');
     markNav('/batch');
   }
 
   function renderBatchDetail(data) {
     const item = data.item;
     main.innerHTML = pageTitle('Batch Download', item.title) + `<section class="section-box"><div class="section-body"><h2 style="font-size:17px;margin:0 0 8px">${esc(item.title)}</h2><p class="muted">Unduh paket original dari Library Batch R2 Cloud Drive.</p><div class="watch-controls">${item.download_url ? `<a href="${esc(urlSafe(item.download_url))}" target="_blank" rel="noopener noreferrer">Download Original</a>` : '<span class="muted">Link original belum tersedia.</span>'}</div></div></section>`;
+    setPageSeo(`${item.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `Informasi dan tautan unduhan original ${item.title}.`);
     markNav('/batch');
   }
 

@@ -12,7 +12,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.14.0</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.15.0</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengaturan</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
@@ -32,6 +32,13 @@
 <label class="wide">URL Ikon Website / Favicon<input id="site-favicon-url" placeholder="https://domainkamu.com/favicon.png" type="url"/></label>
 <div class="favicon-preview-row"><span>Pratinjau ikon tab:</span><img alt="Pratinjau favicon" id="favicon-preview" src="/assets/images/favicon.svg"/></div>
 <p class="form-note">Gunakan ikon persegi PNG, SVG, atau ICO yang dapat diakses melalui HTTPS. Kosongkan untuk memakai favicon bawaan AnimeStream.</p>
+<div class="settings-subheading"><h3>SEO & Google Search Console</h3><p>Atur alamat canonical, verifikasi kepemilikan Google Search Console, dan pengindeksan mesin pencari.</p></div>
+<label class="wide">Canonical Website URL<input id="site-canonical-url" type="url" placeholder="https://domainkamu.com"/></label>
+<p class="form-note">Kosongkan jika ingin memakai domain aktif yang sedang dibuka. Gunakan domain utama HTTPS, tanpa path halaman.</p>
+<label class="wide">Google Search Console Verification Code<input id="google-site-verification" type="text" maxlength="200" placeholder="Tempel nilai content dari meta tag Google"/></label>
+<p class="form-note">Di Google Search Console pilih properti URL-prefix → metode HTML tag → salin nilai content, lalu tempel di sini. Setelah disimpan dan deploy, meta verification akan muncul pada source HTML halaman utama. Untuk properti Domain, verifikasi DNS TXT tetap dilakukan di pengelola DNS.</p>
+<div class="check-row"><label><input checked id="seo-index-enabled" type="checkbox"/> Izinkan mesin pencari mengindeks website</label></div>
+<p class="form-note">Sitemap otomatis tersedia di <code>/sitemap.xml</code> dan robots.txt akan menunjuk ke sitemap. Halaman admin dan endpoint admin tidak diizinkan untuk diindeks.</p>
 <div class="settings-subheading"><h3>Style Theme AnimeStream</h3><p>Pengaturan ini diadaptasi dari opsi tema asli yang terlihat pada file AnimeStream.</p></div>
 <label>Layout Header dan Beranda<select id="theme-layout"><option value="1">Style 1 · Header dan slider standar</option><option value="2">Style 2 · Header dan slider alternatif</option></select></label>
 <label>Tema Default<select id="default-theme"><option value="darkmode">Dark Mode</option><option value="lightmode">Light Mode</option></select></label>
@@ -48,7 +55,7 @@
 <div class="admin-card security-note"><strong>Keamanan:</strong> API Key R2, TMDB token, MAL Client ID, username, password, dan session secret hanya disimpan sebagai Cloudflare Worker Secrets. Jangan memasukkan nilai rahasia ke repository GitHub.</div>
 </section>
         </div>
-        <footer>AnimeStream AutoSite v1.14.0 · Cloudflare Workers + D1</footer>
+        <footer>AnimeStream AutoSite v1.15.0 · Cloudflare Workers + D1</footer>
       </div>
     </main>
   </div>

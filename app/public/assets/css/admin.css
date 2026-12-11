@@ -64,7 +64,7 @@ body.admin-pending .admin-layout{visibility:hidden}
 @media(max-width:760px){.ads-slot-grid{grid-template-columns:1fr}.ads-form-actions .button{width:100%}.settings-subheading{grid-column:auto}}
 
 
-/* v1.14.0: durable background sync queue and task monitor */
+/* v1.15.0: durable background sync queue and task monitor */
 .sync-jobs-list{display:grid;gap:11px;margin-top:13px}
 .sync-job-card{border:1px solid #354052;background:#171f2b;border-radius:7px;padding:13px;display:grid;gap:9px;min-width:0}
 .sync-job-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}

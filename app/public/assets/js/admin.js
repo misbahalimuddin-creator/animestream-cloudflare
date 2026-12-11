@@ -350,6 +350,9 @@
     setValue('site-logo-text', s.site_logo_text || s.site_name || 'AnimeStream');
     setValue('site-logo-url', s.site_logo_url || '');
     setValue('site-favicon-url', s.site_favicon_url || '');
+    setValue('site-canonical-url', s.site_canonical_url || '');
+    setValue('google-site-verification', s.google_site_verification || '');
+    setChecked('seo-index-enabled', s.seo_index_enabled !== false);
     setChecked('auto-sync-enabled', s.auto_sync_enabled !== false);
     setChecked('translate-synopsis-enabled', s.translate_synopsis_enabled !== false);
     const translationAiStatus = $('translation-ai-status');
@@ -382,6 +385,9 @@
       site_logo_text: value('site-logo-text', settingsCache.site_logo_text || settingsCache.site_name || 'AnimeStream').trim(),
       site_logo_url: value('site-logo-url', settingsCache.site_logo_url || '').trim(),
       site_favicon_url: value('site-favicon-url', settingsCache.site_favicon_url || '').trim(),
+      site_canonical_url: value('site-canonical-url', settingsCache.site_canonical_url || '').trim(),
+      google_site_verification: value('google-site-verification', settingsCache.google_site_verification || '').trim(),
+      seo_index_enabled: checked('seo-index-enabled', settingsCache.seo_index_enabled !== false),
       auto_sync_enabled: checked('auto-sync-enabled', settingsCache.auto_sync_enabled !== false),
       translate_synopsis_enabled: checked('translate-synopsis-enabled', settingsCache.translate_synopsis_enabled !== false),
       metadata_priority: value('metadata-priority', settingsCache.metadata_priority || 'kitsu,ann,tenrai,tmdb,mal,anilist,jikan'),

@@ -1,17 +1,19 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
   "database_name": "animestream-db",
   "database_binding": "DB",
-  "new_migration": "0011_background_sync_jobs.sql",
+  "new_migration": "0012_seo_google_search_console.sql",
   "workers_ai_binding": "AI",
   "workers_ai_model": "@cf/zai-org/glm-4.7-flash",
   "zip_layout": "project contents at archive root; upload contents into permanent repository app/ folder",
   "workers_ai_model_provider": "Z.ai",
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
-  "background_dashboard": "/admin/background"
+  "background_dashboard": "/admin/background",
+  "release_notes": "AnimeStream footer alignment, Google Search Console verification, dynamic sitemap.xml, robots.txt, canonical URLs, Open Graph and JSON-LD page SEO.",
+  "root_directory_policy": "app (permanent; upload ZIP contents into app/)"
 }
