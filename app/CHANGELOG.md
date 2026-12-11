@@ -1,3 +1,12 @@
+## v1.20
+
+- Public read APIs now send short-lived cache headers so browsers can reuse catalogue responses instead of always requesting fresh copies.
+- Frontend API requests no longer force `cache: no-store`; admin and write endpoints remain protected by the existing no-store response headers.
+- Anime detail pages request the batch catalogue only when the D1 record indicates a possible batch match, and reuse the batch response for 60 seconds during SPA navigation.
+- Added D1 indexes for case-insensitive anime title sorting and latest-episode queries.
+- `/api/anime` reads the sorting preference once per request instead of issuing the same D1 setting query twice.
+- No metadata provider is called by the public catalogue endpoints; public pages read anime and episode records from D1.
+
 # Changelog AnimeStream AutoSite
 
 ## v1.19

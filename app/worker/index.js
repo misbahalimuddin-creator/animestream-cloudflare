@@ -8,6 +8,19 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
 
+// Public catalogue responses can be cached briefly by the browser. Admin and
+// mutation endpoints continue using json() with no-store headers.
+function publicJson(data, status = 200, maxAge = 60) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': `public, max-age=${maxAge}, stale-while-revalidate=120`,
+      'x-content-type-options': 'nosniff'
+    }
+  });
+}
+
 function text(value, max = 500) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 }
@@ -1659,7 +1672,7 @@ async function handleApi(request, env) {
 
   if (path === '/api/site-config' && method === 'GET') {
     const settings = await readPublicSiteSettings(env.DB, env);
-    return json({ success: true, ...settings });
+    return publicJson({ success: true, ...settings }, 200, 60);
   }
 
   if (path === '/api/home' && method === 'GET') {
@@ -1685,7 +1698,7 @@ async function handleApi(request, env) {
     const genres = await env.DB.prepare(`SELECT genres_json FROM anime WHERE genres_json != '[]' LIMIT 200`).all();
     const genreSet = new Set();
     for (const row of genres.results ?? []) for (const genre of parseGenres(row.genres_json)) genreSet.add(genre);
-    return json({
+    return publicJson({
       success: true,
       ...siteSettings,
       latest: (latest.results ?? []).map(siteSettings.latest_release_mode === 'series' ? mapAnime : mapEpisode),
@@ -1713,44 +1726,46 @@ async function handleApi(request, env) {
     else if (status) { where.push('a.status LIKE ?'); args.push(`%${status}%`); }
     if (season) { where.push('a.season LIKE ?'); args.push(`%${season}%`); }
     const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const sortOrder = await appSetting(env.DB, 'anime_sort_order', 'az');
     const rows = await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode,
         EXISTS(SELECT 1 FROM batches b WHERE lower(b.title) LIKE '%' || lower(a.title) || '%') AS has_batch
       FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug ${clause}
       GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY CASE WHEN ? = 'za' THEN a.title END COLLATE NOCASE DESC, CASE WHEN ? = 'az' THEN a.title END COLLATE NOCASE ASC LIMIT ? OFFSET ?`)
-      .bind(...args, (await appSetting(env.DB, 'anime_sort_order', 'az')), (await appSetting(env.DB, 'anime_sort_order', 'az')), limit, offset).all();
+      .bind(...args, sortOrder, sortOrder, limit, offset).all();
     const countClause = where.length ? `WHERE ${where.join(' AND ')} AND EXISTS (SELECT 1 FROM episodes e WHERE e.anime_slug = a.slug)` : `WHERE EXISTS (SELECT 1 FROM episodes e WHERE e.anime_slug = a.slug)`;
     const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime a ${countClause}`).bind(...args).first();
-    return json({ success: true, items: (rows.results ?? []).map(mapAnime), total: Number(count?.n || 0), limit, offset });
+    return publicJson({ success: true, items: (rows.results ?? []).map(mapAnime), total: Number(count?.n || 0), limit, offset }, 200, 45);
   }
 
   if (path.startsWith('/api/anime/') && method === 'GET') {
     const slug = decodeURIComponent(path.slice('/api/anime/'.length));
-    const anime = await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode
+    const anime = await env.DB.prepare(`SELECT a.*, COUNT(e.r2_id) AS episode_count, MAX(e.updated_at) AS latest_episode,
+        EXISTS(SELECT 1 FROM batches b WHERE lower(b.title) LIKE '%' || lower(a.title) || '%') AS has_batch
       FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug WHERE a.slug = ? GROUP BY a.slug HAVING COUNT(e.r2_id) > 0`).bind(slug).first();
     if (!anime) return json({ success: false, error: 'Anime tidak ditemukan.' }, 404);
     const episodes = await env.DB.prepare(`SELECT * FROM episodes WHERE anime_slug = ? ORDER BY episode_number DESC, created_at DESC`).bind(slug).all();
     const mappedEpisodes = (episodes.results ?? []).map(mapEpisode);
     const seasons = [...new Set(mappedEpisodes.map(item => item.season_label || 'Season 1'))];
-    return json({ success: true, anime: mapAnime(anime), seasons, episodes: mappedEpisodes });
+    return publicJson({ success: true, anime: mapAnime(anime), seasons, episodes: mappedEpisodes }, 200, 60);
   }
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/watch/'.length));
     const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
     if (!row) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
-    return json({ success: true, episode: mapEpisode(row) });
+    return publicJson({ success: true, episode: mapEpisode(row) }, 200, 30);
   }
 
   if (path === '/api/batches' && method === 'GET') {
     const rows = await env.DB.prepare('SELECT * FROM batches ORDER BY created_at DESC LIMIT 100').all();
-    return json({ success: true, items: (rows.results ?? []).map(row => ({ id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) })) });
+    return publicJson({ success: true, items: (rows.results ?? []).map(row => ({ id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) })) }, 200, 60);
   }
 
   if (path.startsWith('/api/batch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/batch/'.length));
     const row = await env.DB.prepare('SELECT * FROM batches WHERE r2_id = ?').bind(id).first();
     if (!row) return json({ success: false, error: 'Batch tidak ditemukan.' }, 404);
-    return json({ success: true, item: { id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) } });
+    return publicJson({ success: true, item: { id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) } }, 200, 60);
   }
 
   if (path === '/api/admin/status' && method === 'GET') {

@@ -1,6 +1,6 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.18.0",
+  "version": "1.20.0",
   "private": true,
   "description": "AnimeStream Cloudflare website with immediate active navigation, consistent menu order, and no release schedule menu.",
   "scripts": {

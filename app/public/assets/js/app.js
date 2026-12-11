@@ -232,8 +232,10 @@
       mountGlobalAds();
     } catch (error) { console.warn('[AnimeStream site config]', error?.message || error); }
   }
+  let batchListCache = null;
+  let batchListCacheAt = 0;
   const api = async (path, options = {}) => {
-    const response = await fetch(path, { cache: 'no-store', ...options, headers: { ...(options.headers || {}), ...(options.body ? {'content-type':'application/json'} : {}) } });
+    const response = await fetch(path, { cache: options.cache || 'default', ...options, headers: { ...(options.headers || {}), ...(options.body ? {'content-type':'application/json'} : {}) } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.success === false) throw new Error(data.error || `Permintaan gagal (${response.status})`);
     return data;
@@ -417,14 +419,21 @@
     const firstSeason = seasons[0] || 'Season 1';
     const trailer = urlSafe(anime.trailer_url);
     let availableBatches = [];
-    try {
-      const batchData = await api('/api/batches');
-      const norm = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      availableBatches = (batchData.items || []).filter(batch => {
-        const bt = norm(batch.title), at = norm(anime.title);
-        return bt.includes(at) || at.split(' ').filter(w => w.length > 2).every(w => bt.includes(w));
-      });
-    } catch (_) { availableBatches = []; }
+    if (anime.has_batch) {
+      try {
+        let batchData = batchListCache;
+        if (!batchData || Date.now() - batchListCacheAt > 60000) {
+          batchData = await api('/api/batches');
+          batchListCache = batchData;
+          batchListCacheAt = Date.now();
+        }
+        const norm = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        availableBatches = (batchData.items || []).filter(batch => {
+          const bt = norm(batch.title), at = norm(anime.title);
+          return bt.includes(at) || at.split(' ').filter(w => w.length > 2).every(w => bt.includes(w));
+        });
+      } catch (_) { availableBatches = []; }
+    }
     const batchSection = seasons.map((season, index) => {
       const seasonNo = (String(season).match(/season\s*(\d+)/i) || [])[1] || String(index + 1);
       const matches = availableBatches.filter(batch => {
