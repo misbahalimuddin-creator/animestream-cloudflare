@@ -1,4 +1,12 @@
-# AnimeStream AutoSite v1.22
+# AnimeStream AutoSite v1.24
+
+## Pembaruan v1.24: memperkecil panel download dan menghapus panel Info sidebar
+
+- Menghapus elemen panel Info sidebar dari HTML dan seluruh fungsi JavaScript yang dapat menampilkannya.
+- Memperkecil tinggi halaman download episode dan batch agar lebih ringkas.
+- Memperbarui cache-busting CSS dan JavaScript ke v1.24 agar browser mengambil aset terbaru.
+- Seluruh panel Info pada sidebar dihapus, termasuk Info Series; sidebar sekarang hanya menampilkan Filter Search, Popular Series, dan Genres.
+- Tidak ada migration D1 baru dan tidak ada perubahan pada Worker, binding, atau database.
 
 ## Pembaruan v1.22: tampilan tautan download episode dan batch
 
@@ -6,11 +14,11 @@
 - Setiap Season membuka tautan download yang tersimpan pada item terkait di Library Batch. Jika item tidak memiliki URL download langsung, website menggunakan halaman item R2 Cloud Drive berdasarkan ID.
 - Halaman download episode dan batch memakai desain yang sama: judul Download, panel judul biru, dan tab All serta Animeku Drive.
 - Halaman episode tetap menampilkan pemutar video. Panel download dengan desain referensi ditempatkan setelah pemutar.
-- Versi ini hanya mengubah frontend. Tidak ada migration D1 baru, penggantian database, atau perubahan binding Cloudflare.
+- Versi 1.22 tidak menambahkan migration D1 baru.
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek seperti `1.21` dan `1.22`. `package.json` tetap memakai format semver lengkap (`1.22.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.23` dan `1.24`. `package.json` tetap memakai format semver lengkap (`1.24.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
@@ -79,7 +87,7 @@ Pertahankan Secret yang sudah ada. Tambahkan Google key baru sebagai Secret Prod
 2. Buka repository GitHub yang sama.
 3. Masuk ke folder `app`.
 4. Unggah seluruh isi ZIP ini ke dalam `app` dan timpa file yang sama. Jangan membuat folder `v1.17` atau folder versi baru.
-5. Jangan menghapus file migration lama. Pertahankan seluruh folder `migrations`, termasuk migration `0015_episode_sort_order.sql` dari versi sebelumnya. Versi 1.22 tidak menambahkan migration baru.
+5. Jangan menghapus file migration lama. Pertahankan seluruh folder `migrations`, termasuk migration `0015_episode_sort_order.sql` dari versi sebelumnya. Versi 1.23 tidak menambahkan migration baru.
 6. Commit ke branch `main`. Cloudflare Workers Builds otomatis menjalankan `npm install` dan `npm run deploy`.
 7. Pastikan deployment Production berhasil. `npm run deploy` menjalankan migration remote sebelum Worker diterbitkan.
 

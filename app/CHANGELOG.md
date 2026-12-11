@@ -1,3 +1,16 @@
+## v1.24
+
+- Memperkecil tampilan panel download episode dan batch: menghapus tinggi minimum 300px, merapatkan jarak, dan mengurangi padding header, judul biru, serta tab All / Animeku Drive.
+- Menghapus elemen Info dari sidebar secara permanen, termasuk fungsi JavaScript yang sebelumnya dapat menampilkan Info Series.
+- Mengubah versi cache-busting stylesheet dan JavaScript menjadi `v=1.24` agar browser tidak memakai aset frontend versi sebelumnya.
+- Tidak ada migration D1 baru dan tidak ada perubahan pada konfigurasi Worker atau binding database.
+
+## v1.23
+
+- Menghapus panel Info generik yang sebelumnya tampil di sidebar halaman utama dan hanya berisi keterangan sinkronisasi Library R2 Cloud Drive.
+- Panel Info Series tetap tersedia secara dinamis pada halaman detail anime, lalu disembunyikan kembali pada halaman selain detail series.
+- Tidak ada migration D1 baru dan tidak ada perubahan pada konfigurasi Worker, binding, atau database.
+
 ## v1.22
 
 - Menyederhanakan bagian Download Batch pada halaman series. Hanya tautan Season 1, Season 2, dan seterusnya yang ditampilkan; tabel judul dan status batch dihilangkan.

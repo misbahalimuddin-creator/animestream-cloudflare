@@ -1,6 +1,6 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.22",
+  "version": "1.24",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
@@ -14,10 +14,10 @@
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
-  "release_notes": "Simplifies the series batch area to season-only links sourced from each matching R2 Cloud Drive Library Batch item; unifies the episode and batch download panels with the supplied reference design; preserves the episode video player; no D1 migration or binding changes.",
+  "release_notes": "Memperkecil tinggi panel download episode dan batch, menghapus panel Info sidebar sepenuhnya, serta menaikkan versi asset frontend agar browser mengambil CSS dan JavaScript terbaru. Tidak ada migration D1 baru.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
   "root_directory": "app",
-  "package_version_semver": "1.22.0",
+  "package_version_semver": "1.24.0",
   "translation": {
     "primary_default": "cloudflare_ai",
     "fallback_default": "google_translate",

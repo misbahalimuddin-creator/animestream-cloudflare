@@ -1,9 +1,6 @@
 (() => {
   const FALLBACK_POSTER = '/assets/images/no-poster.png';
   const main = document.getElementById('main-content');
-  const sidebar = document.getElementById('sidebar');
-  const infoBox = sidebar?.querySelector('.info-box') || null;
-  const defaultInfoBoxHtml = infoBox?.innerHTML || '';
   const toast = document.getElementById('toast');
   let homeCache = null;
   let sidebarLoaded = false;
@@ -138,18 +135,6 @@
     document.addEventListener('keydown', trailerEscapeHandler);
     document.body.appendChild(modal);
     modal.querySelector('[data-trailer-close]')?.focus();
-  }
-  function resetSeriesInfoBox() { if (infoBox) infoBox.innerHTML = defaultInfoBoxHtml; }
-  function renderSeriesInfoBox(anime, seasons, episodes) {
-    if (!infoBox) return;
-    const genres = Array.isArray(anime.genres) && anime.genres.length ? anime.genres.slice(0, 8).join(', ') : 'Belum tersedia';
-    const rows = [
-      ['Judul', anime.title], ['Status', anime.status || 'Belum diketahui'],
-      ['Tipe', anime.media_type === 'movie' ? 'Movie' : 'TV'], ['Tahun', anime.year || 'Belum diketahui'],
-      ['Rating', anime.score ? `${anime.score}/10` : 'Belum tersedia'],
-      ['Season', seasons.length], ['Episode', episodes.length], ['Genre', genres]
-    ];
-    infoBox.innerHTML = `<h3>Info Series</h3><div class="sidebar-series-info"><strong>${esc(anime.title)}</strong><dl>${rows.map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${anime.synopsis ? `<p>${esc(anime.synopsis)}</p>` : ''}</div>`;
   }
   function applyBranding(data) {
     const name = String(data.site_name || 'AnimeStream');
@@ -558,7 +543,6 @@
     }).join('');
     const backdrop = anime.cover_url || anime.poster_url || '';
     const imageSource = anime.metadata_source ? `<span class="meta-source">Sumber metadata: ${esc(anime.metadata_source)}</span>` : '';
-    renderSeriesInfoBox(anime, seasons, episodes);
     main.innerHTML = `<div class="anime-detail wp-series-detail">
       <section class="detail-banner" style="background-image:url('${poster(backdrop)}')">
         <div class="detail-info">
@@ -671,7 +655,6 @@
     await publicConfigReady;
     if (heroSliderTimer) { clearInterval(heroSliderTimer); heroSliderTimer = null; }
     const path = location.pathname.replace(/\/+$/, '') || '/';
-    if (!path.startsWith('/anime/')) resetSeriesInfoBox();
     closeTrailerPreview();
     const params = new URLSearchParams(location.search);
     if (path === '/') {
