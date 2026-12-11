@@ -1,12 +1,16 @@
-# Update AnimeStream Cloudflare v1.28
+# Update AnimeStream Cloudflare v1.30
 
-Unggah semua isi ZIP ke folder `app` pada repository GitHub yang sama, timpa file yang berubah, lalu commit ke branch `main`. Root Directory tetap `app`. Tidak ada migration D1 baru dan tidak perlu mengganti binding `DB` atau Database ID.
+Unggah seluruh isi ZIP ke folder `app` pada repository GitHub yang sama, timpa file yang berubah, lalu commit ke branch `main`. Root Directory tetap `app`.
 
-Permalink series: `/anime/judul-anime`. Permalink episode: `/episode/judul-anime-season-1-episode-1`. URL lama `/watch/{r2-id}` tetap ditangani sebagai fallback.
-# Pembaruan AnimeStream v1.19
+## WAJIB sebelum deployment
 
-Upload seluruh isi ZIP ke folder permanen `app` pada repository GitHub yang sudah terhubung ke Cloudflare. Jangan membuat folder berdasarkan nomor versi.
+Di Cloudflare Dashboard → Workers & Pages → `animestream-cloudflare` → Settings → Build → Build variables and secrets, pastikan dua variabel berikut sudah diisi dari database D1 yang sekarang digunakan:
 
-Cloudflare tetap menggunakan Root directory `app`, Build command `npm install`, Deploy command `npm run deploy`, dan branch `main`. Pertahankan seluruh Secret serta konfigurasi sebelumnya. Tambahkan Secret Production `GOOGLE_TRANSLATE_API_KEY` jika Google Cloud Translation akan digunakan.
+- `D1_DATABASE_NAME`: nama database D1.
+- `D1_DATABASE_ID`: UUID database D1.
 
-Migration baru: `0013_translation_provider_settings.sql`. Migration lama wajib tetap berada dalam folder `migrations`. Database D1 yang sama digunakan; jangan membuat database baru.
+Tandai keduanya sebagai Secret agar tidak terlihat di log build. Jangan membuat database baru. Jika variabel tersebut belum ditambahkan, proses deploy akan berhenti dengan pesan konfigurasi D1 belum lengkap.
+
+`npm run deploy` membuat file `wrangler.toml` sementara dari `wrangler.base.toml` dan dua Build secrets tersebut, menjalankan migration pada binding `DB`, lalu deploy Worker. File `wrangler.toml` tidak ada di ZIP dan sudah diabaikan Git.
+
+Tidak ada migration D1 baru pada v1.30. Pertahankan semua file lama di folder `migrations`.

@@ -178,6 +178,33 @@
     if (footerYear) footerYear.textContent = String(new Date().getFullYear());
   }
 
+  function renderPublicNavigation(items) {
+    const holder = document.querySelector('.nav-inner');
+    if (!holder || !Array.isArray(items)) return;
+    holder.innerHTML = items.filter(item => item && item.enabled !== false && String(item.label || '').trim()).map(item => {
+      const label = esc(item.label);
+      const action = item.action === 'surprise' ? 'surprise' : 'link';
+      const href = action === 'surprise' ? '#surprise' : String(item.url || '/');
+      const specialClass = action === 'surprise' ? ' class="surprise-link"' : '';
+      if (action === 'surprise') return `<a${specialClass} href="#surprise" data-menu-action="surprise">${label}</a>`;
+      const isInternal = href.startsWith('/') && !href.startsWith('//');
+      const newTab = item.open_new_tab === true;
+      const linkAttrs = isInternal && !newTab ? ' data-link' : (newTab ? ' target="_blank" rel="noopener noreferrer"' : '');
+      return `<a${specialClass} href="${esc(href)}"${linkAttrs}>${label}</a>`;
+    }).join('');
+    markNav(location.pathname);
+  }
+
+  async function triggerSurpriseAnime() {
+    try {
+      const data = homeCache || await api('/api/home');
+      const items = data.hot || [];
+      if (!items.length) return toastMessage('Belum ada anime untuk dipilih.');
+      const choice = items[Math.floor(Math.random() * items.length)];
+      navigate(`/anime/${encodeURIComponent(choice.slug)}`);
+    } catch { toastMessage('Anime belum tersedia.'); }
+  }
+
   function applySiteStyle(data = {}) {
     const root = document.documentElement;
     const color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(data.theme_color || '')) ? data.theme_color : '#0c70de';
@@ -296,6 +323,7 @@
       activeAdsSettings = data.ads_settings || { enabled: false, show_float_mobile: false, slots: {} };
       applyBranding(data);
       applySiteStyle(data);
+      renderPublicNavigation(data.nav_menu || []);
       mountGlobalAds();
     } catch (error) { console.warn('[AnimeStream site config]', error?.message || error); }
   }
@@ -770,6 +798,13 @@
   }
 
   document.addEventListener('click', event => {
+    const surpriseMenu = event.target.closest('[data-menu-action="surprise"]');
+    if (surpriseMenu) {
+      event.preventDefault();
+      document.getElementById('main-nav')?.classList.remove('open');
+      triggerSurpriseAnime();
+      return;
+    }
     const trailerButton = event.target.closest('[data-trailer-open]');
     if (trailerButton) {
       event.preventDefault();
@@ -835,16 +870,6 @@
     document.getElementById('theme-icon').textContent = dark ? '☼' : '☾';
   });
   document.getElementById('mobile-menu').addEventListener('click', () => document.getElementById('main-nav').classList.toggle('open'));
-  document.getElementById('surprise-link').addEventListener('click', async event => {
-    event.preventDefault();
-    try {
-      const data = homeCache || await api('/api/home');
-      const items = data.hot || [];
-      if (!items.length) return toastMessage('Belum ada anime untuk dipilih.');
-      const choice = items[Math.floor(Math.random() * items.length)];
-      navigate(`/anime/${encodeURIComponent(choice.slug)}`);
-    } catch { toastMessage('Anime belum tersedia.'); }
-  });
 
   window.addEventListener('popstate', runRoute);
   const theme = localStorage.getItem('animestream-theme');

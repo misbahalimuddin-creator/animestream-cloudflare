@@ -1,14 +1,14 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.28.0",
+  "version": "1.30.0",
   "private": true,
-  "description": "AnimeStream Cloudflare website with SEO-friendly /anime/ and /episode/ permalinks.",
+  "description": "AnimeStream Cloudflare website with private D1 connection values supplied by Cloudflare Workers Builds.",
   "scripts": {
-    "dev": "wrangler dev",
-    "db:create": "wrangler d1 create animestream-db",
-    "db:migrate:local": "wrangler d1 migrations apply animestream-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply animestream-db --remote",
-    "deploy": "npm run db:migrate:remote && wrangler deploy",
+    "config:cloudflare": "node scripts/generate-wrangler-config.mjs",
+    "dev": "npm run config:cloudflare && wrangler dev",
+    "db:migrate:local": "npm run config:cloudflare && wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "npm run config:cloudflare && wrangler d1 migrations apply DB --remote",
+    "deploy": "npm run config:cloudflare && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "tail": "wrangler tail"
   },
   "devDependencies": {

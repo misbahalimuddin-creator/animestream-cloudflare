@@ -1,3 +1,12 @@
+# Changelog AnimeStream AutoSite
+
+## v1.29.0
+- Menghapus menu navigasi dari footer publik; area footer hanya menampilkan identitas dan copyright website.
+- Menambahkan Admin → Pengaturan → Pengaturan Menu Navigasi untuk mengubah nama menu, URL tujuan, urutan, status tampil, dan perilaku buka tab baru.
+- Menambahkan tombol tambah dan hapus menu serta aksi khusus Surprise Me! yang tetap memilih anime secara acak.
+- Menyimpan daftar menu di D1 melalui `app_settings.nav_menu_json`; tidak memerlukan migration baru.
+- Halaman publik merender menu header dari konfigurasi D1, dengan cache API dipersingkat agar perubahan menu lebih cepat tampil.
+
 ## v1.28
 
 - Memperkecil tombol navigasi episode Prev, Semua Episode, dan Next agar tidak terlalu besar.
@@ -93,7 +102,7 @@
 - Menambahkan tombol Uji Kedua Provider beserta status konfigurasi, waktu respons, dan hasil terjemahan. Pengujian provider dapat memakai kuota/biaya provider.
 - Menyimpan nama provider yang menghasilkan terjemahan pada D1, tanpa menyimpan API Key.
 - Menambahkan Secret opsional GOOGLE_TRANSLATE_API_KEY; API Key dikirim melalui header x-goog-api-key dan tidak dimasukkan ke wrangler.toml atau frontend.
-- Mempertahankan seluruh konfigurasi sebelumnya: Worker animestream-cloudflare, D1 animestream-db dan Database ID yang sudah ada, R2 WordPress Sync URL, Cron Trigger, binding Workers AI, semua provider metadata, SEO/GSC, theme, slider, footer, Ads Management, background sync, serta Secret lama.
+- Mempertahankan seluruh konfigurasi sebelumnya: Worker animestream-cloudflare, D1 database D1 yang sudah digunakan dan Database ID yang sudah ada, R2 WordPress Sync URL, Cron Trigger, binding Workers AI, semua provider metadata, SEO/GSC, theme, slider, footer, Ads Management, background sync, serta Secret lama.
 - Format rilis disingkat menjadi 1.17 (package.json tetap menggunakan format semver 1.17.0).
 - Menambahkan migration D1 0013_translation_provider_settings.sql; tidak menghapus tabel maupun data sebelumnya.
 
@@ -169,3 +178,10 @@ v1.15.0
 - Tambah pilihan Latest Release: Episode atau Series.
 - Kartu Series menampilkan rating, label Complete/Ongoing, dan jumlah episode.
 - Hilangkan menu Batch dari navigasi publik; tautan batch tersedia per season pada halaman series bila ditemukan di Library Batch.
+
+
+## v1.30
+- Memindahkan nama dan UUID D1 ke Cloudflare Workers Builds Build variables and secrets (`D1_DATABASE_NAME`, `D1_DATABASE_ID`).
+- Menghasilkan `wrangler.toml` sementara saat deploy; file tersebut diabaikan Git dan tidak ikut ZIP.
+- Mempertahankan binding runtime `DB` dan penggunaan database D1 yang sudah ada.
+- Tidak ada migration D1 baru.

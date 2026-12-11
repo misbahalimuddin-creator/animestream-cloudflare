@@ -26,6 +26,7 @@
   let isSyncing = false;
   let syncPollTimer = null;
   let homeSlidesDraft = [];
+  let navMenuDraft = [];
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const call = async (path, options = {}) => {
@@ -332,6 +333,57 @@
     homeSlidesDraft[index][field] = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
   }
 
+  function renderNavMenuEditor() {
+    const holder = $('nav-menu-editor');
+    if (!holder) return;
+    if (!navMenuDraft.length) {
+      holder.innerHTML = '<div class="nav-menu-empty">Belum ada menu. Tambahkan item untuk menampilkan navigasi di header.</div>';
+      return;
+    }
+    holder.innerHTML = navMenuDraft.map((item, index) => `
+      <article class="nav-menu-editor-row">
+        <div class="nav-menu-editor-head"><strong>Menu ${index + 1}</strong><div class="nav-menu-editor-actions">
+          <button class="button secondary small" type="button" data-nav-move="-1" data-nav-index="${index}" ${index === 0 ? 'disabled' : ''} aria-label="Pindah ke atas">↑</button>
+          <button class="button secondary small" type="button" data-nav-move="1" data-nav-index="${index}" ${index === navMenuDraft.length - 1 ? 'disabled' : ''} aria-label="Pindah ke bawah">↓</button>
+          <button class="button danger small" type="button" data-nav-remove="${index}">Hapus</button>
+        </div></div>
+        <div class="nav-menu-fields">
+          <label>Nama Menu<input type="text" maxlength="40" data-nav-field="label" data-nav-index="${index}" value="${esc(item.label || '')}" placeholder="Contoh: Home"></label>
+          <label>Jenis Menu<select data-nav-field="action" data-nav-index="${index}"><option value="link" ${item.action !== 'surprise' ? 'selected' : ''}>Tautan halaman</option><option value="surprise" ${item.action === 'surprise' ? 'selected' : ''}>Surprise Me! (Acak anime)</option></select></label>
+          <label class="wide">URL Tujuan<input type="text" maxlength="300" data-nav-field="url" data-nav-index="${index}" value="${esc(item.action === 'surprise' ? '' : (item.url || ''))}" placeholder="/anime atau https://domain.com" ${item.action === 'surprise' ? 'disabled' : ''}></label>
+          <label class="nav-menu-check"><input type="checkbox" data-nav-field="enabled" data-nav-index="${index}" ${item.enabled !== false ? 'checked' : ''}> Tampilkan menu</label>
+          <label class="nav-menu-check"><input type="checkbox" data-nav-field="open_new_tab" data-nav-index="${index}" ${item.open_new_tab === true ? 'checked' : ''} ${item.action === 'surprise' ? 'disabled' : ''}> Buka di tab baru</label>
+        </div>
+      </article>`).join('');
+  }
+
+  function updateNavMenuField(event) {
+    const field = event.target?.dataset?.navField;
+    const index = Number(event.target?.dataset?.navIndex);
+    if (!field || !Number.isInteger(index) || !navMenuDraft[index]) return;
+    const item = navMenuDraft[index];
+    item[field] = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+    if (field === 'action') {
+      if (item.action === 'surprise') item.url = '#surprise';
+      else if (!item.url || item.url === '#surprise') item.url = '/';
+      renderNavMenuEditor();
+    }
+  }
+
+  async function saveNavigationMenu() {
+    const button = $('save-nav-menu');
+    const holder = $('nav-menu-message');
+    if (button) button.disabled = true;
+    try {
+      const result = await call('/api/admin/navigation-menu', { method: 'POST', body: JSON.stringify({ items: navMenuDraft }) });
+      navMenuDraft = Array.isArray(result.items) ? result.items : navMenuDraft;
+      settingsCache.nav_menu = navMenuDraft;
+      renderNavMenuEditor();
+      message(holder, result.message || 'Menu navigasi berhasil disimpan.', 'success');
+    } catch (error) { message(holder, error.message, 'error'); }
+    finally { if (button) button.disabled = false; }
+  }
+
   async function loadSettings() {
     const data = await call('/api/admin/settings'); const s = data.settings || {};
     settingsCache = { ...s };
@@ -364,6 +416,8 @@
     setValue('anime-sort-order', s.anime_sort_order || 'az');
     setValue('episode-sort-order', s.episode_sort_order || 'asc');
     setValue('latest-release-mode', s.latest_release_mode || 'episode');
+    navMenuDraft = Array.isArray(s.nav_menu) ? s.nav_menu.map(item => ({ ...item })) : [];
+    renderNavMenuEditor();
     setValue('site-logo-text', s.site_logo_text || s.site_name || 'AnimeStream');
     setValue('site-logo-url', s.site_logo_url || '');
     setValue('site-favicon-url', s.site_favicon_url || '');
@@ -685,6 +739,32 @@
   on('home-slider-form', 'submit', saveHomeSlider);
   on('ads-settings-form', 'submit', saveAdsSettings);
   on('ads-reload', 'click', loadAdsSettings);
+  on('add-nav-menu-item', 'click', () => {
+    if (navMenuDraft.length >= 15) { message($('nav-menu-message'), 'Maksimal 15 item menu.', 'error'); return; }
+    navMenuDraft.push({ label: 'Menu Baru', url: '/', action: 'link', enabled: true, open_new_tab: false });
+    renderNavMenuEditor();
+    message($('nav-menu-message'), 'Menu baru ditambahkan. Isi nama dan URL, lalu simpan.', '');
+  });
+  on('save-nav-menu', 'click', saveNavigationMenu);
+  on('nav-menu-editor', 'input', updateNavMenuField);
+  on('nav-menu-editor', 'change', updateNavMenuField);
+  on('nav-menu-editor', 'click', event => {
+    const remove = event.target.closest('[data-nav-remove]');
+    const move = event.target.closest('[data-nav-move]');
+    if (remove) {
+      navMenuDraft.splice(Number(remove.dataset.navRemove), 1);
+      renderNavMenuEditor();
+    } else if (move) {
+      const from = Number(move.dataset.navIndex);
+      const to = from + Number(move.dataset.navMove);
+      if (to >= 0 && to < navMenuDraft.length) {
+        const [item] = navMenuDraft.splice(from, 1);
+        navMenuDraft.splice(to, 0, item);
+        renderNavMenuEditor();
+      }
+    }
+  });
+
   on('add-home-slide', 'click', () => {
     if (homeSlidesDraft.length >= 8) { message($('home-slider-message'), 'Maksimal 8 slide.', 'error'); return; }
     homeSlidesDraft.push({ id: `slide-${Date.now()}`, enabled: true, eyebrow: 'ANIMESTREAM FEATURED', title: '', description: '', image_url: '', poster_url: '', button_label: 'Lihat Detail', link_url: '' });

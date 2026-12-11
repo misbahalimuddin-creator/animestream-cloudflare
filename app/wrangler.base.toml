@@ -1,0 +1,23 @@
+name = "animestream-cloudflare"
+main = "worker/index.js"
+compatibility_date = "2026-12-10"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+SITE_NAME = "AnimeStream"
+R2_SYNC_API_URL = "https://drive.animekuid.com/?action=wp_sync_api"
+METADATA_PER_SYNC = "10"
+JIKAN_API_BASE_URL = ""
+
+[ai]
+binding = "AI"

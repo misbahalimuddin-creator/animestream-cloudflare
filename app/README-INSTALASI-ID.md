@@ -1,6 +1,6 @@
-# AnimeStream AutoSite v1.28
+# AnimeStream AutoSite v1.29
 
-## Pembaruan v1.28: navigasi episode
+## Pembaruan v1.29: navigasi episode
 
 - Tombol Prev dan Next berpindah ke episode sebelumnya atau berikutnya dalam satu series, termasuk saat berpindah season. Navigasi memakai urutan kronologis.
 - Tombol Semua Episode kembali ke halaman series `/anime/<slug-series>`.
@@ -35,7 +35,7 @@
 
 ## Pembaruan v1.17: Google Translate + Cloudflare AI fallback
 
-Versi rilis ditampilkan dengan nomor pendek seperti `1.26` dan `1.28`. `package.json` tetap memakai format semver lengkap (`1.28.0`) agar kompatibel dengan tooling npm.
+Versi rilis ditampilkan dengan nomor pendek seperti `1.29`. `package.json` tetap memakai format semver lengkap (`1.29.0`) agar kompatibel dengan tooling npm.
 
 ### Fitur terjemahan
 - Provider utama bawaan: Cloudflare Workers AI, model `@cf/zai-org/glm-4.7-flash`.
@@ -60,27 +60,41 @@ Versi rilis ditampilkan dengan nomor pendek seperti `1.26` dan `1.28`. `package.
 
 Jika Secret Google belum ditambahkan, Cloudflare AI tetap dapat bekerja sebagai primary. Bila AI gagal dan Google belum dikonfigurasi, sinopsis asli dipertahankan serta status kegagalan dicatat.
 
-## Pengaturan permanen Cloudflare
+## Konfigurasi Cloudflare dan koneksi database D1
 
-Proyek tetap memakai repository GitHub yang sama dan folder permanen `app`. Jangan membuat folder berdasarkan nomor versi. Isi ZIP ini berada langsung di root arsip; unggah semua isinya ke dalam folder `app` pada repository.
+Repository tidak lagi menyimpan nama database maupun UUID D1. Nilai tersebut dimasukkan secara manual pada Cloudflare Workers Builds dan dipakai untuk membuat `wrangler.toml` sementara saat deployment. File hasil generate diabaikan Git dan tidak disertakan dalam ZIP.
 
-| Pengaturan | Nilai permanen |
+Pengaturan Workers Builds yang tetap digunakan:
+
+| Pengaturan | Nilai |
 |---|---|
-| Repository | `nama akun github kalian/animestream-cloudflare` |
+| Repository | `misbahalimuddin-creator/animestream-cloudflare` |
 | Production branch | `main` |
 | Root directory | `app` |
 | Build command | `npm install` |
 | Deploy command | `npm run deploy` |
 | Worker name | `animestream-cloudflare` |
-| D1 database name | `animestream-db` |
-| D1 binding | `DB` |
-| D1 Database ID | `8ca4a391-c3c4-4e2e-b731-d715a10b9876` |
+| D1 binding di Worker | `DB` |
 | R2 Sync API | `https://drive.animekuid.com/?action=wp_sync_api` |
-| Cron Trigger | `* * * * *` (job worker memeriksa antrean; auto sync dikendalikan setting 10-menit) |
+| Cron Trigger | `* * * * *` |
 | Workers AI binding | `AI` |
-| Workers AI model | `@cf/zai-org/glm-4.7-flash` |
 
-`wrangler.toml` pada paket ini mempertahankan binding D1, ID database, nama Worker, aset, HTML handling, Cron Trigger, variabel `SITE_NAME`, `R2_SYNC_API_URL`, `METADATA_PER_SYNC`, `JIKAN_API_BASE_URL`, serta binding Workers AI. Jangan mengganti ID D1 dengan database baru.
+### Menghubungkan D1 secara manual melalui Cloudflare
+
+Sebelum deployment pertama versi ini, buka **Cloudflare Dashboard → Workers & Pages → animestream-cloudflare → Settings → Build → Build variables and secrets**. Tambahkan dua nilai berikut dari database D1 milikmu:
+
+| Variable name | Value | Tandai sebagai secret? |
+|---|---|---|
+| `D1_DATABASE_NAME` | Nama database D1 milikmu | Ya, untuk menyembunyikannya di log |
+| `D1_DATABASE_ID` | UUID database D1 milikmu | Ya |
+
+Gunakan nama dan UUID dari database yang sama. Jangan membuat database baru untuk update ini. Nilai tersebut hanya dibaca saat build/deploy. Skrip akan membentuk konfigurasi D1 dengan binding `DB`, menerapkan migration ke database itu, lalu deploy Worker.
+
+**Penting:** gunakan menu **Settings → Build → Build variables and secrets**, bukan hanya **Settings → Variables and Secrets**. Build-time secrets tersedia untuk perintah deploy di CI, sedangkan runtime secrets ditujukan untuk kode Worker saat menerima request. Cloudflare membedakan dua jenis konfigurasi ini. (Dokumentasi: https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)
+
+Jika nama database atau UUID berubah, cukup ubah kedua Build variables tersebut di Cloudflare. Jangan menaruhnya di GitHub, `wrangler.base.toml`, HTML, JavaScript, atau file manifest.
+
+`wrangler.base.toml` hanya menyimpan konfigurasi umum Worker. `wrangler.toml` dibuat otomatis pada saat deploy dan sudah masuk `.gitignore`, sehingga tidak ikut dibagikan.
 
 ## Secret yang digunakan
 
@@ -153,3 +167,19 @@ Migration baru akan dijalankan otomatis oleh `npm run deploy` sebelum Worker dit
 - Tinggi header, judul biru, dan tab All / Animeku Drive diperkecil lagi dengan padding dan ukuran huruf lebih rapat.
 - Cache-busting CSS dan JavaScript dinaikkan ke `v=1.26`.
 - Tidak ada perubahan endpoint, struktur D1, atau migration.
+
+
+## Fitur v1.29: Pengaturan Menu Navigasi
+- Menu footer dihapus dari website publik.
+- Menu header dapat dikelola melalui Admin → Pengaturan → Pengaturan Menu Navigasi.
+- Administrator dapat mengubah label dan URL, menambah/menghapus item, mengubah urutan, menyembunyikan menu, dan mengatur pembukaan tab baru.
+- Menu disimpan pada D1 `app_settings.nav_menu_json`; tidak ada migration baru.
+
+
+## Pembaruan v1.30: konfigurasi D1 privat
+
+- Nama database dan UUID D1 tidak lagi disimpan dalam repository atau ZIP.
+- Cloudflare Workers Builds menerima `D1_DATABASE_NAME` dan `D1_DATABASE_ID` melalui Build variables and secrets.
+- Skrip deploy menghasilkan `wrangler.toml` sementara dengan binding `DB`, menjalankan migration, lalu menerbitkan Worker.
+- `wrangler.toml` hasil generate masuk `.gitignore` dan tidak boleh di-commit.
+- Tidak ada migration D1 baru. Tetap gunakan database lama agar data anime tidak hilang.

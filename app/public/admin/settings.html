@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
   <title>Pengaturan - AnimeStream Admin</title>
-  <link rel="stylesheet" href="/assets/css/admin.css?v=1.19">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1.20">
 </head>
 <body class="admin-pending" data-admin-page="settings">
   <div class="admin-layout">
@@ -12,7 +12,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.26</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.29</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengaturan</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
@@ -45,6 +45,10 @@
 <p class="form-note">Di Google Search Console pilih properti URL-prefix → metode HTML tag → salin nilai content, lalu tempel di sini. Setelah disimpan dan deploy, meta verification akan muncul pada source HTML halaman utama. Untuk properti Domain, verifikasi DNS TXT tetap dilakukan di pengelola DNS.</p>
 <div class="check-row"><label><input checked id="seo-index-enabled" type="checkbox"/> Izinkan mesin pencari mengindeks website</label></div>
 <p class="form-note">Sitemap otomatis tersedia di <code>/sitemap.xml</code> dan robots.txt akan menunjuk ke sitemap. Halaman admin dan endpoint admin tidak diizinkan untuk diindeks.</p>
+<div class="settings-subheading"><h3>Pengaturan Menu Navigasi</h3><p>Edit menu utama website, tambah tautan baru, ubah urutan, atau sembunyikan menu yang tidak diperlukan. Menu footer sudah dihapus.</p></div>
+<div id="nav-menu-editor" class="nav-menu-editor"><p class="form-note">Memuat menu navigasi...</p></div>
+<div class="nav-menu-toolbar"><button class="button secondary" id="add-nav-menu-item" type="button">+ Tambah Menu</button><button class="button primary" id="save-nav-menu" type="button">Simpan Menu Navigasi</button></div>
+<div class="message" id="nav-menu-message"></div>
 <div class="settings-subheading"><h3>Style Theme AnimeStream</h3><p>Pengaturan ini diadaptasi dari opsi tema asli yang terlihat pada file AnimeStream.</p></div>
 <label>Layout Header dan Beranda<select id="theme-layout"><option value="1">Style 1 · Header dan slider standar</option><option value="2">Style 2 · Header dan slider alternatif</option></select></label>
 <label>Tema Default<select id="default-theme"><option value="darkmode">Dark Mode</option><option value="lightmode">Light Mode</option></select></label>
@@ -64,10 +68,10 @@
 <div class="admin-card security-note"><strong>Keamanan:</strong> API Key R2, TMDB token, MAL Client ID, username, password, dan session secret hanya disimpan sebagai Cloudflare Worker Secrets. Jangan memasukkan nilai rahasia ke repository GitHub.</div>
 </section>
         </div>
-        <footer>AnimeStream AutoSite v1.26 · Cloudflare Workers + D1</footer>
+        <footer>AnimeStream AutoSite v1.29 · Cloudflare Workers + D1</footer>
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js?v=1.19" defer></script>
+  <script src="/assets/js/admin.js?v=1.20" defer></script>
 </body>
 </html>

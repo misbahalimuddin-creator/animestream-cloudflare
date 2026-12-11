@@ -1,10 +1,9 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.28",
+  "version": "1.30",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
-  "database_name": "animestream-db",
   "database_binding": "DB",
   "new_migration": null,
   "workers_ai_binding": "AI",
@@ -14,10 +13,10 @@
   "synopsis_translation_language": "Indonesian",
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
-  "release_notes": "Memperkecil tombol navigasi episode Prev, Semua Episode, dan Next agar lebih ringkas. Tinggi tombol desktop menjadi 38px dan mobile 34px, dengan ukuran teks dan jarak yang diperkecil. Tidak ada migration D1 baru.",
+  "release_notes": "Memindahkan identitas database D1 dari repository ke Cloudflare Workers Builds Build variables and secrets. Tidak ada nilai database name atau database ID di source ZIP.",
   "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
   "root_directory": "app",
-  "package_version_semver": "1.28.0",
+  "package_version_semver": "1.30.0",
   "translation": {
     "primary_default": "cloudflare_ai",
     "fallback_default": "google_translate",
@@ -28,21 +27,29 @@
     "source_text_preserved": true
   },
   "navigation": {
-    "public_header_order": [
+    "public_header_default": [
       "Home",
       "Anime Lists",
       "Movies",
       "Bookmark",
-      "Surprise Me"
+      "Surprise Me!"
     ],
-    "public_footer_order": [
-      "Home",
-      "Anime Lists",
-      "Movies",
-      "Bookmark"
+    "public_header_editable": true,
+    "settings_location": "Admin → Pengaturan → Pengaturan Menu Navigasi",
+    "menu_item_limit": 15,
+    "menu_item_options": [
+      "edit label",
+      "edit URL",
+      "add",
+      "remove",
+      "reorder",
+      "enable/disable",
+      "open in new tab",
+      "Surprise Me action"
     ],
-    "active_state": "immediate on navigation, persistent for the current route, aria-current=page",
-    "release_schedule_menu": "removed from header, footer, client route, and sitemap"
+    "storage": "D1 app_settings.nav_menu_json",
+    "public_footer_menu": "removed",
+    "active_state": "SPA header links retain active route state"
   },
   "episode_sort_order": {
     "setting_key": "episode_sort_order",
@@ -66,5 +73,6 @@
     "previous_next": "chronological order across seasons within the same series",
     "all_episodes": "/anime/{series-slug}",
     "reader2_slot_below_player": "not rendered on episode pages"
-  }
+  },
+  "database_connection": "D1_DATABASE_NAME and D1_DATABASE_ID are injected from Cloudflare Workers Builds secrets; generated wrangler.toml is ignored and not committed."
 }

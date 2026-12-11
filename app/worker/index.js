@@ -162,12 +162,51 @@ function normalizeAdsSettings(value) {
   };
 }
 
+
+const DEFAULT_PUBLIC_NAVIGATION = [
+  { label: 'Home', url: '/', action: 'link', enabled: true, open_new_tab: false },
+  { label: 'Anime Lists', url: '/anime', action: 'link', enabled: true, open_new_tab: false },
+  { label: 'Movies', url: '/movies', action: 'link', enabled: true, open_new_tab: false },
+  { label: 'Bookmark', url: '/bookmark', action: 'link', enabled: true, open_new_tab: false },
+  { label: 'Surprise Me!', url: '#surprise', action: 'surprise', enabled: true, open_new_tab: false }
+];
+
+function normalizePublicMenuUrl(value) {
+  const raw = text(value, 300);
+  if (raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\')) return raw;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' ? url.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizePublicNavigation(value) {
+  let source = value;
+  if (typeof source === 'string') source = parseSettingJson(source, null);
+  if (!Array.isArray(source)) return DEFAULT_PUBLIC_NAVIGATION.map(item => ({ ...item }));
+  return source.slice(0, 15).map(item => {
+    const action = item?.action === 'surprise' ? 'surprise' : 'link';
+    const label = text(item?.label, 40);
+    const url = action === 'surprise' ? '#surprise' : normalizePublicMenuUrl(item?.url);
+    if (!label || (!url && action !== 'surprise')) return null;
+    return {
+      label,
+      url,
+      action,
+      enabled: item?.enabled !== false,
+      open_new_tab: item?.open_new_tab === true && action !== 'surprise'
+    };
+  }).filter(Boolean);
+}
+
 async function readPublicSiteSettings(db, env) {
   const rows = await db.prepare(`SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN (
     'site_name','site_description','site_logo_text','site_logo_url','site_favicon_url',
     'theme_layout','default_theme','theme_color','hot_series_count','hot_series_color','latest_release_count','latest_card_style',
     'home_slides_json','home_slider_enabled','home_slider_autoplay','home_slider_interval','ads_settings_json',
-    'site_canonical_url','google_site_verification','seo_index_enabled','anime_sort_order','episode_sort_order','latest_release_mode'
+    'site_canonical_url','google_site_verification','seo_index_enabled','anime_sort_order','episode_sort_order','latest_release_mode','nav_menu_json'
   )`).all();
   const saved = Object.fromEntries((rows.results || []).map(row => [row.setting_key, row.setting_value]));
   return {
@@ -193,7 +232,8 @@ async function readPublicSiteSettings(db, env) {
     home_slider_enabled: saved.home_slider_enabled !== '0',
     home_slider_autoplay: saved.home_slider_autoplay !== '0',
     home_slider_interval: Math.min(20, Math.max(3, Number(saved.home_slider_interval || 6))),
-    ads_settings: normalizeAdsSettings(saved.ads_settings_json || '{}')
+    ads_settings: normalizeAdsSettings(saved.ads_settings_json || '{}'),
+    nav_menu: normalizePublicNavigation(saved.nav_menu_json ? parseSettingJson(saved.nav_menu_json, null) : null)
   };
 }
 
@@ -1699,7 +1739,7 @@ async function handleApi(request, env) {
 
   if (path === '/api/site-config' && method === 'GET') {
     const settings = await readPublicSiteSettings(env.DB, env);
-    return publicJson({ success: true, ...settings }, 200, 60);
+    return publicJson({ success: true, ...settings }, 200, 20);
   }
 
   if (path === '/api/home' && method === 'GET') {
@@ -1866,6 +1906,7 @@ async function handleApi(request, env) {
       anime_sort_order: saved.anime_sort_order === 'za' ? 'za' : 'az',
       episode_sort_order: saved.episode_sort_order === 'desc' ? 'desc' : 'asc',
       latest_release_mode: saved.latest_release_mode === 'series' ? 'series' : 'episode',
+      nav_menu: normalizePublicNavigation(saved.nav_menu_json ? parseSettingJson(saved.nav_menu_json, null) : null),
       home_slides: normalizeHomeSlides(parseSettingJson(saved.home_slides_json, [])),
       home_slider_enabled: saved.home_slider_enabled !== '0',
       home_slider_autoplay: saved.home_slider_autoplay !== '0',
@@ -1890,6 +1931,19 @@ async function handleApi(request, env) {
       jikan_base_configured: providerSettings.jikanConfigured,
       tenrai_key_configured: Boolean(String(env.TENRAI_SERVER_KEY || '').trim())
     }});
+  }
+
+  if (path === '/api/admin/navigation-menu' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    if (!Array.isArray(body.items)) return json({ success: false, error: 'Format menu tidak valid.' }, 400);
+    if (body.items.length > 15) return json({ success: false, error: 'Maksimal 15 item menu.' }, 400);
+    const items = normalizePublicNavigation(body.items);
+    const encoded = JSON.stringify(items);
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES ('nav_menu_json', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`).bind(encoded).run();
+    return json({ success: true, message: 'Menu navigasi berhasil disimpan.', items });
   }
 
   if (path === '/api/admin/ads' && method === 'GET') {
