@@ -1,6 +1,6 @@
 {
   "project": "AnimeStream AutoSite",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "repository": "misbahalimuddin-creator/animestream-cloudflare",
   "permanent_root_directory": "app",
   "worker_name": "animestream-cloudflare",
@@ -15,5 +15,6 @@
   "background_sync": "D1-backed queue processed by a one-minute Cron Trigger; automatic library sync remains every ten minutes UTC",
   "background_dashboard": "/admin/background",
   "release_notes": "AnimeStream footer alignment, Google Search Console verification, dynamic sitemap.xml, robots.txt, canonical URLs, Open Graph and JSON-LD page SEO.",
-  "root_directory_policy": "app (permanent; upload ZIP contents into app/)"
+  "root_directory_policy": "app (permanent; upload ZIP contents into app/)",
+  "root_directory": "app"
 }

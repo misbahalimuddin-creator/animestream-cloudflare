@@ -1,4 +1,12 @@
-## v1.15.0
+# Changelog AnimeStream AutoSite
+
+## v1.16.0
+- Memperbaiki tombol tutup Float Center yang sebelumnya dapat hilang karena konten iklan mengganti innerHTML container.
+- Memisahkan wrapper iklan dan kontrol tutup sehingga snippet iklan tidak menghapus tombol tutup.
+- Menampilkan tombol tutup kontras tinggi di pojok kanan atas kartu iklan, termasuk Float Center dan posisi floating lainnya.
+- Menyesuaikan ukuran kartu Float Center untuk layar desktop dan mobile.
+
+v1.15.0
 
 - Footer publik disusun mengikuti footer-1 tema AnimeStream: logo di sisi kiri, nama website dan deskripsi pada baris yang sama dipisahkan tanda hubung, dan copyright berada di bawahnya.
 - Tahun copyright diperbarui otomatis mengikuti tahun berjalan.

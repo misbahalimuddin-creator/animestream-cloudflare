@@ -172,15 +172,38 @@
     floating.forEach(([key, className]) => {
       const slot = activeAdsSettings.slots?.[key];
       if (!slot?.enabled || !String(slot.html || '').trim()) return;
+
+      // Keep the close control outside the injected ad markup. Ad snippets often
+      // replace their container content or create high-z-index elements, so the
+      // control must live in a dedicated wrapper above the creative.
       const node = document.createElement('div');
       node.className = `ad-floating ${className}`;
+      node.setAttribute('data-ad-floating-slot', key);
+
+      const card = document.createElement('div');
+      card.className = 'ad-floating-card';
+
+      const content = document.createElement('div');
+      content.className = 'ad-floating-content';
+
       const close = document.createElement('button');
-      close.type = 'button'; close.className = 'ad-close'; close.setAttribute('aria-label', 'Tutup iklan'); close.textContent = '×';
-      close.addEventListener('click', () => node.remove());
-      node.appendChild(close);
+      close.type = 'button';
+      close.className = 'ad-close';
+      close.setAttribute('aria-label', 'Tutup iklan');
+      close.setAttribute('title', 'Tutup iklan');
+      close.setAttribute('data-close-ad', 'true');
+      close.textContent = '×';
+      close.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        node.remove();
+      });
+
+      card.appendChild(content);
+      card.appendChild(close);
+      node.appendChild(card);
       layer.appendChild(node);
-      injectAd(node, key, 'ad-slot-floating-content');
-      node.prepend(close);
+      injectAd(content, key, 'ad-slot-floating-content');
     });
   }
 

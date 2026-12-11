@@ -30,3 +30,16 @@ Untuk properti Domain, verifikasi DNS TXT tetap dilakukan pada DNS provider. Fie
 - Canonical URL menggunakan domain aktif bila field canonical dikosongkan.
 
 Google Search Console tidak menjamin semua URL terindeks. Google menentukan pengindeksan berdasarkan kualitas, aksesibilitas, kebijakan, dan keputusan crawling-nya sendiri.
+
+
+## Pembaruan v1.16.0
+
+Perbaikan tombol tutup untuk iklan Float Center dan posisi floating lainnya. Konten iklan sekarang berada di dalam wrapper tersendiri sehingga skrip iklan tidak menghapus tombol tutup. Tombol tutup ditampilkan di pojok kanan atas kartu iklan, dapat digunakan dengan mouse maupun keyboard, dan tersedia di perangkat mobile.
+
+Untuk memperbarui, timpa isi folder `app` di repository GitHub dengan isi ZIP v1.16.0, lalu commit ke branch `main`. Root directory Cloudflare tetap `app`; Build command tetap `npm install`; Deploy command tetap `npm run deploy`. Tidak ada migration D1 baru dan tidak perlu mengganti Secret.
+
+## Pembaruan v1.16.0: Tombol tutup Float Center
+
+Versi ini memperbaiki tombol tutup untuk iklan mengambang. Konten iklan sekarang dimasukkan ke elemen konten terpisah, sedangkan tombol tutup menjadi elemen saudara di dalam kartu iklan. Dengan demikian, `innerHTML` dari snippet iklan tidak menghapus tombol tutup. Tombol tutup memiliki kontras tinggi, berada di pojok kanan atas kartu iklan, dan digunakan untuk Float Center, Float Top, Float Left, Float Right, serta Float Bottom.
+
+Untuk memperbarui, timpa file proyek yang berada di folder `app` pada repository GitHub yang sama dengan isi ZIP v1.16.0. Root directory Cloudflare tetap `app`, Build command `npm install`, dan Deploy command `npm run deploy`. Tidak ada migration D1 baru dan tidak perlu mengganti Secret.

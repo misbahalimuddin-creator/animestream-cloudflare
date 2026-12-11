@@ -1,8 +1,8 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
-  "description": "AnimeStream Cloudflare website with SEO, Google Search Console verification, sitemap, canonical URLs and AnimeStream-style responsive footer.",
+  "description": "AnimeStream Cloudflare website with SEO, background sync, metadata providers, responsive Ads Management, and clearly closable floating ads.",
   "scripts": {
     "dev": "wrangler dev",
     "db:create": "wrangler d1 create animestream-db",
