@@ -170,13 +170,10 @@ function adItemHtml(item) {
       + `referrerpolicy="no-referrer" style="max-width:100%;height:auto;display:block;margin:0 auto">`
       + `</a></div>`;
   }
-  // Iklan berbentuk kode: diberi tombol tutup sendiri, diletakkan di luar isi
-  // iklan supaya tetap bisa ditekan walau skripnya mengganti isi wadahnya.
-  return `<div class="ad-item ad-item-script" data-ad-item="${penanda}" style="position:relative;margin:10px auto">`
-    + `<button type="button" data-ad-close aria-label="Tutup iklan" title="Tutup iklan" `
-    + `style="position:absolute;top:-6px;right:-6px;width:26px;height:26px;line-height:24px;text-align:center;`
-    + `border:0;border-radius:50%;background:rgba(15,18,25,.78);color:#fff;font-size:17px;cursor:pointer;z-index:6">\u00d7</button>`
-    + `<div class="ad-item-body">${item.kode}</div></div>`;
+  // Iklan berbentuk kode dibiarkan MURNI: tanpa bungkus berhias, tanpa tombol
+  // tambahan, tanpa gaya yang bisa mengubah tampilan atau menggeser tata letak.
+  // Wadahnya hanya penanda agar beberapa iklan di satu posisi tetap berbaris.
+  return `<div class="ad-item ad-item-script" data-ad-item="${penanda}">${item.kode}</div>`;
 }
 
 function normalizeAdItems(value) {
