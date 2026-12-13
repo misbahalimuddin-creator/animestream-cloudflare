@@ -1830,7 +1830,7 @@ async function handleApi(request, env) {
   if (path === '/api/member/redeem' && method === 'POST') {
     const body = await request.json().catch(() => ({}));
     const kode = String(body.code || '').trim();
-    if (kode.replace(/[^A-Za-z0-9]/g, '').length < 8) return json({ success: false, error: 'Kode terlalu pendek.' }, 400);
+    if (kode.replace(/[^A-Za-z0-9]/g, '').length < 8) return json({ success: false, error: 'Kode terlalu pendek. Periksa kembali penulisannya.' }, 400);
     const hash = await memberCodeHash(kode);
     const baris = await env.DB.prepare('SELECT id, label, active, used_at, expires_at FROM membership_codes WHERE code_hash = ?')
       .bind(hash).first();
@@ -2780,7 +2780,9 @@ async function memberHmac(env, teks) {
 }
 
 async function memberCodeHash(kode) {
-  const bersih = String(kode || '').trim().replace(/\s+/g, '').toUpperCase();
+  // Semua selain huruf/angka dibuang, jadi pemakaian kode tidak bergantung pada
+  // tanda hubung atau spasi: "ABCD-EFGH" dan "abcdefgh" dianggap kode yang sama.
+  const bersih = String(kode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const cap = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bersih));
   return [...new Uint8Array(cap)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
