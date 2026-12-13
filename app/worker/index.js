@@ -2264,7 +2264,7 @@ async function handleApi(request, env, ctx) {
       html: kerangkaEmail('Pengiriman email berhasil',
         'Kalau kamu membaca ini, pengaturan email di panel sudah benar dan notifikasi siap dipakai.',
         'Email uji dari panel admin Animeku ID.')
-    });
+    }, true);
     return json({ success: hasil.ok, message: hasil.pesan, ...(hasil.ok ? {} : { error: hasil.pesan }) });
   }
 
@@ -3451,12 +3451,29 @@ function perlengkapanEmailAda(cfg) {
     : Boolean(cfg.kunci);
 }
 
-async function kirimEmail(env, opsi) {
+// Kembalikan tepat satu hal yang masih kurang, atau '' bila sudah lengkap.
+// Dulu pesannya menggabung semua kemungkinan, sehingga pengguna yang sudah
+// mengisi kolom tetap disuruh mengisi kolom yang sama.
+function kekuranganEmail(cfg) {
+  if (!cfg.dari_email) return 'Alamat pengirim belum diisi.';
+  if (cfg.penyedia === 'hostinger') {
+    if (!cfg.smtp_user) return 'Email SMTP (kotak surat) belum diisi.';
+    if (!cfg.smtp_pass) return 'Sandi SMTP belum diisi.';
+  } else if (!cfg.kunci) {
+    return 'Kunci API penyedia belum diisi.';
+  }
+  return '';
+}
+
+// `paksa` dipakai tombol "Kirim email uji" di panel: menguji harus bisa
+// dilakukan SEBELUM mengaktifkan, karena justru itu cara memastikan
+// pengaturannya benar.
+async function kirimEmail(env, opsi, paksa = false) {
   const cfg = await bacaPengaturanEmail(env);
-  if (!cfg.aktif || !perlengkapanEmailAda(cfg) || !cfg.dari_email) {
-    return { ok: false, pesan: cfg.penyedia === 'hostinger'
-      ? 'Pengiriman email belum lengkap: isi email SMTP dan sandinya, serta alamat pengirim.'
-      : 'Pengiriman email belum diaktifkan atau belum lengkap (penyedia, kunci, dan alamat pengirim wajib).' };
+  const kurang = kekuranganEmail(cfg);
+  if (kurang) return { ok: false, pesan: kurang };
+  if (!cfg.aktif && !paksa) {
+    return { ok: false, pesan: 'Pengiriman email belum diaktifkan. Nyalakan "Aktifkan pengiriman email" lalu simpan.' };
   }
   const p = PROVIDER_EMAIL[cfg.penyedia];
   const tujuan = (Array.isArray(opsi.to) ? opsi.to : [opsi.to]).filter(Boolean);
