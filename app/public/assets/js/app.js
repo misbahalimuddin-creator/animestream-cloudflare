@@ -380,20 +380,50 @@
   });
 
   // Tautan halaman informasi & legal di footer. Ini halaman statis, jadi
-  // sengaja tanpa data-link supaya dibuka sebagai halaman penuh, bukan rute SPA.
-  function mountFooterLinks() {
-    const footer = document.getElementById('footer');
-    if (!footer || footer.querySelector('.footer-legal-links')) return;
-    const baris = document.createElement('div');
-    baris.className = 'footer-legal-links';
-    baris.innerHTML = [
-      ['/cara-jadi-member', 'Cara jadi member'],
-      ['/faq', 'Tanya jawab'],
-      ['/syarat-ketentuan', 'Syarat &amp; Ketentuan'],
-      ['/kebijakan-refund', 'Kebijakan Refund'],
-      ['/kebijakan-privasi', 'Kebijakan Privasi']
-    ].map(([href, label]) => `<a href="${href}">${label}</a>`).join('');
-    footer.appendChild(baris);
+  // Menu info (harga & kebijakan) tampil di HEADER sebagai dropdown, bukan di footer.
+  // Sengaja tanpa data-link: tautan dibuka sebagai halaman penuh, bukan rute SPA
+  // (halaman-halaman ini berkas statis, kalau lewat rute SPA akan jadi 404).
+  const MENU_INFO = [
+    ['/cara-jadi-member', 'Cara jadi member'],
+    ['/faq', 'Tanya jawab'],
+    ['/syarat-ketentuan', 'Syarat &amp; Ketentuan'],
+    ['/kebijakan-refund', 'Kebijakan Refund'],
+    ['/kebijakan-privasi', 'Kebijakan Privasi']
+  ];
+
+  function mountInfoMenu() {
+    const wadah = document.querySelector('.header-actions');
+    if (!wadah || wadah.querySelector('.info-menu')) return;
+    const kotak = document.createElement('div');
+    kotak.className = 'info-menu';
+    kotak.innerHTML =
+      '<button class="info-menu-toggle" id="info-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">Info <span aria-hidden="true">▾</span></button>' +
+      '<div class="info-menu-panel" id="info-menu-panel" role="menu" hidden>' +
+      MENU_INFO.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('') +
+      '</div>';
+    wadah.insertBefore(kotak, wadah.firstChild);
+
+    const tombol = kotak.querySelector('.info-menu-toggle');
+    const panel = kotak.querySelector('.info-menu-panel');
+    const atur = (buka) => {
+      panel.hidden = !buka;
+      tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
+      if (!buka) return;
+      // Posisi dihitung dari tombol supaya aman di dalam header yang bisa menggulir.
+      const kotakTombol = tombol.getBoundingClientRect();
+      panel.style.top = Math.round(kotakTombol.bottom + 6) + 'px';
+      panel.style.right = Math.round(Math.max(8, window.innerWidth - kotakTombol.right)) + 'px';
+    };
+    tombol.addEventListener('click', (ev) => { ev.stopPropagation(); atur(panel.hidden); });
+    panel.addEventListener('click', (ev) => ev.stopPropagation());
+    document.addEventListener('click', () => atur(false));
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') atur(false); });
+    window.addEventListener('resize', () => atur(false));
+
+    const jalur = location.pathname.replace(/\/$/, '') || '/';
+    panel.querySelectorAll('a').forEach((a) => {
+      if (a.getAttribute('href') === jalur) { a.classList.add('aktif'); a.setAttribute('aria-current', 'page'); }
+    });
   }
 
   async function loadPublicSiteConfig() {
@@ -405,7 +435,7 @@
       applyBranding(data);
       applySiteStyle(data);
       renderPublicNavigation(data.nav_menu || []);
-      mountFooterLinks();
+      mountInfoMenu();
       mountGlobalAds();
     } catch (error) { console.warn('[AnimeStream site config]', error?.message || error); }
   }
