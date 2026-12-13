@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319">
+  <title>Tanya Jawab · AnimeStream</title>
+  <meta name="description" content="Pertanyaan yang sering diajukan tentang layanan, pembayaran, keanggotaan, dan data pengguna.">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.31">
+</head>
+<body>
+  <header class="topbar"><div class="wrap">
+    <b>ANIME<b>STREAM</b></b>
+    <a href="/">‹ Kembali ke situs</a>
+  </div></header>
+  <main class="wrap">
+
+    <span class="eyebrow">BANTUAN</span>
+    <h1>Tanya jawab</h1>
+    <p class="lead">Jawaban singkat untuk pertanyaan yang paling sering masuk. Kalau yang kamu cari belum ada di sini, hubungi kontak di bagian bawah.</p>
+
+    <div class="kartu">
+      <h2>1. Layanan apa yang disediakan situs ini?</h2>
+      <p>Situs ini adalah katalog dan penampil informasi anime: daftar judul, jadwal rilis, sinopsis, serta tautan ke sumber tayangan resmi dan ke berkas yang disediakan pengelola. Pengunjung bisa menjelajah katalog, menyimpan bookmark, dan membuat akun untuk mengelola profilnya.</p>
+      <p>Kami juga menyediakan keanggotaan berbayar yang menghilangkan iklan. Keanggotaan bersifat tambahan pada layanan, bukan pembelian konten.</p>
+
+      <h2>2. Apakah layanan ini legal?</h2>
+      <p>Situs ini dioperasikan sebagai usaha yang terdaftar dan menjalankan kegiatannya sesuai peraturan yang berlaku di Indonesia. Kami tidak menyediakan tayangan yang belum kami peroleh hak atau izinnya untuk ditayangkan, dan kami menghormati hak kekayaan intelektual pihak lain.</p>
+      <p>Identitas pengelola yang lengkap ada di bagian bawah halaman ini.</p>
+
+      <h2>3. Bagaimana cara memesan atau menggunakan layanan?</h2>
+      <p>Untuk menggunakan layanan gratis: buka katalog, pilih judul, lalu ikuti tautan yang tersedia. Untuk keanggotaan berbayar, langkahnya dijelaskan lengkap di halaman <a href="/cara-jadi-member">Cara jadi member</a> — pilih durasi, bayar ke salah satu cara pembayaran yang tersedia, kirim bukti, lalu aktifkan kode akses pada halaman akunmu.</p>
+
+      <h2>4. Bagaimana data pelanggan dilindungi?</h2>
+      <p>Kami hanya menyimpan data yang diperlukan untuk menjalankan layanan: nama pengguna, alamat email bila kamu mengisinya, dan kata sandi dalam bentuk hash (kata sandi aslinya tidak pernah kami simpan dan tidak bisa kami baca). Kami tidak menyimpan data kartu atau rekening milik pengguna, karena pembayaran dilakukan langsung antar-pihak, bukan melalui situs ini.</p>
+      <p>Rinciannya ada di <a href="/kebijakan-privasi">Kebijakan Privasi</a>.</p>
+
+      <h2>5. Metode pembayaran apa yang tersedia?</h2>
+      <p>Pembayaran keanggotaan dilakukan secara manual: transfer bank, QRIS, atau dompet digital, sesuai daftar yang tercantum di halaman <a href="/cara-jadi-member">Cara jadi member</a>. Setelah bukti pembayaran dikonfirmasi, kamu menerima kode akses untuk mengaktifkan status member pada akunmu.</p>
+
+      <h2>6. Apakah harga sudah termasuk semua biaya?</h2>
+      <p>Ya. Harga yang tercantum adalah nominal yang kamu bayar, dalam Rupiah, tanpa biaya tambahan tersembunyi. Tidak ada biaya pendaftaran, tidak ada perpanjangan otomatis, dan tidak ada tagihan yang muncul tanpa kamu minta.</p>
+
+      <h2>7. Apa yang terjadi kalau kode akses saya tidak berfungsi?</h2>
+      <p>Pastikan kode dimasukkan saat kamu sudah masuk ke akun, lewat halaman <a href="/member">akun</a>. Setiap kode hanya bisa dipakai satu kali. Kalau tetap gagal, hubungi kontak pengelola dengan menyertakan bukti pembayaran dan nama akunmu — kami periksa dan kirim kode pengganti.</p>
+
+      <h2>8. Bisakah saya minta pengembalian dana?</h2>
+      <p>Bisa, dengan syarat dan batas waktu yang dijelaskan di <a href="/kebijakan-refund">Kebijakan Refund</a>.</p>
+
+      <h2>9. Bagaimana cara menghubungi pengelola?</h2>
+      <p>Dikelola oleh <span data-info-usaha="nama"></span>, alamat <span data-info-usaha="alamat"></span>. Email: <span data-info-usaha="email"></span>. Telepon atau WhatsApp: <span data-info-usaha="telepon"></span>.</p>
+      <p class="catatan">Terakhir diperbarui: <span id="diperbarui">—</span></p>
+    </div>
+
+    <div class="nav-bawah">
+      <a href="/cara-jadi-member">Cara jadi member</a>
+      <a href="/faq">Tanya jawab</a>
+      <a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+      <a href="/kebijakan-refund">Kebijakan Refund</a>
+      <a href="/kebijakan-privasi">Kebijakan Privasi</a>
+    </div>
+  </main>
+  <script>
+  (function () {
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">belum diisi pengelola</span>'; }
+    fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var u = d.usaha || {};
+      document.querySelectorAll('[data-info-usaha]').forEach(function (el) {
+        var k = el.getAttribute('data-info-usaha');
+        el.innerHTML = isi(u[k]);
+      });
+      var el = document.getElementById('diperbarui');
+      if (el && d.diperbarui) el.textContent = d.diperbarui;
+    }).catch(function () {});
+  })();
+  </script>
+</body>
+</html>

@@ -325,6 +325,77 @@
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Pemutar poster-plus-klik (lite embed).
+  //
+  // Halaman TIDAK memuat pemutar pihak ketiga sebelum pengunjung menekan tombol
+  // putar. Jadi sebelum diputar, yang terlihat hanya sampul dan tombol milik
+  // situs ini — tidak ada UI pihak ketiga, dan halaman jauh lebih ringan.
+  //
+  // Dua jenis sumber yang didukung:
+  //   - URL YouTube (dipakai lewat pemutar resmi youtube-nocookie)
+  //   - berkas video langsung (.mp4/.webm/.m4v/.m3u8) lewat pemutar HTML5 sendiri
+  // Sumber lain (mis. halaman pemutar eksternal) dimuat sebagai iframe apa adanya.
+  // -------------------------------------------------------------------------
+  function jenisPemutar(src) {
+    const teks = String(src || '');
+    if (youtubeEmbedUrl(teks)) return 'youtube';
+    if (/\.(mp4|webm|ogv|m4v|m3u8|mpd)(\?|#|$)/i.test(teks)) return 'berkas';
+    return 'semat';
+  }
+
+  function litePlayerHtml({ src, poster = '', title = '', label = '', rasio = '' }) {
+    const sumber = String(src || '').trim();
+    if (!sumber) return '';
+    const yt = youtubeEmbedUrl(sumber);
+    const jenis = jenisPemutar(sumber);
+    const tujuan = jenis === 'youtube' ? yt : sumber;
+    const sampul = urlSafe(poster) || '';
+    return `<div class="lite-player${rasio ? ` is-${rasio}` : ''}" data-lite-player data-jenis="${jenis}" data-src="${esc(tujuan)}"${sampul ? ` data-poster="${esc(sampul)}"` : ''}>
+      <button class="lite-player-tombol" type="button" aria-label="Putar ${esc(title || 'video')}">
+        ${sampul ? `<img class="lite-player-poster" src="${esc(sampul)}" alt="" loading="lazy"/>` : ''}
+        <span class="lite-player-lapisan"></span>
+        <span class="lite-player-putar" aria-hidden="true">▶</span>
+        <span class="lite-player-ket">${label ? `<small>${esc(label)}</small>` : ''}<strong>${esc(title || '')}</strong></span>
+      </button>
+    </div>`;
+  }
+
+  // Muat pemutar sebenarnya hanya setelah tombol ditekan.
+  document.addEventListener('click', event => {
+    const tombol = event.target.closest('.lite-player-tombol');
+    if (!tombol) return;
+    const kotak = tombol.closest('[data-lite-player]');
+    if (!kotak) return;
+    const jenis = kotak.getAttribute('data-jenis');
+    const src = kotak.getAttribute('data-src') || '';
+    const sampul = kotak.getAttribute('data-poster') || '';
+    if (!src) return;
+    if (jenis === 'berkas') {
+      kotak.innerHTML = `<video class="lite-player-video" controls autoplay playsinline preload="metadata"${sampul ? ` poster="${esc(sampul)}"` : ''}><source src="${esc(src)}"/></video>`;
+    } else {
+      kotak.innerHTML = `<iframe class="lite-player-iframe" src="${esc(src)}" title="Pemutar video" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
+    }
+    kotak.classList.add('is-playing');
+  });
+
+  // Tautan halaman informasi & legal di footer. Ini halaman statis, jadi
+  // sengaja tanpa data-link supaya dibuka sebagai halaman penuh, bukan rute SPA.
+  function mountFooterLinks() {
+    const footer = document.getElementById('footer');
+    if (!footer || footer.querySelector('.footer-legal-links')) return;
+    const baris = document.createElement('div');
+    baris.className = 'footer-legal-links';
+    baris.innerHTML = [
+      ['/cara-jadi-member', 'Cara jadi member'],
+      ['/faq', 'Tanya jawab'],
+      ['/syarat-ketentuan', 'Syarat &amp; Ketentuan'],
+      ['/kebijakan-refund', 'Kebijakan Refund'],
+      ['/kebijakan-privasi', 'Kebijakan Privasi']
+    ].map(([href, label]) => `<a href="${href}">${label}</a>`).join('');
+    footer.appendChild(baris);
+  }
+
   async function loadPublicSiteConfig() {
     try {
       const data = await api('/api/site-config');
@@ -334,6 +405,7 @@
       applyBranding(data);
       applySiteStyle(data);
       renderPublicNavigation(data.nav_menu || []);
+      mountFooterLinks();
       mountGlobalAds();
     } catch (error) { console.warn('[AnimeStream site config]', error?.message || error); }
   }
@@ -669,7 +741,7 @@
     const ep = data.episode;
     const episodeTitle = `${ep.anime_title} ${ep.label || ep.title}`.trim();
     const navigation = renderEpisodeNavigation(ep, data.navigation || []);
-    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame"><iframe src="${esc(urlSafe(ep.embed_url))}" title="${esc(ep.anime_title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="origin"></iframe><div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url)}`;
+    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame">${litePlayerHtml({ src: urlSafe(ep.embed_url), poster: ep.poster_url, title: `${ep.anime_title} · ${ep.label || ep.title}`, label: ep.season_label || 'Season 1' })}<div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url)}`;
     renderInlineAds();
     setPageSeo(`${ep.anime_title} ${ep.label || ep.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${ep.anime_title} ${ep.season_label || 'Season 1'} ${ep.label || ep.title}.`, '', { '@type': 'TVEpisode', name: `${ep.anime_title} ${ep.label || ep.title}`, partOfSeries: { '@type': 'TVSeries', name: ep.anime_title }, episodeNumber: Number(ep.number || 0) || undefined });
     markNav('/anime');

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319">
+  <title>Kebijakan Refund & Pembatalan · AnimeStream</title>
+  <meta name="description" content="Ketentuan pengembalian dana dan pembatalan untuk keanggotaan berbayar.">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.31">
+</head>
+<body>
+  <header class="topbar"><div class="wrap">
+    <b>ANIME<b>STREAM</b></b>
+    <a href="/">‹ Kembali ke situs</a>
+  </div></header>
+  <main class="wrap">
+
+    <span class="eyebrow">DOKUMEN</span>
+    <h1>Kebijakan Refund &amp; Pembatalan</h1>
+    <p class="lead">Dokumen ini menjelaskan kapan pengembalian dana dapat diajukan, kapan tidak, dan bagaimana prosesnya.</p>
+
+    <div class="kartu">
+      <h2>1. Ruang lingkup kebijakan</h2>
+      <p>Kebijakan ini berlaku untuk seluruh pembelian <b>keanggotaan berbayar</b> (status bebas iklan) yang dijual melalui situs ini. Kebijakan ini tidak berlaku untuk layanan gratis, karena tidak ada pembayaran di dalamnya.</p>
+      <p>Karena keanggotaan adalah layanan digital yang aktif segera setelah kode diaktifkan, pengembalian dana hanya dapat diajukan dalam batas waktu dan kondisi di bawah ini.</p>
+
+      <h2>2. Pembatalan pesanan</h2>
+      <p>Pembatalan hanya dapat dilakukan dalam waktu <b>1×24 jam</b> setelah pembayaran dikonfirmasi, dan selama kode akses <b>belum pernah diaktifkan</b> pada akun mana pun. Jika kode sudah diaktifkan, pembatalan tidak dapat diproses, karena masa berlaku keanggotaan sudah mulai berjalan.</p>
+
+      <h2>3. Syarat pengajuan refund</h2>
+      <p>Refund dapat diajukan apabila memenuhi salah satu kondisi berikut:</p>
+      <ul>
+        <li>Kode akses tidak pernah diterima, dan pengelola tidak dapat mengirimkannya setelah kamu menghubungi kontak resmi.</li>
+        <li>Kode akses yang diterima tidak sah dan pengelola tidak dapat menerbitkan penggantinya.</li>
+        <li>Status keanggotaan tidak aktif atau tidak berfungsi secara wajar setelah kode diaktifkan, dan kendala itu terbukti berasal dari sisi kami.</li>
+        <li>Terjadi pembayaran ganda untuk satu keanggotaan yang sama, atau kesalahan nominal yang bukan berasal dari kamu.</li>
+      </ul>
+      <p>Pengajuan dilakukan melalui kontak resmi dengan menyertakan bukti pembayaran, nama akun, dan penjelasan singkat kendalanya.</p>
+
+      <h2>4. Kondisi yang tidak memenuhi refund</h2>
+      <ul>
+        <li>Pengajuan melewati batas 1×24 jam sejak pembayaran dikonfirmasi, atau kode akses sudah diaktifkan.</li>
+        <li>Kamu berubah pikiran setelah keanggotaan aktif dan berjalan normal.</li>
+        <li>Kendala berasal dari perangkat, jaringan, atau peramban milikmu, dan sudah dijelaskan cara mengatasinya.</li>
+        <li>Kode akses terbukti dibagikan atau diperjualbelikan kepada pihak lain.</li>
+        <li>Akun terbukti dipakai untuk aktivitas yang melanggar Syarat &amp; Ketentuan.</li>
+      </ul>
+
+      <h2>5. Proses dan waktu pemrosesan</h2>
+      <p>Setelah pengajuan diterima dan diverifikasi, pengembalian dana diproses ke rekening atau dompet digital yang kamu gunakan saat membayar, dalam waktu paling lama <b>7 hari kerja</b>. Kami akan mengabari status pengajuanmu melalui kontak yang kamu berikan.</p>
+
+      <h2>6. Biaya pengembalian</h2>
+      <p>Pengembalian dana dilakukan sebesar nominal yang kamu bayarkan. Jika ada potongan dari penyedia layanan pembayaran atau bank, potongan tersebut dapat dikurangkan dari nilai pengembalian, dan besarnya kami sampaikan lebih dulu sebelum proses dijalankan.</p>
+
+      <h2>7. Pengajuan dan kontak</h2>
+      <p>Pengelola: <span data-info-usaha="nama"></span>, alamat <span data-info-usaha="alamat"></span>. Email: <span data-info-usaha="email"></span>. Telepon atau WhatsApp: <span data-info-usaha="telepon"></span>.</p>
+      <p class="catatan">Terakhir diperbarui: <span id="diperbarui">—</span></p>
+    </div>
+
+    <div class="nav-bawah">
+      <a href="/cara-jadi-member">Cara jadi member</a>
+      <a href="/faq">Tanya jawab</a>
+      <a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+      <a href="/kebijakan-refund">Kebijakan Refund</a>
+      <a href="/kebijakan-privasi">Kebijakan Privasi</a>
+    </div>
+  </main>
+  <script>
+  (function () {
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">belum diisi pengelola</span>'; }
+    fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var u = d.usaha || {};
+      document.querySelectorAll('[data-info-usaha]').forEach(function (el) {
+        el.innerHTML = isi(u[el.getAttribute('data-info-usaha')]);
+      });
+      var el = document.getElementById('diperbarui');
+      if (el && d.diperbarui) el.textContent = d.diperbarui;
+    }).catch(function () {});
+  })();
+  </script>
+</body>
+</html>

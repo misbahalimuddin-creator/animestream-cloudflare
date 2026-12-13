@@ -1832,6 +1832,50 @@ async function handleApi(request, env, ctx) {
     });
   }
 
+  if (path === '/api/legal' && method === 'GET') {
+    const info = await bacaInfoLegal(env);
+    // Halaman dokumen tidak boleh menampilkan data basi.
+    return new Response(JSON.stringify({ success: true, ...info }), {
+      status: 200,
+      headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=60' }
+    });
+  }
+
+  if (path === '/api/admin/legal' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    return json({ success: true, ...(await bacaInfoLegal(env)) });
+  }
+
+  if (path === '/api/admin/legal' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const usaha = body.usaha && typeof body.usaha === 'object' ? body.usaha : {};
+    const emailUsaha = text(usaha.email || '', 120);
+    if (emailUsaha && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailUsaha)) {
+      return json({ success: false, error: 'Alamat email usaha tidak sah.' }, 400);
+    }
+    const simpan = async (kunci, nilai) => {
+      await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+        VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+        .bind(kunci, JSON.stringify(nilai)).run();
+    };
+    const tanggal = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    await simpan('legal_info_json', {
+      nama: text(usaha.nama || '', 80),
+      bentuk: text(usaha.bentuk || '', 40),
+      alamat: text(usaha.alamat || '', 160),
+      email: emailUsaha,
+      telepon: text(usaha.telepon || '', 40),
+      diperbarui: tanggal
+    });
+    await simpan('membership_plans_json', rapikanPaket(body.paket));
+    await simpan('payment_methods_json', rapikanCaraBayar(body.cara_bayar));
+    return json({ success: true, message: 'Info legal, harga, dan cara pembayaran disimpan.' });
+  }
+
   if (path === '/api/member/redeem' && method === 'POST') {
     const body = await request.json().catch(() => ({}));
     const kode = String(body.code || '').trim();
@@ -3283,6 +3327,69 @@ const PROVIDER_EMAIL = {
   smtp2go: { nama: 'SMTP2GO', endpoint: 'https://api.smtp2go.com/v3/email/send' }
 };
 
+// ---------------------------------------------------------------------------
+// Info legal & harga keanggotaan.
+// Disimpan di app_settings supaya bisa diubah dari panel tanpa deploy. Dipakai
+// halaman Cara Jadi Member, FAQ, Syarat & Ketentuan, Refund, dan Privasi —
+// sekaligus menjadi bahan yang diperiksa saat verifikasi pembayaran.
+// ---------------------------------------------------------------------------
+
+const PAKET_BAWAAN = [
+  { nama: '1 Bulan',  harga: 15000, bulan: 1 },
+  { nama: '3 Bulan',  harga: 40000, bulan: 3 },
+  { nama: '6 Bulan',  harga: 75000, bulan: 6 },
+  { nama: '12 Bulan', harga: 140000, bulan: 12 }
+];
+
+function rapikanPaket(data) {
+  const daftar = Array.isArray(data) ? data : [];
+  const bersih = daftar
+    .filter(p => p && typeof p === 'object')
+    .map(p => ({
+      nama: text(p.nama || '', 40),
+      harga: Math.max(0, Math.round(Number(p.harga || 0))),
+      bulan: Math.max(0, Math.round(Number(p.bulan || 0))),
+      hari: Math.max(0, Math.round(Number(p.hari || 0)))
+    }))
+    .filter(p => p.nama && p.harga > 0)
+    .slice(0, 8);
+  return bersih.length ? bersih : PAKET_BAWAAN;
+}
+
+function rapikanCaraBayar(data) {
+  const daftar = Array.isArray(data) ? data : [];
+  return daftar
+    .filter(c => c && typeof c === 'object')
+    .map(c => ({
+      nama: text(c.nama || '', 40),
+      tujuan: text(c.tujuan || '', 120),
+      atas_nama: text(c.atas_nama || '', 80)
+    }))
+    .filter(c => c.nama && c.tujuan)
+    .slice(0, 10);
+}
+
+async function bacaInfoLegal(env) {
+  const rows = await env.DB.prepare(`SELECT setting_key, setting_value FROM app_settings
+    WHERE setting_key IN ('legal_info_json', 'membership_plans_json', 'payment_methods_json')`).all();
+  const peta = {};
+  (rows.results || []).forEach(r => { peta[r.setting_key] = r.setting_value; });
+  const baca = (nilai) => { try { return JSON.parse(nilai || 'null'); } catch { return null; } };
+
+  const usahaMentah = baca(peta.legal_info_json) || {};
+  const usaha = {
+    nama: text(usahaMentah.nama || '', 80),
+    bentuk: text(usahaMentah.bentuk || '', 40),
+    alamat: text(usahaMentah.alamat || '', 160),
+    email: text(usahaMentah.email || '', 120),
+    telepon: text(usahaMentah.telepon || '', 40)
+  };
+  const paket = rapikanPaket(baca(peta.membership_plans_json));
+  const cara_bayar = rapikanCaraBayar(baca(peta.payment_methods_json));
+  const diperbarui = usahaMentah.diperbarui || '';
+  return { usaha, paket, cara_bayar, diperbarui };
+}
+
 // Jalankan tugas di latar (kirim email) dengan aman: kalau ctx tidak tersedia
 // atau waitUntil menolak, permintaan pengguna tetap harus berhasil.
 function jalankanLatar(ctx, janji) {
@@ -3433,6 +3540,19 @@ export default {
     }
     if (url.pathname === '/sitemap.xml' && request.method === 'GET') return buildSitemap(request, env);
     if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
+    // Halaman informasi & dokumen legal (dipakai juga saat verifikasi pembayaran).
+    const HALAMAN_INFO = {
+      '/cara-jadi-member': '/cara-jadi-member.html',
+      '/faq': '/faq.html',
+      '/syarat-ketentuan': '/syarat-ketentuan.html',
+      '/kebijakan-refund': '/kebijakan-refund.html',
+      '/kebijakan-privasi': '/kebijakan-privasi.html'
+    };
+    const jalurBersih = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+    const berkasInfo = HALAMAN_INFO[jalurBersih];
+    if (berkasInfo && request.method === 'GET') {
+      return env.ASSETS.fetch(new Request(new URL(berkasInfo, url.origin), request));
+    }
     // Halaman publik untuk memasukkan kode akses anggota.
     if ((url.pathname === '/member' || url.pathname === '/member/') && request.method === 'GET') {
       return env.ASSETS.fetch(new Request(new URL('/member.html', url.origin), request));

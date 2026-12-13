@@ -35,7 +35,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.30</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.31</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -56,6 +56,30 @@
                 <button class="button secondary" id="tombol-cari" type="button">Cari</button>
               </div>
               <div class="pengguna-list" id="daftar"><p class="muted">Memuat…</p></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Info legal, harga &amp; cara pembayaran</h2><p>Isi dengan data usahamu yang sebenarnya. Dipakai halaman Cara Jadi Member, FAQ, Syarat &amp; Ketentuan, Refund, dan Privasi — sekaligus yang diperiksa saat verifikasi penyedia pembayaran. Yang kosong akan tampil sebagai "belum diisi pengelola" di halaman publik.</p></div></div>
+              <div class="email-grid">
+                <div><label for="legal-nama">Nama usaha / pemilik</label><input type="text" id="legal-nama" maxlength="80" placeholder="mis. Animeku ID"/></div>
+                <div><label for="legal-bentuk">Bentuk usaha</label><input type="text" id="legal-bentuk" maxlength="40" placeholder="perorangan / CV / PT"/></div>
+                <div><label for="legal-email">Email resmi</label><input type="email" id="legal-email" maxlength="120" placeholder="admin@animekuid.com"/></div>
+                <div><label for="legal-telepon">Telepon / WhatsApp</label><input type="text" id="legal-telepon" maxlength="40" placeholder="08xx"/></div>
+              </div>
+              <label for="legal-alamat" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Alamat operasional</label>
+              <input type="text" id="legal-alamat" maxlength="160" placeholder="Jalan, kota, provinsi"/>
+              <label for="legal-paket" style="display:block;font-size:12px;margin:14px 0 6px;opacity:.78">Daftar harga keanggotaan</label>
+              <p class="form-note">Satu paket per baris: <b>nama | harga Rupiah | jumlah bulan</b></p>
+              <textarea id="legal-paket" rows="4" placeholder="1 Bulan | 15000 | 1"></textarea>
+              <label for="legal-bayar" style="display:block;font-size:12px;margin:14px 0 6px;opacity:.78">Cara pembayaran</label>
+              <p class="form-note">Satu cara per baris: <b>nama | nomor tujuan | atas nama</b></p>
+              <textarea id="legal-bayar" rows="3" placeholder="Transfer BCA | 1234567890 | Nama Kamu"></textarea>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="legal-simpan" type="button">Simpan info legal</button>
+                <button class="button secondary" id="legal-contoh" type="button">Isi contoh</button>
+              </div>
+              <div id="legal-pesan" class="message" aria-live="polite"></div>
+              <p class="form-note" style="margin-top:10px">Lihat halaman publiknya: <a href="/cara-jadi-member" target="_blank" rel="noopener">Cara jadi member</a> · <a href="/faq" target="_blank" rel="noopener">FAQ</a> · <a href="/syarat-ketentuan" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> · <a href="/kebijakan-refund" target="_blank" rel="noopener">Refund</a> · <a href="/kebijakan-privasi" target="_blank" rel="noopener">Privasi</a></p>
             </div>
 
             <div class="admin-card">
@@ -226,9 +250,58 @@
     $('tombol-cari').addEventListener('click', function () { muatPengguna($('cari').value.trim()); });
     $('cari').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); muatPengguna($('cari').value.trim()); } });
 
+    // ---- Info legal, harga, dan cara pembayaran ----
+    function barisKePaket(teks) {
+      return String(teks || '').split('\n').map(b => b.trim()).filter(Boolean).map(b => {
+        const bagian = b.split('|').map(x => String(x || '').trim());
+        return { nama: bagian[0] || '', harga: Number((bagian[1] || '').replace(/[^0-9]/g, '')) || 0, bulan: Number((bagian[2] || '').replace(/[^0-9]/g, '')) || 0 };
+      });
+    }
+    function barisKeBayar(teks) {
+      return String(teks || '').split('\n').map(b => b.trim()).filter(Boolean).map(b => {
+        const bagian = b.split('|').map(x => String(x || '').trim());
+        return { nama: bagian[0] || '', tujuan: bagian[1] || '', atas_nama: bagian[2] || '' };
+      });
+    }
+    function muatLegal() {
+      minta('/api/admin/legal').then(function (d) {
+        var u = d.usaha || {};
+        setValue('legal-nama', u.nama || '');
+        setValue('legal-bentuk', u.bentuk || '');
+        setValue('legal-email', u.email || '');
+        setValue('legal-telepon', u.telepon || '');
+        setValue('legal-alamat', u.alamat || '');
+        setValue('legal-paket', (d.paket || []).map(p => [p.nama, p.harga, p.bulan || ''].join(' | ')).join('\n'));
+        setValue('legal-bayar', (d.cara_bayar || []).map(c => [c.nama, c.tujuan, c.atas_nama || ''].join(' | ')).join('\n'));
+      }).catch(function (e) { tulis($('legal-pesan'), e.message, 'error'); });
+    }
+
+    $('legal-simpan').addEventListener('click', function () {
+      var b = $('legal-simpan'); b.disabled = true; tulis($('legal-pesan'), 'Menyimpan…');
+      minta('/api/admin/legal', { method: 'POST', body: JSON.stringify({
+        usaha: {
+          nama: $('legal-nama').value.trim(), bentuk: $('legal-bentuk').value.trim(),
+          email: $('legal-email').value.trim(), telepon: $('legal-telepon').value.trim(),
+          alamat: $('legal-alamat').value.trim()
+        },
+        paket: barisKePaket($('legal-paket').value),
+        cara_bayar: barisKeBayar($('legal-bayar').value)
+      }) })
+        .then(function (d) { tulis($('legal-pesan'), d.message || 'Tersimpan.', 'success'); muatLegal(); })
+        .catch(function (e) { tulis($('legal-pesan'), e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
+    $('legal-contoh').addEventListener('click', function () {
+      setValue('legal-paket', '1 Bulan | 15000 | 1\n3 Bulan | 40000 | 3\n6 Bulan | 75000 | 6\n12 Bulan | 140000 | 12');
+      setValue('legal-bayar', 'Transfer BCA | 1234567890 | Nama Pemilik Rekening\nQRIS | (tempel gambar QRIS di sini) | Animeku ID\nDANA | 08xxxxxxxxxx | Nama Pemilik');
+      tulis($('legal-pesan'), 'Contoh diisi. Ganti dengan data sebenarnya sebelum disimpan.', '');
+    });
+
     muatPengguna('');
     muatEmail();
     muatGoogle();
+    muatLegal();
   })();
   </script>
 </body>
