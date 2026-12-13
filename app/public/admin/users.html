@@ -46,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.35</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.36</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -100,7 +100,7 @@
             </div>
 
             <div class="admin-card">
-              <div class="provider-health-heading"><div><h2>Pengiriman email</h2><p>Untuk notifikasi (pendaftaran, jadi anggota, dan pemberitahuan ke kamu). <b>Cloudflare Worker tidak bisa memakai SMTP langsung</b> karena tidak punya koneksi TCP — pakai kunci API dari penyedia di bawah, semuanya ada paket gratisnya.</p></div></div>
+              <div class="provider-health-heading"><div><h2>Pengiriman email</h2><p>Untuk notifikasi (pendaftaran, jadi anggota, dan pemberitahuan ke kamu). Penyedia <b>Hostinger</b> dikirim lewat perantara kecil di VPS — cukup isi email dan sandi SMTP kotak suratmu. Penyedia lain memakai kunci API (ada paket gratisnya).</p></div></div>
               <div class="saklar"><input type="checkbox" id="email-aktif"/><label for="email-aktif">Aktifkan pengiriman email</label></div>
               <div class="email-grid" style="margin-top:12px">
                 <div><label for="email-penyedia">Penyedia</label><select id="email-penyedia"></select></div>
@@ -108,8 +108,20 @@
                 <div><label for="email-dari-nama">Nama pengirim</label><input type="text" id="email-dari-nama" maxlength="60" placeholder="Animeku ID"/></div>
                 <div><label for="email-balas">Balasan ke (opsional)</label><input type="email" id="email-balas" placeholder="admin@animekuid.com"/></div>
               </div>
-              <label for="email-kunci" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Kunci API <span id="email-kunci-status" class="muted"></span></label>
-              <input type="password" id="email-kunci" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+              <div id="email-baris-smtp" hidden>
+                <div class="email-grid" style="margin-top:12px">
+                  <div><label for="email-smtp-host">Server SMTP</label><input type="text" id="email-smtp-host" placeholder="smtp.hostinger.com"/></div>
+                  <div><label for="email-smtp-port">Port</label><input type="text" id="email-smtp-port" inputmode="numeric" placeholder="465"/></div>
+                  <div><label for="email-smtp-user">Email SMTP (kotak surat)</label><input type="text" id="email-smtp-user" placeholder="admin@animekuid.com"/></div>
+                </div>
+                <label for="email-smtp-pass" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Sandi SMTP <span id="email-smtp-pass-status" class="muted"></span></label>
+                <input type="password" id="email-smtp-pass" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+                <p class="form-note" style="margin-top:8px">Sandi kotak surat Hostinger (bukan sandi panel atau sandi VPS). Disimpan di basis data situs dan tidak pernah ditampilkan kembali — halaman ini hanya memberi tanda sudah terisi atau belum.</p>
+              </div>
+              <div id="email-baris-kunci">
+                <label for="email-kunci" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Kunci API <span id="email-kunci-status" class="muted"></span></label>
+                <input type="password" id="email-kunci" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+              </div>
               <div class="saklar"><input type="checkbox" id="email-notif-daftar"/><label for="email-notif-daftar">Kirim email sambutan saat pendaftaran</label></div>
               <div class="saklar"><input type="checkbox" id="email-notif-anggota"/><label for="email-notif-anggota">Kirim email saat pengguna jadi anggota</label></div>
               <div class="saklar"><input type="checkbox" id="email-notif-admin"/><label for="email-notif-admin">Beri tahu saya (pengelola) setiap ada anggota baru</label></div>
@@ -214,8 +226,21 @@
         $('email-notif-anggota').checked = p.notif_anggota !== false;
         $('email-notif-admin').checked = p.notif_admin === true;
         $('email-kunci-status').textContent = p.kunci_terisi ? '(sudah tersimpan — isi hanya bila ingin mengganti)' : '(belum ada)';
+        // Kolom SMTP: hanya relevan untuk penyedia Hostinger.
+        setValue('email-smtp-host', p.smtp_host || 'smtp.hostinger.com');
+        setValue('email-smtp-port', p.smtp_port || 465);
+        setValue('email-smtp-user', p.smtp_user || '');
+        $('email-smtp-pass-status').textContent = p.smtp_pass_terisi ? '(sudah tersimpan — isi hanya bila ingin mengganti)' : '(belum ada)';
+        aturBarisEmail();
       }).catch(function (e) { tulis(P, e.message, 'error'); });
     }
+
+    function aturBarisEmail() {
+      var hostinger = $('email-penyedia').value === 'hostinger';
+      $('email-baris-smtp').hidden = !hostinger;
+      $('email-baris-kunci').hidden = hostinger;
+    }
+    $('email-penyedia').addEventListener('change', aturBarisEmail);
 
     $('email-simpan').addEventListener('click', function () {
       var b = $('email-simpan'); b.disabled = true; tulis(P, 'Menyimpan…');
@@ -227,11 +252,15 @@
         balas_ke: $('email-balas').value.trim(),
         admin_email: $('email-admin').value.trim(),
         kunci: $('email-kunci').value,
+        smtp_host: $('email-smtp-host').value.trim(),
+        smtp_port: $('email-smtp-port').value.trim(),
+        smtp_user: $('email-smtp-user').value.trim(),
+        smtp_pass: $('email-smtp-pass').value,
         notif_daftar: $('email-notif-daftar').checked,
         notif_anggota: $('email-notif-anggota').checked,
         notif_admin: $('email-notif-admin').checked
       }) })
-        .then(function (d) { tulis(P, d.message || 'Tersimpan.', 'success'); $('email-kunci').value = ''; muatEmail(); })
+        .then(function (d) { tulis(P, d.message || 'Tersimpan.', 'success'); $('email-kunci').value = ''; $('email-smtp-pass').value = ''; muatEmail(); })
         .catch(function (e) { tulis(P, e.message, 'error'); })
         .then(function () { b.disabled = false; });
     });

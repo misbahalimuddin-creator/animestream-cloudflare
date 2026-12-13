@@ -2203,12 +2203,14 @@ async function handleApi(request, env, ctx) {
       pengaturan: {
         aktif: cfg.aktif, penyedia: cfg.penyedia,
         kunci_terisi: Boolean(cfg.kunci),
+        smtp_host: cfg.smtp_host, smtp_port: cfg.smtp_port, smtp_user: cfg.smtp_user,
+        smtp_pass_terisi: Boolean(cfg.smtp_pass),
         dari_nama: cfg.dari_nama, dari_email: cfg.dari_email,
         balas_ke: cfg.balas_ke, admin_email: cfg.admin_email,
         notif_daftar: cfg.notif_daftar, notif_anggota: cfg.notif_anggota, notif_admin: cfg.notif_admin
       },
       penyedia_tersedia: Object.entries(PROVIDER_EMAIL).map(([k, v]) => ({ kode: k, nama: v.nama })),
-      catatan: 'Cloudflare Worker tidak bisa memakai SMTP langsung (tidak ada koneksi TCP). Pakai kunci API dari penyedia.'
+      catatan: 'Hostinger dikirim lewat perantara di VPS, karena Cloudflare Worker tidak bisa SMTP langsung. Penyedia lain memakai kunci API. Sandi SMTP tidak pernah dikirim balik ke panel.'
     });
   }
 
@@ -2224,10 +2226,17 @@ async function handleApi(request, env, ctx) {
     // Kunci API hanya ditimpa bila yang baru diisi — supaya menyimpan pengaturan
     // lain tidak menghapus kunci yang sudah ada.
     const kunci = String(body.kunci || '').trim() || lama.kunci;
+    // Sama seperti kunci API: sandi SMTP hanya ditimpa bila kolomnya diisi,
+    // supaya menyimpan pengaturan lain tidak menghapus sandi yang sudah ada.
+    const sandiSmtp = String(body.smtp_pass || '').trim() || lama.smtp_pass;
     const nilai = {
       aktif: body.aktif === true,
       penyedia: PROVIDER_EMAIL[body.penyedia] ? body.penyedia : lama.penyedia,
       kunci,
+      smtp_host: text(body.smtp_host || '', 120) || 'smtp.hostinger.com',
+      smtp_port: Math.max(1, Math.min(65535, Math.round(Number(body.smtp_port || 465)))),
+      smtp_user: text(body.smtp_user || '', 120),
+      smtp_pass: sandiSmtp,
       dari_nama: text(body.dari_nama || '', 60),
       dari_email: email,
       balas_ke: text(body.balas_ke || '', 120),
@@ -2240,7 +2249,8 @@ async function handleApi(request, env, ctx) {
       VALUES ('email_settings_json', ?, CURRENT_TIMESTAMP)
       ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
       .bind(JSON.stringify(nilai)).run();
-    return json({ success: true, message: 'Pengaturan email disimpan.', kunci_terisi: Boolean(kunci) });
+    return json({ success: true, message: 'Pengaturan email disimpan.',
+      kunci_terisi: Boolean(kunci), smtp_pass_terisi: Boolean(sandiSmtp) });
   }
 
   if (path === '/api/admin/email/uji' && method === 'POST') {
@@ -3316,11 +3326,15 @@ function setCookiePengguna(nilai) {
 // Email: pengaturan di panel + pengiriman lewat API penyedia.
 //
 // Cloudflare Worker tidak punya koneksi TCP, jadi SMTP langsung tidak mungkin
-// dari sini. Yang dipakai adalah API HTTPS penyedia email (Resend, Brevo,
-// Mailjet, SMTP2GO) — semuanya punya paket gratis untuk skala kecil.
+// dari sini. Dua jalur yang tersedia:
+//   1. hostinger -> lewat perantara di VPS (Cloudflare Worker -> HTTPS -> SMTP Hostinger)
+//   2. resend/brevo/mailjet/smtp2go -> API HTTPS penyedia (paket gratis skala kecil)
 // ---------------------------------------------------------------------------
 
 const PROVIDER_EMAIL = {
+  // Hostinger tidak punya API kirim, dan Worker tidak bisa SMTP langsung.
+  // Jadi lewat perantara kecil di VPS (berkas kirim.php) yang bicara ke SMTP Hostinger.
+  hostinger: { nama: 'Hostinger (perantara VPS)', endpoint: '' },
   resend:  { nama: 'Resend',  endpoint: 'https://api.resend.com/emails' },
   brevo:   { nama: 'Brevo',   endpoint: 'https://api.brevo.com/v3/smtp/email' },
   mailjet: { nama: 'Mailjet', endpoint: 'https://api.mailjet.com/v3.1/send' },
@@ -3412,8 +3426,12 @@ async function bacaPengaturanEmail(env) {
   try { data = JSON.parse(baris?.setting_value || '{}') || {}; } catch { data = {}; }
   return {
     aktif: data.aktif === true,
-    penyedia: PROVIDER_EMAIL[data.penyedia] ? data.penyedia : 'resend',
+    penyedia: PROVIDER_EMAIL[data.penyedia] ? data.penyedia : 'hostinger',
     kunci: String(data.kunci || ''),
+    smtp_host: String(data.smtp_host || 'smtp.hostinger.com'),
+    smtp_port: Math.max(1, Math.min(65535, Math.round(Number(data.smtp_port || 465)))),
+    smtp_user: String(data.smtp_user || ''),
+    smtp_pass: String(data.smtp_pass || ''),
     dari_nama: String(data.dari_nama || 'Animeku ID'),
     dari_email: String(data.dari_email || ''),
     balas_ke: String(data.balas_ke || ''),
@@ -3426,12 +3444,50 @@ async function bacaPengaturanEmail(env) {
 
 async function kirimEmail(env, opsi) {
   const cfg = await bacaPengaturanEmail(env);
-  if (!cfg.aktif || !cfg.kunci || !cfg.dari_email) {
-    return { ok: false, pesan: 'Pengiriman email belum diaktifkan atau belum lengkap (penyedia, kunci, dan alamat pengirim wajib).' };
+  // Hostinger butuh email + sandi SMTP; penyedia lain butuh kunci API.
+  const perlengkapanAda = cfg.penyedia === 'hostinger'
+    ? Boolean(cfg.smtp_user && cfg.smtp_pass)
+    : Boolean(cfg.kunci);
+  if (!cfg.aktif || !perlengkapanAda || !cfg.dari_email) {
+    return { ok: false, pesan: cfg.penyedia === 'hostinger'
+      ? 'Pengiriman email belum lengkap: isi email SMTP dan sandinya, serta alamat pengirim.'
+      : 'Pengiriman email belum diaktifkan atau belum lengkap (penyedia, kunci, dan alamat pengirim wajib).' };
   }
   const p = PROVIDER_EMAIL[cfg.penyedia];
   const tujuan = (Array.isArray(opsi.to) ? opsi.to : [opsi.to]).filter(Boolean);
   if (!tujuan.length) return { ok: false, pesan: 'Tidak ada alamat tujuan.' };
+
+  // ---- Hostinger: titip ke perantara di VPS ----
+  if (cfg.penyedia === 'hostinger') {
+    const relai = env.MAIL_RELAY_URL || 'https://drive.animekuid.com/_mail/kirim.php';
+    const rahasia = env.MAIL_RELAY_SECRET || '';
+    if (!rahasia) return { ok: false, pesan: 'Kunci perantara email belum dipasang di Worker.' };
+    let terkirim = 0;
+    for (const alamat of tujuan) {
+      try {
+        const r = await fetch(relai, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-relay-secret': rahasia },
+          body: JSON.stringify({
+            to: alamat, subject: opsi.subject, html: opsi.html || '', text: opsi.text || '',
+            smtp: {
+              host: cfg.smtp_host, port: cfg.smtp_port, user: cfg.smtp_user, pass: cfg.smtp_pass,
+              from: cfg.dari_email, from_name: cfg.dari_nama
+            }
+          })
+        });
+        const jawab = await r.json().catch(() => ({}));
+        if (!r.ok || jawab.success === false) {
+          const rinci = Array.isArray(jawab.smtp) ? ' [' + jawab.smtp.join(' ') + ']' : '';
+          return { ok: false, pesan: `Perantara menolak (${r.status}): ${String(jawab.error || '').slice(0, 180)}${rinci}` };
+        }
+        terkirim++;
+      } catch (error) {
+        return { ok: false, pesan: 'Gagal menghubungi perantara email: ' + (error && error.message) };
+      }
+    }
+    return { ok: true, pesan: `Email dikirim lewat Hostinger (${terkirim} tujuan).` };
+  }
   const pengirim = cfg.dari_nama ? `${cfg.dari_nama} <${cfg.dari_email}>` : cfg.dari_email;
   const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '' };
 
