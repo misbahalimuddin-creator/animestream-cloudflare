@@ -1841,7 +1841,7 @@ async function handleApi(request, env) {
     const diklaim = await env.DB.prepare('UPDATE membership_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL')
       .bind(baris.id).run();
     if (Number(diklaim.meta?.changes || 0) !== 1) return json({ success: false, error: 'Kode ini baru saja dipakai orang lain.' }, 409);
-    const nilai = await memberCookieValue(env, baris.id, kadaluarsa);
+    const nilai = await memberCookieValue(env, baris.id, new Date(kadaluarsa).getTime());
     return new Response(JSON.stringify({
       success: true, expires_at: kadaluarsa,
       message: 'Berhasil. Iklan dimatikan untuk perangkat ini.'
@@ -2787,8 +2787,11 @@ async function memberCodeHash(kode) {
   return [...new Uint8Array(cap)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function memberCookieValue(env, id, expiresAt) {
-  const dasar = `${id}.${expiresAt}`;
+// Nilai cookie: <id>.<waktu-kedaluwarsa>.<tanda tangan>.
+// Waktu dipakai sebagai angka milidetik — kalau memakai tanggal ISO, titik di
+// dalamnya akan ikut terpecah saat dibaca kembali dan cookie tidak pernah sah.
+async function memberCookieValue(env, id, expMs) {
+  const dasar = `${Number(id)}.${Number(expMs)}`;
   return `${dasar}.${await memberHmac(env, dasar)}`;
 }
 
@@ -2798,9 +2801,10 @@ async function readMember(request, env) {
   if (!cocok) return null;
   const bagian = decodeURIComponent(cocok[1]).split('.');
   if (bagian.length !== 3) return null;
-  const [id, expiresAt, tanda] = bagian;
-  if (await memberHmac(env, `${id}.${expiresAt}`) !== tanda) return null;
-  if (!expiresAt || new Date(expiresAt).getTime() < Date.now()) return null;
+  const [id, expMs, tanda] = bagian;
+  if (await memberHmac(env, `${id}.${expMs}`) !== tanda) return null;
+  const waktu = Number(expMs);
+  if (!Number.isFinite(waktu) || waktu < Date.now()) return null;
   const baris = await env.DB.prepare('SELECT id, label, active, expires_at FROM membership_codes WHERE id = ?')
     .bind(Number(id) || 0).first();
   if (!baris || !baris.active) return null;
