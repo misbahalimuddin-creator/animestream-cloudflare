@@ -1,0 +1,76 @@
+name: Buat Worker Animestream Baru (sementara)
+
+# Membuat Worker BARU untuk animestream dengan konfigurasi yang sama seperti
+# Worker produksi (binding D1, aset, dan variabel), TETAPI tanpa cron.
+#
+# Alasan cron dimatikan: Worker lama menjalankan pemroses antrean pekerjaan D1
+# tiap menit. Bila salinannya ikut menyalakan cron, kedua Worker akan berebut
+# mengerjakan antrean yang sama. Nyalakan cron di Worker baru hanya setelah
+# Worker lama dihapus.
+#
+# Menampilkan keluaran wrangler saja — tidak pernah mencetak token.
+
+on:
+  workflow_dispatch:
+    inputs:
+      nama:
+        description: 'Nama Worker baru'
+        required: true
+        default: 'animestream-baru'
+
+permissions:
+  contents: read
+
+jobs:
+  buat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pasang dependensi
+        working-directory: app
+        run: npm install
+
+      - name: Susun konfigurasi salinan
+        working-directory: app
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          NAMA_BARU: ${{ inputs.nama }}
+        run: |
+          set -euo pipefail
+          npm run config:cloudflare
+          python3 - <<'PY'
+          import os, re
+          nama = os.environ['NAMA_BARU']
+          if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,62}', nama):
+              raise SystemExit('nama tidak sah (huruf kecil/angka/tanda hubung)')
+          s = open('wrangler.toml', encoding='utf-8').read()
+          n1 = len(re.findall(r'^name = ', s, flags=re.M))
+          if n1 != 1:
+              raise SystemExit(f'baris name tidak tepat satu: {n1}')
+          s = re.sub(r'^name = ".*?"', f'name = "{nama}"', s, count=1, flags=re.M)
+          n2 = len(re.findall(r'^crons = ', s, flags=re.M))
+          if n2 != 1:
+              raise SystemExit(f'baris crons tidak tepat satu: {n2}')
+          s = re.sub(r'^crons = \[.*?\]', 'crons = []', s, count=1, flags=re.M)
+          open('wrangler.baru.toml', 'w', encoding='utf-8').write(s)
+          print('  nama Worker :', nama)
+          for baris in s.splitlines():
+              if re.match(r'^(name|crons|database_name|database_id|binding|run_worker_first)\s*=', baris):
+                  print('  ', baris.strip())
+          PY
+
+      - name: Deploy Worker baru
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler deploy -c wrangler.baru.toml 2>&1 | tail -25
