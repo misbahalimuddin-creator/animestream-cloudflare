@@ -8,6 +8,9 @@
   let heroSliderTimer = null;
   let publicSiteConfig = {};
   let activeAdsSettings = { enabled: false, show_float_mobile: false, slots: {} };
+  // Pengunjung yang memegang kode akses anggota: tidak dipasangi iklan sama sekali.
+  const IKLAN_KOSONG = { enabled: false, show_float_mobile: false, slots: {} };
+  let isMember = false;
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
@@ -241,6 +244,8 @@
 
   function injectAd(target, key, className = '') {
     if (!target) return false;
+    // Anggota tidak dipasangi iklan, termasuk bila posisinya sudah terlanjur dipasang.
+    if (isMember) { target.hidden = true; target.innerHTML = ''; return false; }
     const slot = activeAdsSettings?.slots?.[key];
     const enabled = activeAdsSettings?.enabled !== false && slot && slot.enabled !== false && String(slot.html || '').trim();
     if (!enabled) { target.hidden = true; target.innerHTML = ''; return false; }
@@ -302,6 +307,10 @@
   }
 
   function renderInlineAds() {
+    if (isMember) {
+      document.querySelectorAll('[data-ad-slot]').forEach(node => { node.hidden = true; node.innerHTML = ''; });
+      return;
+    }
     document.querySelectorAll('[data-ad-slot]').forEach(node => {
       const injected = injectAd(node, node.dataset.adSlot, 'ad-slot-inline');
       if (node.dataset.adSlot === 'overplay' && injected) {
@@ -320,7 +329,8 @@
     try {
       const data = await api('/api/site-config');
       publicSiteConfig = data;
-      activeAdsSettings = data.ads_settings || { enabled: false, show_float_mobile: false, slots: {} };
+      isMember = data.member === true;
+      activeAdsSettings = isMember ? IKLAN_KOSONG : (data.ads_settings || IKLAN_KOSONG);
       applyBranding(data);
       applySiteStyle(data);
       renderPublicNavigation(data.nav_menu || []);
@@ -482,7 +492,7 @@
     applyBranding(data);
     renderPopular(data.hot || []);
     renderGenres(data.genres || []);
-    activeAdsSettings = data.ads_settings || activeAdsSettings;
+    activeAdsSettings = isMember ? IKLAN_KOSONG : (data.ads_settings || activeAdsSettings);
     applySiteStyle(data);
     const featureHtml = renderHeroSlider(data);
     const hotHtml = cards((data.hot || []).slice(0, 5), 'anime');

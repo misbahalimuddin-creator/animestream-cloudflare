@@ -115,6 +115,30 @@
           <div class="ads-list-grid" id="ads-list"><p class="muted">Memuat…</p></div>
         </div>
 
+        <div class="admin-card">
+          <h2>Member — bebas iklan</h2>
+          <p class="form-note">Buat kode akses, lalu kirim ke pendukung setelah pembayaran (cara pembayarannya bebas: Trakteer, transfer, atau apa pun). Pendukung memasukkan kode di halaman <b>/member</b> dan iklan tidak lagi tampil untuk perangkat itu. Satu kode hanya bisa dipakai sekali.</p>
+          <div class="ads-field-grid">
+            <label>Jumlah kode
+              <input type="number" id="member-jumlah" min="1" max="25" value="1"/>
+            </label>
+            <label>Berlaku berapa bulan
+              <input type="number" id="member-bulan" min="1" max="60" value="1"/>
+            </label>
+            <label>Keterangan (opsional)
+              <input type="text" id="member-label" maxlength="80" placeholder="Misal: Donatur Juli"/>
+            </label>
+          </div>
+          <div class="ads-form-actions">
+            <button class="button primary" id="member-buat" type="button">Buat kode</button>
+            <button class="button secondary" id="member-muat" type="button">Muat ulang daftar</button>
+          </div>
+          <div id="member-hasil" class="message" aria-live="polite"></div>
+          <div id="member-kode-baru" style="margin-top:12px"></div>
+          <div class="feature-list" id="member-ringkas" style="margin-top:14px"><span>Memuat…</span></div>
+          <div id="member-daftar" style="margin-top:12px"></div>
+        </div>
+
         <div class="admin-card security-note"><strong>Catatan keamanan:</strong> kode iklan yang disimpan dapat menjalankan JavaScript di halaman publik. Gunakan hanya kode iklan dari jaringan resmi yang kamu kenal. Jangan masukkan kode dari sumber yang tidak dipercaya.</div>
         <footer>AnimeStream AutoSite v1.29 · Cloudflare Workers + D1</footer>
       </div>

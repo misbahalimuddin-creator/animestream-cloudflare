@@ -1815,8 +1815,103 @@ async function handleApi(request, env) {
 
   if (path === '/api/site-config' && method === 'GET') {
     const settings = await readPublicSiteSettings(env.DB, env);
-    return publicJson({ success: true, ...settings }, 200, 20);
+    const anggota = await readMember(request, env);
+    // Respons anggota TIDAK boleh di-cache: kalau sampai tersaji ke pengunjung
+    // lain, mereka ikut bebas iklan padahal bukan anggota.
+    if (anggota) {
+      return new Response(JSON.stringify({ success: true, ...settings, member: true }), {
+        status: 200,
+        headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
+    return publicJson({ success: true, ...settings, member: false }, 200, 20);
   }
+
+  if (path === '/api/member/redeem' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const kode = String(body.code || '').trim();
+    if (kode.replace(/[^A-Za-z0-9]/g, '').length < 8) return json({ success: false, error: 'Kode terlalu pendek.' }, 400);
+    const hash = await memberCodeHash(kode);
+    const baris = await env.DB.prepare('SELECT id, label, active, used_at, expires_at FROM membership_codes WHERE code_hash = ?')
+      .bind(hash).first();
+    if (!baris) return json({ success: false, error: 'Kode tidak dikenali. Periksa kembali penulisannya.' }, 404);
+    if (!baris.active) return json({ success: false, error: 'Kode ini sudah dinonaktifkan.' }, 403);
+    if (baris.used_at) return json({ success: false, error: 'Kode ini sudah dipakai di perangkat lain.' }, 409);
+    const kadaluarsa = baris.expires_at || new Date(Date.now() + 30 * 86400000).toISOString();
+    const diklaim = await env.DB.prepare('UPDATE membership_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL')
+      .bind(baris.id).run();
+    if (Number(diklaim.meta?.changes || 0) !== 1) return json({ success: false, error: 'Kode ini baru saja dipakai orang lain.' }, 409);
+    const nilai = await memberCookieValue(env, baris.id, kadaluarsa);
+    return new Response(JSON.stringify({
+      success: true, expires_at: kadaluarsa,
+      message: 'Berhasil. Iklan dimatikan untuk perangkat ini.'
+    }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': memberCookieHeader(nilai) } });
+  }
+
+  if (path === '/api/member/status' && method === 'GET') {
+    const anggota = await readMember(request, env);
+    return new Response(JSON.stringify(anggota
+      ? { success: true, member: true, label: anggota.label || '', expires_at: anggota.expires_at || '' }
+      : { success: true, member: false }), {
+      status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+    });
+  }
+
+  if (path === '/api/member/logout' && method === 'POST') {
+    return new Response(JSON.stringify({ success: true, message: 'Keluar dari status anggota di perangkat ini.' }), {
+      status: 200,
+      headers: { ...JSON_HEADERS, 'set-cookie': 'animeku_member=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }
+    });
+  }
+
+  // ---- Panel: kelola kode akses ----
+  if (path === '/api/admin/membership' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const rows = await env.DB.prepare(`SELECT id, code_hint, label, months, active, used_at, expires_at, created_at
+      FROM membership_codes ORDER BY id DESC LIMIT 200`).all();
+    const item = rows.results || [];
+    return json({
+      success: true,
+      items: item.map(r => ({ ...r, status: !r.active ? 'nonaktif' : (r.used_at ? 'dipakai' : 'tersedia') })),
+      total: item.length,
+      tersedia: item.filter(r => r.active && !r.used_at).length,
+      terpakai: item.filter(r => r.used_at).length
+    });
+  }
+
+  if (path === '/api/admin/membership' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const jumlah = Math.max(1, Math.min(25, Number(body.jumlah || 1)));
+    const bulan = Math.max(1, Math.min(60, Number(body.bulan || 1)));
+    const label = text(body.label || '', 80);
+    const kadaluarsa = new Date(Date.now() + bulan * 30 * 86400000).toISOString();
+    const dibuat = [];
+    for (let i = 0; i < jumlah; i++) {
+      const kode = buatKodeAnggota();
+      const hint = kode.slice(-4);
+      await env.DB.prepare(`INSERT INTO membership_codes (code_hash, code_hint, label, months, active, expires_at)
+        VALUES (?, ?, ?, ?, 1, ?)`).bind(await memberCodeHash(kode), hint, label, bulan, kadaluarsa).run();
+      dibuat.push(kode);
+    }
+    return json({
+      success: true, codes: dibuat, bulan, expires_at: kadaluarsa,
+      message: `${dibuat.length} kode dibuat (berlaku ${bulan} bulan bila dipakai). Salin sekarang — kode hanya ditampilkan sekali ini.`
+    });
+  }
+
+  if (path.startsWith('/api/admin/membership/') && path.endsWith('/revoke') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const id = Number(path.slice('/api/admin/membership/'.length, -'/revoke'.length));
+    if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID kode tidak valid.' }, 400);
+    const hasil = await env.DB.prepare('UPDATE membership_codes SET active = 0 WHERE id = ?').bind(id).run();
+    if (Number(hasil.meta?.changes || 0) !== 1) return json({ success: false, error: 'Kode tidak ditemukan.' }, 404);
+    return json({ success: true, message: 'Kode dinonaktifkan. Anggota yang memakainya langsung kehilangan status bebas iklan.' });
+  }
+
 
   if (path === '/api/home' && method === 'GET') {
     const siteSettings = await readPublicSiteSettings(env.DB, env);
@@ -2666,6 +2761,62 @@ async function capturePendingPosters(env, limit = 5) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Anggota (bebas iklan) lewat kode akses.
+// Kode dibuat di panel admin; setelah dipakai, perangkat itu menyimpan cookie
+// bertanda tangan. Halaman publik menanyakan status ini dan berhenti memasang
+// iklan bila pengunjungnya anggota.
+// ---------------------------------------------------------------------------
+
+function memberSecret(env) {
+  return `animeku-member:${String(env.ADMIN_SESSION_SECRET || env.ADMIN_PASSWORD || '')}`;
+}
+
+async function memberHmac(env, teks) {
+  const kunci = await crypto.subtle.importKey('raw', new TextEncoder().encode(memberSecret(env)),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const tanda = await crypto.subtle.sign('HMAC', kunci, new TextEncoder().encode(teks));
+  return [...new Uint8Array(tanda)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function memberCodeHash(kode) {
+  const bersih = String(kode || '').trim().replace(/\s+/g, '').toUpperCase();
+  const cap = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bersih));
+  return [...new Uint8Array(cap)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function memberCookieValue(env, id, expiresAt) {
+  const dasar = `${id}.${expiresAt}`;
+  return `${dasar}.${await memberHmac(env, dasar)}`;
+}
+
+async function readMember(request, env) {
+  const cookie = request.headers.get('cookie') || '';
+  const cocok = cookie.match(/(?:^|;\s*)animeku_member=([^;]+)/);
+  if (!cocok) return null;
+  const bagian = decodeURIComponent(cocok[1]).split('.');
+  if (bagian.length !== 3) return null;
+  const [id, expiresAt, tanda] = bagian;
+  if (await memberHmac(env, `${id}.${expiresAt}`) !== tanda) return null;
+  if (!expiresAt || new Date(expiresAt).getTime() < Date.now()) return null;
+  const baris = await env.DB.prepare('SELECT id, label, active, expires_at FROM membership_codes WHERE id = ?')
+    .bind(Number(id) || 0).first();
+  if (!baris || !baris.active) return null;
+  return baris;
+}
+
+function memberCookieHeader(nilai) {
+  return `animeku_member=${encodeURIComponent(nilai)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
+}
+
+// Kode dikelompokkan supaya mudah dibacakan: XXXX-XXXX-XXXX
+function buatKodeAnggota() {
+  const alfabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const acak = crypto.getRandomValues(new Uint8Array(12));
+  const teks = [...acak].map(b => alfabet[b % alfabet.length]).join('');
+  return teks.match(/.{1,4}/g).join('-');
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2691,6 +2842,10 @@ export default {
     }
     if (url.pathname === '/sitemap.xml' && request.method === 'GET') return buildSitemap(request, env);
     if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
+    // Halaman publik untuk memasukkan kode akses anggota.
+    if ((url.pathname === '/member' || url.pathname === '/member/') && request.method === 'GET') {
+      return env.ASSETS.fetch(new Request(new URL('/member.html', url.origin), request));
+    }
 
     const adminRoutes = {
       '/admin': '/admin/dashboard.html',
