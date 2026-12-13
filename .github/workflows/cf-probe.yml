@@ -1,0 +1,65 @@
+name: Periksa Konfigurasi Build Cloudflare (sementara)
+
+# SEMENTARA — hanya untuk memeriksa apa yang bisa diatur lewat API.
+# Menampilkan kode balasan + cuplikan isi, TANPA pernah mencetak token.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe endpoint Cloudflare
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.request
+
+          TOKEN = os.environ.get('CF_TOKEN', '')
+          ACCT  = os.environ.get('CF_ACCT', '')
+          print('  panjang token:', len(TOKEN), '| account id:', ACCT[:8] + '…' if ACCT else '(kosong)')
+          if not TOKEN or not ACCT:
+              print('  RAHASIA TIDAK TERSEDIA'); raise SystemExit(0)
+
+          API = 'https://api.cloudflare.com/client/v4'
+
+          def ambil(method, jalur):
+              req = urllib.request.Request(API + jalur, method=method)
+              req.add_header('Authorization', 'Bearer ' + TOKEN)
+              req.add_header('Content-Type', 'application/json')
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as r:
+                      return r.status, r.read().decode('utf-8', 'replace')
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode('utf-8', 'replace')
+              except Exception as e:
+                  return 0, str(e)
+
+          worker = 'animestream-cloudflare'
+          kandidat = [
+              ('GET', f'/accounts/{ACCT}/workers/services'),
+              ('GET', f'/accounts/{ACCT}/workers/scripts/{worker}'),
+              ('GET', f'/accounts/{ACCT}/workers/scripts/{worker}/settings'),
+              ('GET', f'/accounts/{ACCT}/workers/scripts/{worker}/deployments'),
+              ('GET', f'/accounts/{ACCT}/workers/services/{worker}/environments/production'),
+              ('GET', f'/accounts/{ACCT}/workers/builds'),
+              ('GET', f'/accounts/{ACCT}/builds/workers'),
+              ('GET', f'/accounts/{ACCT}/builds/workers/{worker}'),
+              ('GET', f'/accounts/{ACCT}/builds/workers/{worker}/config'),
+              ('GET', f'/accounts/{ACCT}/builds/workers/{worker}/triggers'),
+              ('GET', f'/accounts/{ACCT}/workers/domains'),
+          ]
+          for m, j in kandidat:
+              kode, isi = ambil(m, j)
+              ringkas = ' '.join(isi.split())[:300]
+              print(f'  [{kode}] {m} {j}')
+              print(f'         {ringkas}')
+          PY
