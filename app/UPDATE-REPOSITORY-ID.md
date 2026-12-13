@@ -4,7 +4,7 @@ Unggah seluruh isi ZIP ke folder `app` pada repository GitHub yang sama, timpa f
 
 ## WAJIB sebelum deployment
 
-Di Cloudflare Dashboard → Workers & Pages → `animestream-cloudflare` → Settings → Build → Build variables and secrets, pastikan dua variabel berikut sudah diisi dari database D1 yang sekarang digunakan:
+Di Cloudflare Dashboard → Workers & Pages → `animestream-baru` → Settings → Build → Build variables and secrets, pastikan dua variabel berikut sudah diisi dari database D1 yang sekarang digunakan:
 
 - `D1_DATABASE_NAME`: nama database D1.
 - `D1_DATABASE_ID`: UUID database D1.

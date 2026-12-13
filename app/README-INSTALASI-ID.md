@@ -52,7 +52,7 @@ Versi rilis ditampilkan dengan nomor pendek seperti `1.29`. `package.json` tetap
 2. Aktifkan Cloud Translation API (Basic v2).
 3. Pastikan Billing dan kuota API diaktifkan sesuai kebutuhan.
 4. Buat API Key dan batasi key hanya untuk Cloud Translation API.
-5. Pada Cloudflare Dashboard → Workers & Pages → `animestream-cloudflare` → Settings → Variables and Secrets, tambahkan Secret pada environment Production:
+5. Pada Cloudflare Dashboard → Workers & Pages → `animestream-baru` → Settings → Variables and Secrets, tambahkan Secret pada environment Production:
    - Key: `GOOGLE_TRANSLATE_API_KEY`
    - Value: API Key Google Cloud Translation.
 6. Jangan menaruh API Key pada GitHub, `wrangler.toml`, HTML, atau JavaScript frontend. Worker mengirimkannya ke Google melalui header `x-goog-api-key`.
@@ -73,7 +73,7 @@ Pengaturan Workers Builds yang tetap digunakan:
 | Root directory | `app` |
 | Build command | `npm install` |
 | Deploy command | `npm run deploy` |
-| Worker name | `animestream-cloudflare` |
+| Worker name | `animestream-baru` |
 | D1 binding di Worker | `DB` |
 | R2 Sync API | `https://drive.animekuid.com/?action=wp_sync_api` |
 | Cron Trigger | `* * * * *` |
@@ -81,7 +81,7 @@ Pengaturan Workers Builds yang tetap digunakan:
 
 ### Menghubungkan D1 secara manual melalui Cloudflare
 
-Sebelum deployment pertama versi ini, buka **Cloudflare Dashboard → Workers & Pages → animestream-cloudflare → Settings → Build → Build variables and secrets**. Tambahkan dua nilai berikut dari database D1 milikmu:
+Sebelum deployment pertama versi ini, buka **Cloudflare Dashboard → Workers & Pages → animestream-baru → Settings → Build → Build variables and secrets**. Tambahkan dua nilai berikut dari database D1 milikmu:
 
 | Variable name | Value | Tandai sebagai secret? |
 |---|---|---|
