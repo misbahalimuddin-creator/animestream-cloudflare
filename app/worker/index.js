@@ -2310,8 +2310,23 @@ async function handleApi(request, env) {
       : await env.DB.prepare(`${select} ORDER BY id DESC LIMIT ?`).bind(limit).all();
     const totals = await env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM media`).first();
     const siteIcon = String(await appSetting(env.DB, 'site_favicon_url', ''));
+    // Alamat dasar untuk URL poster dicatat dari permintaan pertama, supaya Cron
+    // (yang tidak punya konteks permintaan) tetap bisa membentuk URL absolut.
+    let baseUrl = String(await appSetting(env.DB, 'media_base_url', ''));
+    if (!baseUrl) {
+      baseUrl = String(env.MEDIA_BASE_URL || '') || new URL(request.url).origin;
+      await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES ('media_base_url', ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`).bind(baseUrl).run();
+    }
+    const posterTotal = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE poster_url != ''`).first();
+    const posterPending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE poster_url LIKE 'http%' AND poster_url NOT LIKE '%/media/%'`).first();
+    const posterSaved = await env.DB.prepare(`SELECT COUNT(*) AS n FROM media WHERE kind = 'poster'`).first();
     return json({
       success: true,
+      media_base_url: baseUrl,
+      poster_total: Number(posterTotal?.n || 0),
+      poster_saved: Number(posterSaved?.n || 0),
+      poster_pending: Number(posterPending?.n || 0),
       items: (rows.results || []).map(row => {
         const mediaUrl = mediaPublicUrl(request, row.r2_key);
         return {
@@ -2348,7 +2363,7 @@ async function handleApi(request, env) {
       if (bytes.byteLength > MEDIA_MAX_BYTES) { skipped.push(`${file.name || 'berkas'}: melebihi ${Math.round(MEDIA_MAX_BYTES / 1048576)} MB.`); continue; }
       // Nama berkas memuat sidik jari isinya, jadi berkas kembar otomatis
       // menjadi satu dan URL-nya bisa di-cache selamanya.
-      const r2Key = `${MEDIA_PREFIX}${await mediaFingerprint(bytes)}.${ext}`;
+      const r2Key = `${MEDIA_PREFIX}${mediaFileTitle(mediaTitleFromFilename(file.name) || await mediaFingerprint(bytes), ext)}`;
       await env.MEDIA.put(r2Key, bytes, { httpMetadata: { contentType: mime } });
       await env.DB.prepare(`INSERT INTO media (r2_key, filename, title, mime, size, kind)
         VALUES (?, ?, ?, ?, ?, 'image')
@@ -2428,6 +2443,18 @@ async function handleApi(request, env) {
     return json({ success: true, slug, poster_url: mediaUrl, message: `Poster "${series.title || slug}" diambil dari Media Library dan dikunci dari penimpaan metadata.` });
   }
 
+  if (path === '/api/admin/media/capture' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const hasil = await capturePendingPosters(env, Math.max(1, Math.min(15, Number(body.limit || 8))));
+    return json({
+      success: true, ...hasil,
+      message: hasil.alasan ? hasil.alasan
+        : `Poster disalin: ${hasil.saved} dari ${hasil.processed} diproses. Sisa antrean: ${hasil.pending}.`
+    });
+  }
+
   return json({ success: false, error: 'Endpoint API tidak ditemukan.' }, 404);
 }
 
@@ -2437,7 +2464,7 @@ async function handleApi(request, env) {
 // menghilangkan atau mengganti URL-nya kapan saja.
 // ---------------------------------------------------------------------------
 
-const MEDIA_PREFIX = 'media/';
+const MEDIA_PREFIX = 'media library/';
 const MEDIA_MAX_BYTES = 8 * 1024 * 1024;
 const MEDIA_MIME_EXT = {
   'image/jpeg': 'jpg',
@@ -2452,7 +2479,24 @@ const MEDIA_MIME_EXT = {
 
 function mediaPublicUrl(request, r2Key) {
   // Harus absolut: pengaturan favicon dan poster melewati safeHttpsUrl.
-  return `${new URL(request.url).origin}/${r2Key}`;
+  return `${new URL(request.url).origin}${mediaPublicPath(r2Key)}`;
+}
+
+// Jalur publik sebuah berkas: folder "media library/" dilepas dan tiap bagian
+// namanya di-encode, supaya nama berkas boleh memuat spasi (enak dibaca di My Drive).
+function mediaPublicPath(r2Key) {
+  const sisa = String(r2Key || '').startsWith(MEDIA_PREFIX) ? String(r2Key).slice(MEDIA_PREFIX.length) : String(r2Key || '');
+  return '/media/' + sisa.split('/').map(bagian => encodeURIComponent(bagian)).join('/');
+}
+
+// Nama berkas yang enak dibaca di My Drive: mengikuti judul series.
+function mediaFileTitle(judul, ext) {
+  const bersih = String(judul || '')
+    .replace(/[\\\\/:*?"<>|]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 90);
+  return `${bersih || 'poster'}.${ext}`;
 }
 
 function mediaTitleFromFilename(name) {
@@ -2466,8 +2510,9 @@ async function mediaFingerprint(bytes) {
 
 async function serveMedia(request, env, url) {
   if (!env.MEDIA) return new Response('Media library belum dikonfigurasi.', { status: 503 });
-  const r2Key = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
-  if (!r2Key.startsWith(MEDIA_PREFIX) || r2Key.includes('..')) return new Response('Not found', { status: 404 });
+  const nama = decodeURIComponent(url.pathname.replace(/^\/media\/+/, ''));
+  const r2Key = MEDIA_PREFIX + nama;
+  if (!nama || r2Key.includes('..')) return new Response('Not found', { status: 404 });
   const object = await env.MEDIA.get(r2Key);
   if (!object) return new Response('Not found', { status: 404 });
   const headers = new Headers();
@@ -2480,6 +2525,69 @@ async function serveMedia(request, env, url) {
   headers.set('content-security-policy', "default-src 'none'; sandbox");
   if (request.headers.get('if-none-match') === object.httpEtag) return new Response(null, { status: 304, headers });
   return new Response(object.body, { headers });
+}
+
+// ---------------------------------------------------------------------------
+// Menyalin poster hasil deteksi metadata ke folder "media library" di R2.
+// Sesudah ini poster series menunjuk berkas milik sendiri, jadi tidak bisa
+// hilang walau sumber metadata menarik atau mengganti tautannya.
+// ---------------------------------------------------------------------------
+
+async function capturePosterToLibrary(env, baseUrl, series) {
+  const sumber = String(series.poster_url || '').trim();
+  if (!/^https?:\/\//i.test(sumber)) return { ok: false, alasan: 'poster bukan tautan http' };
+  const response = await fetch(sumber, { headers: { accept: 'image/*' }, signal: AbortSignal.timeout(20000) });
+  if (!response.ok) return { ok: false, alasan: `sumber membalas HTTP ${response.status}` };
+  const mime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const ext = MEDIA_MIME_EXT[mime];
+  if (!ext) return { ok: false, alasan: `jenis ${mime || 'tidak dikenal'} tidak didukung` };
+  const bytes = await response.arrayBuffer();
+  if (!bytes.byteLength) return { ok: false, alasan: 'berkas kosong' };
+  if (bytes.byteLength > MEDIA_MAX_BYTES) return { ok: false, alasan: 'berkas terlalu besar' };
+
+  const nama = mediaFileTitle(series.title, ext);
+  const r2Key = `${MEDIA_PREFIX}${nama}`;
+  await env.MEDIA.put(r2Key, bytes, { httpMetadata: { contentType: mime } });
+
+  await env.DB.prepare(`INSERT INTO media (r2_key, filename, title, mime, size, kind, source_url, anime_slug)
+      VALUES (?, ?, ?, ?, ?, 'poster', ?, ?)
+      ON CONFLICT(r2_key) DO UPDATE SET mime = excluded.mime, size = excluded.size,
+        source_url = excluded.source_url, anime_slug = excluded.anime_slug, updated_at = CURRENT_TIMESTAMP`)
+    .bind(r2Key, nama, series.title || '', mime, bytes.byteLength, sumber, series.slug).run();
+
+  const url = `${baseUrl}${mediaPublicPath(r2Key)}`;
+  await env.DB.prepare('UPDATE anime SET poster_url = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?')
+    .bind(url, series.slug).run();
+  return { ok: true, url, nama, size: bytes.byteLength };
+}
+
+async function capturePendingPosters(env, limit = 5) {
+  if (!env.MEDIA) return { processed: 0, saved: 0, pending: 0, alasan: 'R2 belum terhubung' };
+  // Pengaturan lebih diutamakan; kalau belum ada, pakai alamat dari konfigurasi Worker.
+  const baseUrl = (String(await appSetting(env.DB, 'media_base_url', '')) || String(env.MEDIA_BASE_URL || '')).replace(/\/+$/, '');
+  const batas = Math.max(1, Math.min(20, Number(limit) || 5));
+  const baris = await env.DB.prepare(`SELECT slug, title, poster_url FROM anime
+    WHERE poster_url LIKE 'http%' AND poster_url NOT LIKE '%/media/%'
+    ORDER BY updated_at ASC LIMIT ?`).bind(batas).all();
+  let saved = 0;
+  const gagal = [];
+  if (baseUrl) {
+    for (const row of baris.results || []) {
+      try {
+        const hasil = await capturePosterToLibrary(env, baseUrl, row);
+        if (hasil.ok) saved++;
+        else if (gagal.length < 3) gagal.push(`${row.slug}: ${hasil.alasan}`);
+      } catch (error) {
+        if (gagal.length < 3) gagal.push(`${row.slug}: ${error?.message ?? error}`);
+      }
+    }
+  }
+  const sisa = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE poster_url LIKE 'http%' AND poster_url NOT LIKE '%/media/%'`).first();
+  return {
+    processed: (baris.results || []).length, saved, gagal,
+    pending: Number(sisa?.n || 0),
+    alasan: baseUrl ? '' : 'Alamat dasar belum tercatat — buka halaman Media Library sekali di panel admin.'
+  };
 }
 
 export default {
@@ -2537,6 +2645,9 @@ export default {
   async scheduled(controller, env) {
     // Cron runs every minute for the durable D1-backed job queue. Automatic library
     // synchronization is still created only once every ten minutes (UTC).
+    // Poster yang masih menaut ke sumber luar disalin sedikit demi sedikit agar
+    // tidak menyerobot batas eksekusi Worker.
+    await capturePendingPosters(env, 5).catch(error => console.error('[poster]', error?.message ?? error));
     await processBackgroundSyncQueue(env, controller?.scheduledTime || Date.now());
   }
 };

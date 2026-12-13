@@ -57,6 +57,12 @@
             </div>
 
             <div class="admin-card">
+              <div class="provider-health-heading"><div><h3>Poster series tersimpan sendiri</h3><p>Poster hasil deteksi otomatis disalin ke folder <b>media library</b> di My Drive, lalu poster series diarahkan ke salinan itu — jadi gambarnya tidak bisa hilang walau sumber metadata menariknya.</p></div><button class="button" id="media-capture" type="button">Salin poster sekarang</button></div>
+              <div class="feature-list" id="media-poster"><span>Memuat…</span></div>
+              <p class="form-note">Penyalinan juga berjalan sendiri lewat Cron setiap menit (beberapa berkas sekali jalan), jadi tidak harus ditekan manual.</p>
+            </div>
+
+            <div class="admin-card">
               <div class="provider-health-heading"><div><h3>Isi library</h3><p>Klik “Jadikan ikon situs” untuk memakai gambar sebagai favicon website.</p></div></div>
               <div class="media-toolbar">
                 <input class="input" id="media-search" type="search" placeholder="Cari judul atau nama berkas…" style="max-width:280px"/>
@@ -128,6 +134,10 @@
         + '<span>✓ Total ukuran ' + bytes(info.total_bytes) + '</span>'
         + '<span>' + (info.r2_ready ? '✓ Penyimpanan R2 siap' : '✗ Penyimpanan R2 belum terhubung') + '</span>'
         + '<span>✓ Ikon situs: ' + (info.site_icon ? 'dari Media Library' : 'masih bawaan') + '</span>';
+      document.getElementById('media-poster').innerHTML = ''
+        + '<span>✓ Poster series: ' + Number(info.poster_total || 0).toLocaleString('id-ID') + ' series</span>'
+        + '<span>✓ Sudah tersimpan sendiri: ' + Number(info.poster_saved || 0).toLocaleString('id-ID') + '</span>'
+        + '<span>' + (Number(info.poster_pending || 0) > 0 ? '⚠ Masih menaut sumber luar: ' + Number(info.poster_pending).toLocaleString('id-ID') : '✓ Semua poster sudah aman') + '</span>';
     }
 
     function renderCards(items) {
@@ -242,6 +252,24 @@
           .catch(function (error) { say(error.message, 'error'); });
       }
     });
+
+    function capture() {
+      var tombol = $('media-capture');
+      tombol.disabled = true;
+      var tersimpan = 0;
+      function langkah() {
+        return jsonCall('/api/admin/media/capture', { method: 'POST', body: { limit: 8 } }).then(function (d) {
+          tersimpan += Number(d.saved || 0);
+          say('Menyalin poster… ' + tersimpan + ' tersimpan, sisa ' + Number(d.pending || 0) + '.');
+          if (Number(d.pending || 0) > 0 && tersimpan < 300) return langkah();
+          say('Selesai: ' + tersimpan + ' poster disalin ke folder "media library".', 'success');
+          return load($('media-search').value.trim());
+        });
+      }
+      return langkah().catch(function (error) { say(error.message, 'error'); })
+        .then(function () { tombol.disabled = false; });
+    }
+    $('media-capture').addEventListener('click', capture);
 
     input.addEventListener('change', function () { pickFiles(input.files); });
     $('media-upload').addEventListener('click', upload);
