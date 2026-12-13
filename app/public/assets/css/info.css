@@ -44,3 +44,33 @@ li { margin-bottom: 6px; }
 .isian { color: var(--teks); font-weight: 600; }
 .isian.kosong { color: #f87171; font-weight: 600; }
 @media (max-width: 600px) { h1 { font-size: 22px; } .wrap { padding: 20px 15px 60px; } }
+
+
+/* ---- Kartu harga & pembayaran ---------------------------------------------- */
+.paket-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 16px 0 10px; }
+.paket { position: relative; background: var(--kartu); border: 1px solid var(--garis); border-radius: 14px; padding: 18px 16px 16px;
+         display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: border-color .15s, transform .15s; text-align: left; }
+.paket:hover { border-color: #3a4557; transform: translateY(-1px); }
+.paket.terpilih { border-color: var(--biru); box-shadow: 0 0 0 1px var(--biru) inset; }
+.paket .nama { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--redup); }
+.paket .harga { font-size: 25px; font-weight: 800; line-height: 1.2; }
+.paket .perbulan { font-size: 12.5px; color: #7d889a; }
+.paket .hemat { position: absolute; top: -10px; right: 12px; background: #10432b; color: #4ade80;
+                font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.paket .pilih { margin-top: 12px; padding: 10px 12px; border: 0; border-radius: 9px; background: #232a36; color: var(--teks);
+                font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.paket.terpilih .pilih { background: var(--biru); color: #07111f; }
+.bayar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+.bayar { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; padding: 14px 15px; }
+.bayar .nama { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--redup); }
+.bayar .tujuan { font-family: ui-monospace, Menlo, monospace; font-size: 17px; font-weight: 700; margin: 7px 0 3px; word-break: break-all; }
+.bayar .an { font-size: 12.5px; color: #7d889a; }
+.salin { margin-top: 11px; width: 100%; padding: 9px 12px; border: 1px solid var(--garis); border-radius: 9px;
+         background: #1b2230; color: var(--teks); font-size: 13px; font-weight: 600; cursor: pointer; }
+.salin.berhasil { background: #10432b; border-color: #1c6b46; color: #4ade80; }
+.tagihan { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+           background: #101d33; border: 1px solid #1e3a63; border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
+.tagihan .label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9fc4ff; }
+.tagihan .nilai { font-size: 22px; font-weight: 800; }
+.tagihan .untuk { font-size: 12.5px; color: var(--redup); }
+.petunjuk { font-size: 13px; color: #7d889a; margin: 6px 0 0; }

@@ -25,6 +25,17 @@
     .email-grid label { display: block; font-size: 12px; margin-bottom: 6px; opacity: .78; }
     .email-grid input, .email-grid select { width: 100%; }
     .saklar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
+    .baris { display: grid; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .baris.paket { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) 72px 34px; }
+    .baris.bayar { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 34px; }
+    .baris input { padding: 8px 10px; border-radius: 8px; border: 1px solid #2b3342; background: #0e1218; color: #eef2f8; font-size: 13px; }
+    .baris .hapus { border: 1px solid #3a2730; background: #2a1c22; color: #f87171; border-radius: 8px;
+                    cursor: pointer; font-size: 13px; line-height: 1; padding: 8px 0; }
+    .baris .hapus:hover { background: #3a2229; }
+    @media (max-width: 720px) {
+      .baris.paket, .baris.bayar { grid-template-columns: 1fr 1fr; }
+      .baris .hapus { grid-column: 2; justify-self: end; width: 40px; padding: 8px 0; }
+    }
     .alamat-balik { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #0d1017; padding: 9px 11px;
                     border-radius: 8px; word-break: break-all; margin-top: 8px; }
   </style>
@@ -35,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.31</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.32</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -68,12 +79,18 @@
               </div>
               <label for="legal-alamat" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Alamat operasional</label>
               <input type="text" id="legal-alamat" maxlength="160" placeholder="Jalan, kota, provinsi"/>
-              <label for="legal-paket" style="display:block;font-size:12px;margin:14px 0 6px;opacity:.78">Daftar harga keanggotaan</label>
-              <p class="form-note">Satu paket per baris: <b>nama | harga Rupiah | jumlah bulan</b></p>
-              <textarea id="legal-paket" rows="4" placeholder="1 Bulan | 15000 | 1"></textarea>
-              <label for="legal-bayar" style="display:block;font-size:12px;margin:14px 0 6px;opacity:.78">Cara pembayaran</label>
-              <p class="form-note">Satu cara per baris: <b>nama | nomor tujuan | atas nama</b></p>
-              <textarea id="legal-bayar" rows="3" placeholder="Transfer BCA | 1234567890 | Nama Kamu"></textarea>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px">
+                <label style="font-size:12px;opacity:.78">Daftar harga keanggotaan</label>
+                <button class="button secondary" id="paket-tambah" type="button" style="padding:5px 10px;font-size:11px">+ Tambah paket</button>
+              </div>
+              <p class="form-note" style="margin:0 0 8px">Satu baris = satu paket. <b>Nama</b>, <b>harga</b> (angka Rupiah saja, tanpa titik), lalu <b>jumlah bulan</b>.</p>
+              <div id="paket-isi"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px">
+                <label style="font-size:12px;opacity:.78">Cara pembayaran</label>
+                <button class="button secondary" id="bayar-tambah" type="button" style="padding:5px 10px;font-size:11px">+ Tambah cara bayar</button>
+              </div>
+              <p class="form-note" style="margin:0 0 8px">Satu baris = satu cara. <b>Nama</b> (mis. Transfer BCA), <b>nomor tujuan</b>, lalu <b>atas nama</b>.</p>
+              <div id="bayar-isi"></div>
               <div class="ads-form-actions" style="margin-top:14px">
                 <button class="button primary" id="legal-simpan" type="button">Simpan info legal</button>
                 <button class="button secondary" id="legal-contoh" type="button">Isi contoh</button>
@@ -250,18 +267,38 @@
     $('tombol-cari').addEventListener('click', function () { muatPengguna($('cari').value.trim()); });
     $('cari').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); muatPengguna($('cari').value.trim()); } });
 
-    // ---- Info legal, harga, dan cara pembayaran ----
-    function barisKePaket(teks) {
-      return String(teks || '').split('\n').map(b => b.trim()).filter(Boolean).map(b => {
-        const bagian = b.split('|').map(x => String(x || '').trim());
-        return { nama: bagian[0] || '', harga: Number((bagian[1] || '').replace(/[^0-9]/g, '')) || 0, bulan: Number((bagian[2] || '').replace(/[^0-9]/g, '')) || 0 };
-      });
+    // ---- Info legal, harga, dan cara pembayaran (isian berbasis baris) ----
+    function tambahBaris(jenis, nilai) {
+      var isi = $(jenis === 'paket' ? 'paket-isi' : 'bayar-isi');
+      if (!isi) return;
+      var b = document.createElement('div');
+      b.className = 'baris ' + jenis;
+      b.innerHTML = jenis === 'paket'
+        ? '<input class="p-nama" placeholder="1 Bulan" maxlength="40"/>'
+          + '<input class="p-harga" placeholder="15000" inputmode="numeric" maxlength="9"/>'
+          + '<input class="p-bulan" placeholder="1" inputmode="numeric" maxlength="3"/>'
+          + '<button class="hapus" type="button" title="Hapus baris">✕</button>'
+        : '<input class="b-nama" placeholder="Transfer BCA" maxlength="40"/>'
+          + '<input class="b-tujuan" placeholder="1234567890" maxlength="120"/>'
+          + '<input class="b-an" placeholder="Nama Pemilik Rekening" maxlength="80"/>'
+          + '<button class="hapus" type="button" title="Hapus baris">✕</button>';
+      isi.appendChild(b);
+      if (nilai) {
+        var isian = b.querySelectorAll('input');
+        if (jenis === 'paket') { isian[0].value = nilai.nama || ''; isian[1].value = nilai.harga || ''; isian[2].value = nilai.bulan || ''; }
+        else { isian[0].value = nilai.nama || ''; isian[1].value = nilai.tujuan || ''; isian[2].value = nilai.atas_nama || ''; }
+      }
     }
-    function barisKeBayar(teks) {
-      return String(teks || '').split('\n').map(b => b.trim()).filter(Boolean).map(b => {
-        const bagian = b.split('|').map(x => String(x || '').trim());
-        return { nama: bagian[0] || '', tujuan: bagian[1] || '', atas_nama: bagian[2] || '' };
-      });
+    function bacaBaris(jenis) {
+      var isi = $(jenis === 'paket' ? 'paket-isi' : 'bayar-isi');
+      if (!isi) return [];
+      return Array.from(isi.querySelectorAll('.baris')).map(b => {
+        var i = b.querySelectorAll('input');
+        var angka = x => Number(String(x.value || '').replace(/[^0-9]/g, '')) || 0;
+        return jenis === 'paket'
+          ? { nama: i[0].value.trim(), harga: angka(i[1]), bulan: angka(i[2]) }
+          : { nama: i[0].value.trim(), tujuan: i[1].value.trim(), atas_nama: i[2].value.trim() };
+      }).filter(x => x.nama && (jenis === 'paket' ? x.harga > 0 : x.tujuan));
     }
     function muatLegal() {
       minta('/api/admin/legal').then(function (d) {
@@ -271,10 +308,21 @@
         setValue('legal-email', u.email || '');
         setValue('legal-telepon', u.telepon || '');
         setValue('legal-alamat', u.alamat || '');
-        setValue('legal-paket', (d.paket || []).map(p => [p.nama, p.harga, p.bulan || ''].join(' | ')).join('\n'));
-        setValue('legal-bayar', (d.cara_bayar || []).map(c => [c.nama, c.tujuan, c.atas_nama || ''].join(' | ')).join('\n'));
+        $('paket-isi').innerHTML = ''; $('bayar-isi').innerHTML = '';
+        (d.paket || []).forEach(p => tambahBaris('paket', p));
+        (d.cara_bayar || []).forEach(c => tambahBaris('bayar', c));
+        if (!(d.paket || []).length) tambahBaris('paket');
       }).catch(function (e) { tulis($('legal-pesan'), e.message, 'error'); });
     }
+
+    $('paket-tambah').addEventListener('click', function () { tambahBaris('paket'); });
+    $('bayar-tambah').addEventListener('click', function () { tambahBaris('bayar'); });
+    ['paket-isi', 'bayar-isi'].forEach(function (id) {
+      $(id).addEventListener('click', function (e) {
+        var t = e.target.closest('.hapus');
+        if (t) t.closest('.baris').remove();
+      });
+    });
 
     $('legal-simpan').addEventListener('click', function () {
       var b = $('legal-simpan'); b.disabled = true; tulis($('legal-pesan'), 'Menyimpan…');
@@ -284,8 +332,8 @@
           email: $('legal-email').value.trim(), telepon: $('legal-telepon').value.trim(),
           alamat: $('legal-alamat').value.trim()
         },
-        paket: barisKePaket($('legal-paket').value),
-        cara_bayar: barisKeBayar($('legal-bayar').value)
+        paket: bacaBaris('paket'),
+        cara_bayar: bacaBaris('bayar')
       }) })
         .then(function (d) { tulis($('legal-pesan'), d.message || 'Tersimpan.', 'success'); muatLegal(); })
         .catch(function (e) { tulis($('legal-pesan'), e.message, 'error'); })
@@ -293,8 +341,11 @@
     });
 
     $('legal-contoh').addEventListener('click', function () {
-      setValue('legal-paket', '1 Bulan | 15000 | 1\n3 Bulan | 40000 | 3\n6 Bulan | 75000 | 6\n12 Bulan | 140000 | 12');
-      setValue('legal-bayar', 'Transfer BCA | 1234567890 | Nama Pemilik Rekening\nQRIS | (tempel gambar QRIS di sini) | Animeku ID\nDANA | 08xxxxxxxxxx | Nama Pemilik');
+      $('paket-isi').innerHTML = ''; $('bayar-isi').innerHTML = '';
+      [['1 Bulan', 15000, 1], ['3 Bulan', 40000, 3], ['6 Bulan', 75000, 6], ['12 Bulan', 140000, 12]]
+        .forEach(p => tambahBaris('paket', { nama: p[0], harga: p[1], bulan: p[2] }));
+      [['Transfer BCA', '1234567890', 'Nama Pemilik Rekening'], ['DANA', '08xxxxxxxxxx', 'Nama Pemilik']]
+        .forEach(c => tambahBaris('bayar', { nama: c[0], tujuan: c[1], atas_nama: c[2] }));
       tulis($('legal-pesan'), 'Contoh diisi. Ganti dengan data sebenarnya sebelum disimpan.', '');
     });
 

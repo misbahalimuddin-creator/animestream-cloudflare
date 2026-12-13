@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
   <title>Cara Jadi Member — Bebas Iklan · AnimeStream</title>
-  <meta name="description" content="Cara menjadi member bebas iklan: daftar harga, cara pembayaran, dan langkah aktivasi kode akses.">
-  <link rel="stylesheet" href="/assets/css/info.css?v=1.31">
+  <meta name="description" content="Cara menjadi member bebas iklan: pilih paket, lihat nominalnya, bayar, lalu aktifkan kode akses.">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.32">
 </head>
 <body>
   <header class="topbar"><div class="wrap">
@@ -16,7 +16,7 @@
   <main class="wrap">
     <span class="eyebrow">KEANGGOTAAN</span>
     <h1>Jadi member, bebas iklan</h1>
-    <p class="lead">Member adalah cara mendukung situs ini agar tetap berjalan. Selama status member aktif, iklan tidak ditampilkan untuk akunmu — di beranda, di halaman episode, maupun iklan mengambang.</p>
+    <p class="lead">Member adalah cara mendukung situs ini agar tetap berjalan. Selama status member aktif, iklan tidak ditampilkan untuk akunmu — di beranda, halaman episode, maupun iklan mengambang.</p>
 
     <div class="kartu">
       <h2>Yang kamu dapatkan</h2>
@@ -24,41 +24,59 @@
         <li><b>Tanpa iklan</b> di seluruh halaman selama kamu masuk ke akunmu.</li>
         <li><b>Halaman profil</b> sendiri, dengan nama tampilan yang bisa diubah.</li>
         <li><b>Notifikasi email</b> saat ada pembaruan penting pada akunmu.</li>
-        <li>Statusnya menempel pada akun, jadi berlaku di semua perangkat yang kamu pakai untuk masuk.</li>
+        <li>Statusnya menempel pada <b>akunmu</b>, jadi berlaku di semua perangkat yang kamu pakai untuk masuk.</li>
       </ul>
       <p class="catatan">Keanggotaan tidak membuka akses eksklusif ke tayangan. Katalog dan tayangan di situs ini sama untuk semua pengunjung; yang berbeda hanya tampilannya bagi member.</p>
     </div>
 
-    <div class="kartu">
-      <h2>Harga</h2>
-      <div class="grid-harga" id="daftar-harga"><p class="catatan">Memuat harga…</p></div>
-      <p class="catatan">Harga dalam Rupiah dan sudah termasuk semua biaya. Tidak ada biaya pendaftaran, tidak ada perpanjangan otomatis, dan tidak ada tagihan yang muncul tanpa kamu minta.</p>
+    <!-- 1. Pilih paket -->
+    <div class="kartu" id="bagian-harga">
+      <h2><span style="color:var(--biru)">1.</span> Pilih paketmu</h2>
+      <p class="petunjuk">Ketuk salah satu paket. Nominal yang harus dibayar akan muncul di langkah berikutnya.</p>
+      <div class="paket-grid" id="paket-grid"><p class="catatan">Memuat paket…</p></div>
     </div>
 
-    <div class="kartu">
-      <h2>Cara membayar</h2>
-      <p>Pembayaran dilakukan secara manual, jadi tidak ada data kartu atau akun pembayaran yang perlu kamu masukkan ke situs ini.</p>
+    <!-- 2. Bayar -->
+    <div class="kartu" id="bagian-bayar">
+      <h2><span style="color:var(--biru)">2.</span> Bayar sesuai nominal</h2>
+
+      <div class="tagihan" id="tagihan" hidden>
+        <div>
+          <div class="label">Nominal yang harus dibayar</div>
+          <div class="nilai" id="tagihan-nilai">—</div>
+          <div class="untuk" id="tagihan-untuk">—</div>
+        </div>
+        <button class="salin" id="salin-nominal" type="button" style="max-width:170px;margin:0">Salin nominal</button>
+      </div>
+      <p class="petunjuk" id="petunjuk-pilih">Pilih paket di langkah 1 untuk melihat nominalnya.</p>
+
+      <h3 style="margin-top:18px">Cara pembayaran yang tersedia</h3>
+      <div class="bayar-grid" id="bayar-grid"><p class="catatan">Memuat cara pembayaran…</p></div>
+
+      <p class="catatan">Pastikan <b>nama pengirim sama dengan nama akunmu</b> di situs ini, supaya pembayaranmu mudah dicocokkan. Tidak ada biaya tambahan di luar nominal di atas.</p>
+    </div>
+
+    <!-- 3. Aktifkan -->
+    <div class="kartu" id="bagian-aktif">
+      <h2><span style="color:var(--biru)">3.</span> Kirim bukti &amp; aktifkan</h2>
       <ol class="langkah">
-        <li>Pilih durasi pada tabel harga di atas, lalu bayar sesuai nominalnya ke salah satu cara di bawah.</li>
         <li>Simpan bukti pembayaran (tangkapan layar atau struk).</li>
-        <li>Kirim bukti itu ke kontak pengelola, sebutkan <b>nama akun</b> yang kamu pakai di situs ini.</li>
-        <li>Kamu akan menerima <b>kode akses</b>.</li>
-        <li>Masuk ke akunmu, buka <a href="/member">halaman akun</a>, dan masukkan kode itu pada bagian kode akses. Status member langsung aktif.</li>
+        <li>Kirim bukti itu ke kontak pengelola di bawah, sebutkan <b>nama akun</b> dan <b>paket</b> yang kamu ambil.</li>
+        <li>Kamu menerima <b>kode akses</b>, umumnya dalam 1×24 jam.</li>
+        <li>Masuk ke akunmu, buka <a href="/member">halaman akun</a>, masukkan kode itu pada bagian kode akses — status member langsung aktif.</li>
       </ol>
-      <h3>Cara pembayaran yang tersedia</h3>
-      <table class="tabel" id="tabel-bayar"><tbody><tr><td class="catatan">Memuat…</td></tr></tbody></table>
-      <p class="catatan">Pastikan nama pengirim sama dengan nama akun yang kamu sebutkan, supaya pembayaranmu mudah dicocokkan. Kode akses bersifat sekali pakai.</p>
+
+      <h3>Kontak pengelola</h3>
+      <div class="bayar-grid" id="kontak-grid"><p class="catatan">Memuat…</p></div>
     </div>
 
     <div class="kartu">
       <h2>Kalau ada masalah</h2>
       <ul>
-        <li>Kode belum diterima lebih dari 1×24 jam setelah bukti dikirim: hubungi kontak pengelola di bawah.</li>
-        <li>Kode tidak berfungsi: pastikan kode dimasukkan saat sudah masuk ke akun, bukan dari halaman lain.</li>
+        <li>Kode belum diterima lebih dari 1×24 jam setelah bukti dikirim: hubungi kontak pengelola.</li>
+        <li>Kode tidak berfungsi: pastikan dimasukkan <b>saat sudah masuk ke akun</b>, lewat halaman <a href="/member">akun</a>. Satu kode hanya untuk sekali pakai.</li>
         <li>Ingin berhenti atau minta pengembalian dana: aturannya ada di <a href="/kebijakan-refund">Kebijakan Refund</a>.</li>
       </ul>
-      <h3>Kontak pengelola</h3>
-      <p id="kontak-pengelola" class="catatan">Memuat…</p>
     </div>
 
     <div class="nav-bawah">
@@ -72,25 +90,121 @@
   <script>
   (function () {
     var $ = function (id) { return document.getElementById(id); };
+    var paket = [], cara = [], usaha = {}, dipilih = -1;
+
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function rupiah(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
     function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">belum diisi</span>'; }
-    fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      var paket = d.paket || [];
-      $('daftar-harga').innerHTML = paket.length
-        ? paket.map(function (p) {
-            return '<div class="harga"><div class="durasi">' + esc(p.nama) + '</div><div class="nominal">' + rupiah(p.harga) + '</div>'
-              + '<div class="per">' + (p.bulan ? 'berlaku ' + Number(p.bulan) + ' bulan' : (p.hari ? 'berlaku ' + Number(p.hari) + ' hari' : '')) + '</div></div>';
+
+    function berhasil(tombol, labelAsli) {
+      tombol.classList.add('berhasil'); tombol.textContent = 'Tersalin ✓';
+      setTimeout(function () { tombol.classList.remove('berhasil'); tombol.textContent = labelAsli; }, 1800);
+    }
+    function salin(teks, tombol, labelAsli) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(teks).then(function () { berhasil(tombol, labelAsli); })
+          .catch(function () { salinManual(teks, tombol, labelAsli); });
+      } else { salinManual(teks, tombol, labelAsli); }
+    }
+    function salinManual(teks, tombol, labelAsli) {
+      var kotak = document.createElement('textarea');
+      kotak.value = teks; kotak.setAttribute('readonly', '');
+      kotak.style.position = 'fixed'; kotak.style.opacity = '0';
+      document.body.appendChild(kotak); kotak.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(kotak);
+      berhasil(tombol, labelAsli);
+    }
+
+    function renderPaket() {
+      if (!paket.length) { $('paket-grid').innerHTML = '<p class="catatan">Harga belum diatur. Hubungi pengelola.</p>'; return; }
+      var perBulan = paket.map(function (p) { return p.bulan > 0 ? p.harga / p.bulan : p.harga; });
+      var termurah = perBulan.indexOf(Math.min.apply(null, perBulan));
+      $('paket-grid').innerHTML = paket.map(function (p, i) {
+        var keterangan = p.bulan > 1 ? '≈ ' + rupiah(Math.round(perBulan[i])) + ' / bulan'
+          : (p.bulan === 1 ? 'per bulan' : (p.hari ? 'berlaku ' + p.hari + ' hari' : ''));
+        return '<div class="paket' + (i === dipilih ? ' terpilih' : '') + '" data-paket="' + i + '" role="button" tabindex="0">'
+          + (i === termurah && paket.length > 1 ? '<span class="hemat">Paling hemat</span>' : '')
+          + '<span class="nama">' + esc(p.nama) + '</span>'
+          + '<span class="harga">' + rupiah(p.harga) + '</span>'
+          + '<span class="perbulan">' + keterangan + '</span>'
+          + '<button class="pilih" type="button">' + (i === dipilih ? '✓ Dipilih' : 'Pilih paket ini') + '</button>'
+          + '</div>';
+      }).join('');
+    }
+
+    function renderTagihan() {
+      var p = paket[dipilih];
+      if (!p) { $('tagihan').hidden = true; $('petunjuk-pilih').hidden = false; return; }
+      $('tagihan').hidden = false;
+      $('petunjuk-pilih').hidden = true;
+      $('tagihan-nilai').textContent = rupiah(p.harga);
+      $('tagihan-untuk').textContent = 'Paket ' + p.nama + (p.bulan ? ' · berlaku ' + p.bulan + ' bulan' : '');
+      $('salin-nominal').textContent = 'Salin nominal';
+      $('salin-nominal').classList.remove('berhasil');
+    }
+
+    function renderBayar() {
+      if (!cara.length) {
+        $('bayar-grid').innerHTML = '<p class="catatan">Pengelola belum mengisi cara pembayaran. Hubungi kontak di bawah untuk cara bayarnya.</p>';
+        return;
+      }
+      $('bayar-grid').innerHTML = cara.map(function (c, i) {
+        return '<div class="bayar"><div class="nama">' + esc(c.nama) + '</div>'
+          + '<div class="tujuan">' + esc(c.tujuan) + '</div>'
+          + '<div class="an">a/n ' + esc(c.atas_nama || '-') + '</div>'
+          + '<button class="salin" type="button" data-salin="' + i + '">Salin ' + esc(c.nama) + '</button>'
+          + '</div>';
+      }).join('');
+    }
+
+    function renderKontak() {
+      var baris = [];
+      if (usaha.nama) baris.push(['Pengelola', usaha.nama]);
+      if (usaha.email) baris.push(['Email', usaha.email]);
+      if (usaha.telepon) baris.push(['Telepon / WhatsApp', usaha.telepon]);
+      if (usaha.alamat) baris.push(['Alamat', usaha.alamat]);
+      $('kontak-grid').innerHTML = baris.length
+        ? baris.map(function (b) {
+            return '<div class="bayar"><div class="nama">' + esc(b[0]) + '</div>'
+              + '<div class="an" style="font-size:14px;color:var(--teks);word-break:break-word">' + esc(b[1]) + '</div></div>';
           }).join('')
-        : '<p class="catatan">Harga belum diatur. Hubungi pengelola.</p>';
-      var cara = d.cara_bayar || [];
-      $('tabel-bayar').innerHTML = cara.length
-        ? cara.map(function (c) { return '<tr><th style="width:38%">' + esc(c.nama) + '</th><td>' + esc(c.tujuan) + '<br/><span class="catatan">a/n ' + esc(c.atas_nama || '-') + '</span></td></tr>'; }).join('')
-        : '<tr><td class="catatan">Belum diisi pengelola. Hubungi kami untuk cara pembayaran.</td></tr>';
-      var u = d.usaha || {};
-      $('kontak-pengelola').innerHTML = 'Dikelola oleh ' + isi(u.nama) + (u.alamat ? '<br/>' + esc(u.alamat) : '')
-        + '<br/>Email: ' + isi(u.email) + (u.telepon ? '<br/>Telepon/WhatsApp: ' + esc(u.telepon) : '');
-    }).catch(function () { $('daftar-harga').innerHTML = '<p class="catatan">Gagal memuat harga.</p>'; });
+        : '<p class="catatan">Kontak pengelola belum diisi. Halaman ini diperbarui setelah pengelola melengkapinya.</p>';
+    }
+
+    document.addEventListener('click', function (event) {
+      var kartu = event.target.closest('[data-paket]');
+      if (kartu) {
+        dipilih = Number(kartu.getAttribute('data-paket'));
+        renderPaket(); renderTagihan();
+        $('bagian-bayar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      var tombolSalin = event.target.closest('[data-salin]');
+      if (tombolSalin) {
+        var c = cara[Number(tombolSalin.getAttribute('data-salin'))];
+        if (c) salin(c.tujuan, tombolSalin, 'Salin ' + c.nama);
+        return;
+      }
+      if (event.target.id === 'salin-nominal') {
+        var p = paket[dipilih];
+        if (p) salin(String(p.harga), event.target, 'Salin nominal');
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' || !event.target.closest) return;
+      var kartu = event.target.closest('[data-paket]');
+      if (kartu) kartu.click();
+    });
+
+    fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      paket = d.paket || []; cara = d.cara_bayar || []; usaha = d.usaha || {};
+      if (paket.length) dipilih = 0;
+      renderPaket(); renderTagihan(); renderBayar(); renderKontak();
+    }).catch(function () {
+      $('paket-grid').innerHTML = '<p class="catatan">Gagal memuat harga. Muat ulang halaman ini.</p>';
+      $('bayar-grid').innerHTML = '<p class="catatan">Gagal memuat cara pembayaran.</p>';
+    });
   })();
   </script>
 </body>
