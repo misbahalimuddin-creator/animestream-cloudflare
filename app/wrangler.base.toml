@@ -21,3 +21,9 @@ JIKAN_API_BASE_URL = ""
 
 [ai]
 binding = "AI"
+
+# Media Library: gambar disimpan pada bucket yang sama dengan pustaka video,
+# tetapi di bawah prefix "media/" agar tidak bertabrakan dengan folder Anime/.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "animeku"

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Media Library - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1.19">
+  <style>
+    .media-drop { border: 1px dashed #3b4252; border-radius: 12px; padding: 22px; text-align: center; transition: .15s; }
+    .media-drop.over { border-color: var(--accent, #58a6ff); background: rgba(88,166,255,.06); }
+    .media-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+    .media-card { border: 1px solid #2a2f3a; border-radius: 12px; overflow: hidden; background: #161a22; display: flex; flex-direction: column; }
+    .media-card.is-icon { border-color: #58a6ff; box-shadow: 0 0 0 1px #58a6ff inset; }
+    .media-thumb { aspect-ratio: 1 / 1; background: #0d1017; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .media-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .media-body { padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .media-title { font-size: 13px; line-height: 1.35; word-break: break-word; }
+    .media-meta { font-size: 11px; opacity: .62; }
+    .media-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .media-actions .button { padding: 5px 9px; font-size: 11px; }
+    .media-badge { background: #58a6ff; color: #08111f; border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 700; align-self: flex-start; }
+    .media-empty { padding: 26px; text-align: center; opacity: .7; }
+  </style>
+</head>
+<body class="admin-pending" data-admin-page="media">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav active" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.29</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Media Library</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">GAMBAR TERSIMPAN SENDIRI</span><h1>Media Library</h1><p>Simpan gambar di penyimpanan milik sendiri supaya tidak ikut hilang ketika sumber metadata menarik atau mengganti tautannya.</p></div></section>
+        <div class="dashboard page-dashboard">
+          <section class="admin-panel active" id="panel-media">
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Unggah gambar</h2><p>Tarik berkas ke kotak di bawah, atau pilih dari perangkat.</p></div><button class="button secondary" id="media-refresh" type="button">↻ Segarkan</button></div>
+              <div class="media-drop" id="media-drop">
+                <p class="muted" id="media-drop-text">Tarik gambar ke sini, atau <label for="media-files" style="text-decoration:underline;cursor:pointer">pilih berkas</label>.</p>
+                <input type="file" id="media-files" accept="image/*" multiple hidden/>
+                <p class="form-note" id="media-accept">JPG, PNG, WEBP, GIF, AVIF, SVG, atau ICO — maksimal 8 MB per berkas, 20 berkas sekali unggah.</p>
+              </div>
+              <div class="media-toolbar">
+                <button class="button" id="media-upload" type="button" disabled>Unggah berkas terpilih</button>
+                <span class="muted" id="media-selected">Belum ada berkas dipilih.</span>
+              </div>
+              <p class="message" id="media-message"></p>
+            </div>
+
+            <div class="admin-card">
+              <h3>Ringkasan</h3>
+              <div class="feature-list" id="media-summary"><span>Memuat…</span></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h3>Isi library</h3><p>Klik “Jadikan ikon situs” untuk memakai gambar sebagai favicon website.</p></div></div>
+              <div class="media-toolbar">
+                <input class="input" id="media-search" type="search" placeholder="Cari judul atau nama berkas…" style="max-width:280px"/>
+                <button class="button secondary" id="media-find" type="button">Cari</button>
+              </div>
+              <div class="media-grid" id="media-grid"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js?v=1.20" defer></script>
+  <script>
+  (function () {
+    // Skrip halaman ini berdiri sendiri: admin.js milik aplikasi memaksa
+    // content-type JSON pada setiap permintaan, sedangkan unggah berkas harus
+    // memakai multipart sehingga batas (boundary) ditentukan peramban.
+    document.body.classList.remove('admin-pending');
+
+    var $ = function (id) { return document.getElementById(id); };
+    var grid = $('media-grid');
+    var msg = $('media-message');
+    var input = $('media-files');
+    var chosen = [];
+    var maxBytes = 8 * 1024 * 1024;
+    var current = [];
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function say(text, type) {
+      msg.textContent = text || '';
+      msg.className = 'message ' + (type || '');
+    }
+    function bytes(n) {
+      n = Number(n || 0);
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(2) + ' MB';
+    }
+    function guard(response) {
+      if (response.status === 401) { window.location.replace('/admin/login'); throw new Error('Sesi berakhir.'); }
+      return response;
+    }
+    function jsonCall(path, options) {
+      options = options || {};
+      var headers = options.body ? { 'content-type': 'application/json' } : {};
+      return fetch(path, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        method: options.method || 'GET',
+        headers: headers,
+        body: options.body ? JSON.stringify(options.body) : undefined
+      }).then(guard).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (!r.ok || data.success === false) throw new Error(data.error || ('HTTP ' + r.status));
+          return data;
+        });
+      });
+    }
+
+    function renderSummary(info) {
+      var summary = $('media-summary');
+      summary.innerHTML = ''
+        + '<span>✓ ' + Number(info.total || 0).toLocaleString('id-ID') + ' berkas tersimpan</span>'
+        + '<span>✓ Total ukuran ' + bytes(info.total_bytes) + '</span>'
+        + '<span>' + (info.r2_ready ? '✓ Penyimpanan R2 siap' : '✗ Penyimpanan R2 belum terhubung') + '</span>'
+        + '<span>✓ Ikon situs: ' + (info.site_icon ? 'dari Media Library' : 'masih bawaan') + '</span>';
+    }
+
+    function renderCards(items) {
+      current = items;
+      if (!items.length) {
+        grid.innerHTML = '<p class="media-empty muted">Belum ada gambar di library. Unggah lewat kotak di atas.</p>';
+        return;
+      }
+      grid.innerHTML = items.map(function (m) {
+        return ''
+          + '<div class="media-card' + (m.is_site_icon ? ' is-icon' : '') + '" data-id="' + m.id + '">'
+          + '  <div class="media-thumb"><img src="' + esc(m.url) + '" alt="' + esc(m.title) + '" loading="lazy"/></div>'
+          + '  <div class="media-body">'
+          + (m.is_site_icon ? '    <span class="media-badge">IKON SITUS</span>' : '')
+          + '    <div class="media-title">' + esc(m.title || m.filename) + '</div>'
+          + '    <div class="media-meta">' + bytes(m.size) + (m.mime ? ' · ' + esc(m.mime.replace('image/', '')) : '') + '</div>'
+          + (m.anime_slug ? '    <div class="media-meta">poster: ' + esc(m.anime_slug) + '</div>' : '')
+          + '    <div class="media-actions">'
+          + '      <button class="button secondary" data-act="copy">Salin tautan</button>'
+          + '      <button class="button secondary" data-act="icon">' + (m.is_site_icon ? 'Lepas ikon' : 'Ikon situs') + '</button>'
+          + '      <button class="button secondary" data-act="poster">Poster series</button>'
+          + '      <button class="button secondary" data-act="rename">Ganti judul</button>'
+          + '      <button class="button secondary" data-act="delete">Hapus</button>'
+          + '    </div>'
+          + '  </div>'
+          + '</div>';
+      }).join('');
+    }
+
+    function load(query) {
+      var q = query ? ('?q=' + encodeURIComponent(query)) : '';
+      return jsonCall('/api/admin/media' + q).then(function (data) {
+        renderSummary(data);
+        renderCards(data.items || []);
+        maxBytes = Number(data.max_bytes || maxBytes);
+        $('media-accept').textContent = 'Jenis didukung: ' + (data.accepted || []).join(', ')
+          + ' — maksimal ' + (maxBytes / 1048576) + ' MB per berkas.';
+      }).catch(function (error) { say(error.message, 'error'); });
+    }
+
+    function pickFiles(list) {
+      chosen = Array.prototype.slice.call(list || []);
+      $('media-upload').disabled = chosen.length === 0;
+      $('media-selected').textContent = chosen.length
+        ? chosen.length + ' berkas dipilih: ' + chosen.map(function (f) { return f.name; }).join(', ')
+        : 'Belum ada berkas dipilih.';
+    }
+
+    function upload() {
+      if (!chosen.length) return;
+      var form = new FormData();
+      chosen.forEach(function (file) { form.append('file', file); });
+      $('media-upload').disabled = true;
+      say('Mengunggah ' + chosen.length + ' berkas…');
+      fetch('/api/admin/media', { method: 'POST', credentials: 'same-origin', body: form })
+        .then(guard)
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (out) {
+          var d = out.d || {};
+          if (!out.ok || d.success === false) throw new Error(d.error || 'Unggahan gagal.');
+          say(d.message + (d.skipped && d.skipped.length ? ' Dilewati: ' + d.skipped.join(' ') : ''), d.success ? 'success' : 'error');
+          input.value = '';
+          pickFiles([]);
+          return load($('media-search').value.trim());
+        })
+        .catch(function (error) { say(error.message, 'error'); $('media-upload').disabled = false; });
+    }
+
+    grid.addEventListener('click', function (event) {
+      var button = event.target.closest('button[data-act]');
+      if (!button) return;
+      var card = button.closest('.media-card');
+      var id = Number(card.getAttribute('data-id'));
+      var media = current.filter(function (m) { return Number(m.id) === id; })[0];
+      if (!media) return;
+      var act = button.getAttribute('data-act');
+
+      if (act === 'copy') {
+        var text = media.url;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { say('Tautan disalin: ' + text, 'success'); },
+            function () { say('Salin manual: ' + text, 'error'); });
+        } else { say('Salin manual: ' + text, 'error'); }
+        return;
+      }
+      if (act === 'delete') {
+        if (!window.confirm('Hapus "' + (media.title || media.filename) + '" dari library? Berkas di penyimpanan juga dihapus.')) return;
+        jsonCall('/api/admin/media/' + id + '/delete', { method: 'POST', body: {} })
+          .then(function (d) { say(d.message, 'success'); return load($('media-search').value.trim()); })
+          .catch(function (error) { say(error.message, 'error'); });
+        return;
+      }
+      if (act === 'rename') {
+        var next = window.prompt('Judul baru untuk gambar ini:', media.title || media.filename || '');
+        if (next === null) return;
+        jsonCall('/api/admin/media/' + id + '/rename', { method: 'POST', body: { title: next } })
+          .then(function (d) { say(d.message, 'success'); return load($('media-search').value.trim()); })
+          .catch(function (error) { say(error.message, 'error'); });
+        return;
+      }
+      if (act === 'icon') {
+        jsonCall('/api/admin/media/' + id + '/site-icon', { method: 'POST', body: { clear: Boolean(media.is_site_icon) } })
+          .then(function (d) { say(d.message, 'success'); return load($('media-search').value.trim()); })
+          .catch(function (error) { say(error.message, 'error'); });
+        return;
+      }
+      if (act === 'poster') {
+        var slug = window.prompt('Slug series yang akan memakai gambar ini sebagai poster:', media.anime_slug || '');
+        if (!slug) return;
+        jsonCall('/api/admin/media/' + id + '/series', { method: 'POST', body: { slug: slug.trim() } })
+          .then(function (d) { say(d.message, 'success'); return load($('media-search').value.trim()); })
+          .catch(function (error) { say(error.message, 'error'); });
+      }
+    });
+
+    input.addEventListener('change', function () { pickFiles(input.files); });
+    $('media-upload').addEventListener('click', upload);
+    $('media-refresh').addEventListener('click', function () { load($('media-search').value.trim()); });
+    $('media-find').addEventListener('click', function () { load($('media-search').value.trim()); });
+    $('media-search').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); load($('media-search').value.trim()); } });
+
+    var drop = $('media-drop');
+    ['dragenter', 'dragover'].forEach(function (name) {
+      drop.addEventListener(name, function (e) { e.preventDefault(); drop.classList.add('over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (name) {
+      drop.addEventListener(name, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) pickFiles(e.dataTransfer.files);
+    });
+
+    load('');
+  })();
+  </script>
+</body>
+</html>

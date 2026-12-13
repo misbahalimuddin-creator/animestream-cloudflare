@@ -2296,13 +2296,199 @@ async function handleApi(request, env) {
     return json({ success: true, run_id: queued.run_id, status: 'queued', message: 'Metadata gagal dimasukkan kembali ke antrean. Background Worker akan memprosesnya pada sinkronisasi berikutnya.' }, 202);
   }
 
+  // ---- Media Library -------------------------------------------------------
+  // Menyimpan gambar sendiri (poster series, ikon situs) di R2 agar tidak
+  // hilang ketika sumber metadata menarik atau mengganti URL-nya.
+  if (path === '/api/admin/media' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const q = text(url.searchParams.get('q') || '', 80);
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 120)));
+    const select = `SELECT id, r2_key, filename, title, mime, size, kind, anime_slug, created_at FROM media`;
+    const rows = q
+      ? await env.DB.prepare(`${select} WHERE title LIKE ? OR filename LIKE ? ORDER BY id DESC LIMIT ?`).bind(`%${q}%`, `%${q}%`, limit).all()
+      : await env.DB.prepare(`${select} ORDER BY id DESC LIMIT ?`).bind(limit).all();
+    const totals = await env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM media`).first();
+    const siteIcon = String(await appSetting(env.DB, 'site_favicon_url', ''));
+    return json({
+      success: true,
+      items: (rows.results || []).map(row => {
+        const mediaUrl = mediaPublicUrl(request, row.r2_key);
+        return {
+          id: row.id, key: row.r2_key, url: mediaUrl, filename: row.filename || '', title: row.title || '',
+          mime: row.mime || '', size: Number(row.size || 0), kind: row.kind || 'image',
+          anime_slug: row.anime_slug || '', created_at: row.created_at || '',
+          is_site_icon: siteIcon === mediaUrl
+        };
+      }),
+      total: Number(totals?.n || 0),
+      total_bytes: Number(totals?.bytes || 0),
+      site_icon: siteIcon,
+      r2_ready: Boolean(env.MEDIA),
+      max_bytes: MEDIA_MAX_BYTES,
+      accepted: Object.keys(MEDIA_MIME_EXT)
+    });
+  }
+
+  if (path === '/api/admin/media' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    if (!env.MEDIA) return json({ success: false, error: 'Binding R2 (MEDIA) belum tersedia pada Worker ini.' }, 503);
+    const form = await request.formData().catch(() => null);
+    if (!form) return json({ success: false, error: 'Unggahan tidak terbaca.' }, 400);
+    const files = form.getAll('file').filter(item => item && typeof item === 'object' && typeof item.arrayBuffer === 'function');
+    if (!files.length) return json({ success: false, error: 'Tidak ada berkas yang diunggah.' }, 400);
+    const saved = [], skipped = [];
+    for (const file of files.slice(0, 20)) {
+      const mime = String(file.type || '').toLowerCase();
+      const ext = MEDIA_MIME_EXT[mime];
+      if (!ext) { skipped.push(`${file.name || 'berkas'}: jenis ${mime || 'tidak dikenal'} tidak didukung.`); continue; }
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength) { skipped.push(`${file.name || 'berkas'}: berkas kosong.`); continue; }
+      if (bytes.byteLength > MEDIA_MAX_BYTES) { skipped.push(`${file.name || 'berkas'}: melebihi ${Math.round(MEDIA_MAX_BYTES / 1048576)} MB.`); continue; }
+      // Nama berkas memuat sidik jari isinya, jadi berkas kembar otomatis
+      // menjadi satu dan URL-nya bisa di-cache selamanya.
+      const r2Key = `${MEDIA_PREFIX}${await mediaFingerprint(bytes)}.${ext}`;
+      await env.MEDIA.put(r2Key, bytes, { httpMetadata: { contentType: mime } });
+      await env.DB.prepare(`INSERT INTO media (r2_key, filename, title, mime, size, kind)
+        VALUES (?, ?, ?, ?, ?, 'image')
+        ON CONFLICT(r2_key) DO UPDATE SET filename = excluded.filename, title = excluded.title,
+          size = excluded.size, updated_at = CURRENT_TIMESTAMP`)
+        .bind(r2Key, text(file.name || '', 200), mediaTitleFromFilename(file.name), mime, bytes.byteLength).run();
+      saved.push({ key: r2Key, url: mediaPublicUrl(request, r2Key), title: mediaTitleFromFilename(file.name), size: bytes.byteLength });
+    }
+    return json({
+      success: saved.length > 0, saved, skipped,
+      message: saved.length ? `${saved.length} berkas masuk Media Library.` : 'Tidak ada berkas yang tersimpan.',
+      error: saved.length ? '' : (skipped[0] || 'Berkas tidak dapat disimpan.')
+    }, saved.length ? 200 : 400);
+  }
+
+  if (path.startsWith('/api/admin/media/') && path.endsWith('/delete') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const id = Number(path.slice('/api/admin/media/'.length, -'/delete'.length));
+    if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID media tidak valid.' }, 400);
+    const row = await env.DB.prepare('SELECT id, r2_key FROM media WHERE id = ?').bind(id).first();
+    if (!row) return json({ success: false, error: 'Media tidak ditemukan.' }, 404);
+    if (env.MEDIA) await env.MEDIA.delete(row.r2_key);
+    await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
+    // Jangan tinggalkan ikon situs menunjuk berkas yang sudah tidak ada.
+    if (String(await appSetting(env.DB, 'site_favicon_url', '')) === mediaPublicUrl(request, row.r2_key)) {
+      await env.DB.prepare(`UPDATE app_settings SET setting_value = '', updated_at = CURRENT_TIMESTAMP WHERE setting_key = 'site_favicon_url'`).run();
+    }
+    return json({ success: true, message: 'Media dihapus dari library.' });
+  }
+
+  if (path.startsWith('/api/admin/media/') && path.endsWith('/rename') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const id = Number(path.slice('/api/admin/media/'.length, -'/rename'.length));
+    if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID media tidak valid.' }, 400);
+    const body = await request.json().catch(() => ({}));
+    const title = text(body.title || '', 140);
+    if (!title) return json({ success: false, error: 'Judul tidak boleh kosong.' }, 400);
+    const changed = await env.DB.prepare('UPDATE media SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(title, id).run();
+    if (Number(changed.meta?.changes || 0) !== 1) return json({ success: false, error: 'Media tidak ditemukan.' }, 404);
+    return json({ success: true, title, message: 'Judul media diperbarui.' });
+  }
+
+  if (path.startsWith('/api/admin/media/') && path.endsWith('/site-icon') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const id = Number(path.slice('/api/admin/media/'.length, -'/site-icon'.length));
+    if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID media tidak valid.' }, 400);
+    const row = await env.DB.prepare('SELECT id, r2_key, title FROM media WHERE id = ?').bind(id).first();
+    if (!row) return json({ success: false, error: 'Media tidak ditemukan.' }, 404);
+    const body = await request.json().catch(() => ({}));
+    const url_ = body.clear === true ? '' : mediaPublicUrl(request, row.r2_key);
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES ('site_favicon_url', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`).bind(url_).run();
+    return json({ success: true, site_icon: url_, message: url_ ? `Ikon situs diarahkan ke "${row.title || row.r2_key}".` : 'Ikon situs dikosongkan.' });
+  }
+
+  if (path.startsWith('/api/admin/media/') && path.endsWith('/series') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const id = Number(path.slice('/api/admin/media/'.length, -'/series'.length));
+    if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID media tidak valid.' }, 400);
+    const body = await request.json().catch(() => ({}));
+    const slug = text(body.slug || '', 120);
+    if (!slug) return json({ success: false, error: 'Slug series tidak boleh kosong.' }, 400);
+    const row = await env.DB.prepare('SELECT id, r2_key FROM media WHERE id = ?').bind(id).first();
+    if (!row) return json({ success: false, error: 'Media tidak ditemukan.' }, 404);
+    const series = await env.DB.prepare('SELECT slug, title FROM anime WHERE slug = ?').bind(slug).first();
+    if (!series) return json({ success: false, error: 'Series tidak ditemukan.' }, 404);
+    const mediaUrl = mediaPublicUrl(request, row.r2_key);
+    // manual_metadata = 1 menandai gambar ini pilihan sendiri, supaya pengambilan
+    // metadata berikutnya tidak menimpanya.
+    await env.DB.prepare(`UPDATE anime SET poster_url = ?, manual_metadata = 1, metadata_status = 'ready', metadata_error = '', updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
+      .bind(mediaUrl, slug).run();
+    await env.DB.prepare('UPDATE media SET anime_slug = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(slug, id).run();
+    return json({ success: true, slug, poster_url: mediaUrl, message: `Poster "${series.title || slug}" diambil dari Media Library dan dikunci dari penimpaan metadata.` });
+  }
+
   return json({ success: false, error: 'Endpoint API tidak ditemukan.' }, 404);
+}
+
+// ---------------------------------------------------------------------------
+// Media Library — berkas gambar disimpan di R2 pada prefix "media/".
+// Tujuannya agar gambar tidak bergantung pada sumber metadata yang bisa
+// menghilangkan atau mengganti URL-nya kapan saja.
+// ---------------------------------------------------------------------------
+
+const MEDIA_PREFIX = 'media/';
+const MEDIA_MAX_BYTES = 8 * 1024 * 1024;
+const MEDIA_MIME_EXT = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+  'image/svg+xml': 'svg',
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico'
+};
+
+function mediaPublicUrl(request, r2Key) {
+  // Harus absolut: pengaturan favicon dan poster melewati safeHttpsUrl.
+  return `${new URL(request.url).origin}/${r2Key}`;
+}
+
+function mediaTitleFromFilename(name) {
+  return String(name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').trim().slice(0, 120);
+}
+
+async function mediaFingerprint(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+async function serveMedia(request, env, url) {
+  if (!env.MEDIA) return new Response('Media library belum dikonfigurasi.', { status: 503 });
+  const r2Key = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+  if (!r2Key.startsWith(MEDIA_PREFIX) || r2Key.includes('..')) return new Response('Not found', { status: 404 });
+  const object = await env.MEDIA.get(r2Key);
+  if (!object) return new Response('Not found', { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set('etag', object.httpEtag);
+  headers.set('cache-control', 'public, max-age=31536000, immutable');
+  headers.set('x-content-type-options', 'nosniff');
+  // Berkas ini tidak pernah dipakai sebagai dokumen: batasi agar SVG tidak
+  // bisa menjalankan skrip bila dibuka langsung.
+  headers.set('content-security-policy', "default-src 'none'; sandbox");
+  if (request.headers.get('if-none-match') === object.httpEtag) return new Response(null, { status: 304, headers });
+  return new Response(object.body, { headers });
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    // Berkas Media Library. Satu berkas tidak pernah berubah isinya, jadi aman
+    // di-cache lama sekali; nama berkasnya memuat sidik jari isinya.
+    if (url.pathname.startsWith('/media/')) return serveMedia(request, env, url);
     // Permanent redirect from the old opaque /watch/{r2-id} URL to the
     // readable, canonical /episode/{series-season-episode} permalink.
     if (request.method === 'GET' && url.pathname.startsWith('/watch/')) {
@@ -2332,6 +2518,7 @@ export default {
       '/admin/background': '/admin/background.html',
       '/admin/series': '/admin/series.html',
       '/admin/metadata': '/admin/metadata.html',
+      '/admin/media': '/admin/media.html',
       '/admin/slider': '/admin/slider.html',
       '/admin/ads': '/admin/ads.html',
       '/admin/settings': '/admin/settings.html',
