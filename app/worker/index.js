@@ -170,10 +170,11 @@ function adItemHtml(item) {
       + `referrerpolicy="no-referrer" style="max-width:100%;height:auto;display:block;margin:0 auto">`
       + `</a></div>`;
   }
-  // Iklan berbentuk kode dibiarkan MURNI: tanpa bungkus berhias, tanpa tombol
-  // tambahan, tanpa gaya yang bisa mengubah tampilan atau menggeser tata letak.
-  // Wadahnya hanya penanda agar beberapa iklan di satu posisi tetap berbaris.
-  return `<div class="ad-item ad-item-script" data-ad-item="${penanda}">${item.kode}</div>`;
+  // Iklan berbentuk kode disisipkan APA ADANYA — tanpa bungkus, tanpa atribut,
+  // tanpa tombol. Yang tersimpan adalah kode itu sendiri, persis seperti yang
+  // diberikan jaringan iklan, supaya tidak ada apa pun dari sistem yang
+  // mengubah tampilannya atau menggeser tata letak halaman.
+  return item.kode;
 }
 
 function normalizeAdItems(value) {
