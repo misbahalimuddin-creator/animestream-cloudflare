@@ -145,20 +145,98 @@ function safeHexColor(value, fallback = '#0c70de') {
 }
 
 const AD_SLOT_KEYS = ['toprec', 'topf', 'tople', 'reader1', 'reader2', 'overplay', 'floatcenter', 'floattop', 'floatleft', 'floatright', 'floatbottom'];
+// ---- Iklan: bentuk baru berupa daftar butir (gambar/script + posisi) --------
+// Nama posisi tetap memakai kunci lama agar halaman publik tidak perlu berubah.
+
+const AD_SLOT_LABELS = {
+  toprec: 'Header', topf: 'Top Hot Series', tople: 'Top Latest',
+  reader1: 'Single Post Atas', reader2: 'Single Post Bawah', overplay: 'Overlay Player',
+  floatcenter: 'Floating Tengah', floattop: 'Floating Atas', floatleft: 'Floating Kiri',
+  floatright: 'Floating Kanan', floatbottom: 'Floating Bawah'
+};
+
+function adAttr(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function adItemHtml(item) {
+  const penanda = adAttr(item.id || '');
+  if (item.jenis === 'image') {
+    return `<div class="ad-item ad-item-image" data-ad-item="${penanda}" style="margin:10px auto">`
+      + `<a href="${adAttr(item.tautan)}" target="_blank" rel="noopener sponsored nofollow">`
+      + `<img src="${adAttr(item.gambar)}" alt="${adAttr(item.judul || 'Iklan')}" loading="lazy" decoding="async" `
+      + `referrerpolicy="no-referrer" style="max-width:100%;height:auto;display:block;margin:0 auto">`
+      + `</a></div>`;
+  }
+  // Iklan berbentuk kode: diberi tombol tutup sendiri, diletakkan di luar isi
+  // iklan supaya tetap bisa ditekan walau skripnya mengganti isi wadahnya.
+  return `<div class="ad-item ad-item-script" data-ad-item="${penanda}" style="position:relative;margin:10px auto">`
+    + `<button type="button" data-ad-close aria-label="Tutup iklan" title="Tutup iklan" `
+    + `style="position:absolute;top:-6px;right:-6px;width:26px;height:26px;line-height:24px;text-align:center;`
+    + `border:0;border-radius:50%;background:rgba(15,18,25,.78);color:#fff;font-size:17px;cursor:pointer;z-index:6">\u00d7</button>`
+    + `<div class="ad-item-body">${item.kode}</div></div>`;
+}
+
+function normalizeAdItems(value) {
+  const daftar = Array.isArray(value) ? value : [];
+  const keluar = [];
+  let urutan = 0;
+  for (const raw of daftar.slice(0, 40)) {
+    const posisi = AD_SLOT_KEYS.includes(raw?.posisi) ? raw.posisi : '';
+    if (!posisi) continue;
+    urutan += 1;
+    const id = text(raw?.id || `ad-${urutan}`, 40) || `ad-${urutan}`;
+    if (raw?.jenis === 'script') {
+      const kode = String(raw?.kode || '').replace(/\u0000/g, '').slice(0, 30000).trim();
+      if (!kode) continue;
+      keluar.push({ id, jenis: 'script', posisi, kode, jaringan: text(raw?.jaringan || '', 40), aktif: raw?.aktif !== false });
+      continue;
+    }
+    const gambar = safeHttpsUrl(raw?.gambar);
+    const tautan = safeHttpsUrl(raw?.tautan);
+    if (!gambar || !tautan) continue;
+    keluar.push({ id, jenis: 'image', posisi, gambar, tautan, judul: text(raw?.judul || '', 120), aktif: raw?.aktif !== false });
+  }
+  return keluar;
+}
+
+// Susun butir iklan menjadi isi tiap posisi. Beberapa iklan pada posisi yang sama
+// akan berbaris (masing-masing punya wadah sendiri), jadi semuanya tetap tampil.
+function compileAdItemsToSlots(items) {
+  const slots = {};
+  for (const key of AD_SLOT_KEYS) slots[key] = { enabled: false, html: '' };
+  for (const item of items) {
+    if (!item.aktif) continue;
+    slots[item.posisi].html += adItemHtml(item);
+  }
+  for (const key of AD_SLOT_KEYS) {
+    const slot = slots[key];
+    slot.html = slot.html.trim().slice(0, 30000);
+    slot.enabled = Boolean(slot.html);
+  }
+  return slots;
+}
+
 function normalizeAdsSettings(value) {
   const source = typeof value === 'string' ? parseSettingJson(value, {}) : (value && typeof value === 'object' ? value : {});
   const inputSlots = source.slots && typeof source.slots === 'object' ? source.slots : {};
-  const slots = {};
+  const lama = {};
   for (const key of AD_SLOT_KEYS) {
     const raw = inputSlots[key];
     const html = String(typeof raw === 'string' ? raw : (raw?.html || '')).replace(/\u0000/g, '').slice(0, 30000).trim();
     const enabled = raw && typeof raw === 'object' ? raw.enabled !== false : Boolean(html);
-    slots[key] = { enabled: Boolean(enabled && html), html };
+    lama[key] = { enabled: Boolean(enabled && html), html };
   }
+  const items = normalizeAdItems(source.items);
   return {
     enabled: source.enabled !== false,
     show_float_mobile: source.show_float_mobile === true,
-    slots
+    items,
+    // Selama masih ada butir iklan, posisi disusun dari butir itu. Kalau tidak ada,
+    // isi posisi lama dibiarkan apa adanya agar pengaturan lama tidak hilang.
+    slots: items.length ? compileAdItemsToSlots(items) : lama
   };
 }
 

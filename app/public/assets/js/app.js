@@ -251,6 +251,20 @@
     return true;
   }
 
+  // Iklan berbentuk kode membawa tombol tutupnya sendiri (dibuat di server),
+  // karena snippet jaringan iklan sering menimpa atau mengganti isi wadahnya —
+  // tombol di dalam markup iklan bisa ikut terhapus. Satu penanganan di sini
+  // berlaku untuk semua iklan jenis itu, di posisi mana pun.
+  document.addEventListener('click', event => {
+    const sasaran = event.target;
+    if (!sasaran || typeof sasaran.closest !== 'function') return;
+    const tombol = sasaran.closest('[data-ad-close]');
+    if (!tombol) return;
+    event.preventDefault();
+    const wadah = tombol.closest('.ad-item') || tombol.parentElement;
+    if (wadah) wadah.remove();
+  });
+
   function mountGlobalAds() {
     injectAd(document.getElementById('ad-header-slot'), 'toprec', 'ad-slot-header');
     const layer = document.getElementById('ads-floating-layer');
