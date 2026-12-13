@@ -3442,13 +3442,18 @@ async function bacaPengaturanEmail(env) {
   };
 }
 
-async function kirimEmail(env, opsi) {
-  const cfg = await bacaPengaturanEmail(env);
-  // Hostinger butuh email + sandi SMTP; penyedia lain butuh kunci API.
-  const perlengkapanAda = cfg.penyedia === 'hostinger'
+// Hostinger dikirim lewat perantara di VPS dan butuh email + sandi SMTP;
+// penyedia lain dikirim langsung dan butuh kunci API. Dipakai bersama oleh
+// kirimEmail dan kirimNotifikasi supaya syaratnya tidak berbeda.
+function perlengkapanEmailAda(cfg) {
+  return cfg.penyedia === 'hostinger'
     ? Boolean(cfg.smtp_user && cfg.smtp_pass)
     : Boolean(cfg.kunci);
-  if (!cfg.aktif || !perlengkapanAda || !cfg.dari_email) {
+}
+
+async function kirimEmail(env, opsi) {
+  const cfg = await bacaPengaturanEmail(env);
+  if (!cfg.aktif || !perlengkapanEmailAda(cfg) || !cfg.dari_email) {
     return { ok: false, pesan: cfg.penyedia === 'hostinger'
       ? 'Pengiriman email belum lengkap: isi email SMTP dan sandinya, serta alamat pengirim.'
       : 'Pengiriman email belum diaktifkan atau belum lengkap (penyedia, kunci, dan alamat pengirim wajib).' };
@@ -3534,7 +3539,7 @@ function kerangkaEmail(judul, isi, kaki) {
 // supaya kegagalan email tidak pernah menggagalkan pendaftaran atau penukaran kode.
 async function kirimNotifikasi(env, jenis, data) {
   const cfg = await bacaPengaturanEmail(env);
-  if (!cfg.aktif || !cfg.kunci) return;
+  if (!cfg.aktif || !perlengkapanEmailAda(cfg)) return;
   const alamatSitus = 'https://animestream.animekuid.com';
 
   if (jenis === 'daftar' && cfg.notif_daftar && data.email) {
