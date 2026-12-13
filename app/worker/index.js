@@ -1886,7 +1886,12 @@ async function handleApi(request, env, ctx) {
     if (!baris) return json({ success: false, error: 'Kode tidak dikenali. Periksa kembali penulisannya.' }, 404);
     if (!baris.active) return json({ success: false, error: 'Kode ini sudah dinonaktifkan.' }, 403);
     if (baris.used_at) return json({ success: false, error: 'Kode ini sudah dipakai di perangkat lain.' }, 409);
-    const kadaluarsa = baris.expires_at || new Date(Date.now() + 30 * 86400000).toISOString();
+    // expires_at pada kode adalah batas waktu KODE-nya boleh ditukar, bukan
+    // akhir masa keanggotaan. Masa keanggotaan baru mulai saat ditukar.
+    if (baris.expires_at && new Date(baris.expires_at).getTime() < Date.now()) {
+      return json({ success: false, error: 'Kode ini sudah lewat batas waktunya. Minta kode baru ke pengelola.' }, 410);
+    }
+    const masaMs = Math.max(1, Number(baris.months || 1)) * 30 * 86400000;
     // Kode diklaim lebih dulu supaya dua orang tidak bisa memakai kode yang sama.
     const diklaim = await env.DB.prepare('UPDATE membership_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL')
       .bind(baris.id).run();
@@ -1900,23 +1905,34 @@ async function handleApi(request, env, ctx) {
       // anggota orang yang tepat. Kode sudah diklaim di atas, jadi ini aman.
       await env.DB.prepare('UPDATE membership_codes SET used_by = ?, used_by_username = ? WHERE id = ?')
         .bind(pengguna.id, pengguna.username, baris.id).run();
-      const sampai = penggunaAnggota(pengguna) && new Date(pengguna.member_until).getTime() > new Date(kadaluarsa).getTime()
-        ? pengguna.member_until : kadaluarsa;
-      await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
-        .bind(sampai, text(baris.label || 'kode akses', 80), pengguna.id).run();
+      // Masa aktif ditambahkan ke sisa yang masih berjalan, bukan menimpa atau
+      // mengambil yang terjauh. Dengan begitu menukar kode sebelum masa aktif
+      // habis benar-benar memperpanjang, dan waktu tersisa tidak hangus.
+      const mulai = penggunaAnggota(pengguna) ? new Date(pengguna.member_until).getTime() : Date.now();
+      const sampai = new Date(Math.max(mulai, Date.now()) + masaMs).toISOString();
+      const daftarPaket = await bacaDaftarPaket(env);
+      const bulanKode = Math.max(1, Number(baris.months || 1));
+      const paket = daftarPaket.find(p => Number(p.bulan || 0) === bulanKode) || null;
+      // Penanda pengingat dikosongkan lagi supaya masa aktif yang baru
+      // memperoleh pengingatnya sendiri saat tinggal 7 hari.
+      await env.DB.prepare(`UPDATE users SET member_until = ?, member_note = ?,
+          member_plan = ?, member_harga = ?, member_months = ?, member_reminder_at = NULL WHERE id = ?`)
+        .bind(sampai, text(baris.label || 'kode akses', 80),
+          paket ? paket.nama : (bulanKode + ' Bulan'), paket ? paket.harga : 0, bulanKode, pengguna.id).run();
       jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
         email: pengguna.email || '', username: pengguna.username, sampai, label: baris.label || ''
       }).catch(() => {}));
       return json({
-        success: true, akun: true, expires_at: sampai,
-        message: `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)}. Iklan tidak ditampilkan selama kamu masuk.`
+        success: true, akun: true, expires_at: sampai, sisa_hari: hariTersisa(sampai),
+        message: `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)} — sisa ${hariTersisa(sampai)} hari. Iklan tidak ditampilkan selama kamu masuk.`
       });
     }
-    jalankanLatar(ctx, kirimNotifikasi(env, 'anggota-perangkat', { sampai: kadaluarsa, label: baris.label || '' }).catch(() => {}));
-    const nilai = await memberCookieValue(env, baris.id, new Date(kadaluarsa).getTime());
+    const masaPerangkat = new Date(Date.now() + masaMs).toISOString();
+    jalankanLatar(ctx, kirimNotifikasi(env, 'anggota-perangkat', { sampai: masaPerangkat, label: baris.label || '' }).catch(() => {}));
+    const nilai = await memberCookieValue(env, baris.id, new Date(masaPerangkat).getTime());
     return new Response(JSON.stringify({
-      success: true, expires_at: kadaluarsa,
-      message: 'Berhasil. Iklan dimatikan untuk perangkat ini.'
+      success: true, expires_at: masaPerangkat, sisa_hari: hariTersisa(masaPerangkat),
+      message: `Berhasil. Iklan dimatikan untuk perangkat ini selama ${hariTersisa(masaPerangkat)} hari.`
     }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': memberCookieHeader(nilai) } });
   }
 
@@ -2004,7 +2020,8 @@ async function handleApi(request, env, ctx) {
   if (path.startsWith('/api/user/profile/') && method === 'GET') {
     const nama = decodeURIComponent(path.slice('/api/user/profile/'.length)).trim();
     if (!nama) return json({ success: false, error: 'Nama pengguna kosong.' }, 400);
-    const u = await env.DB.prepare(`SELECT id, username, display_name, avatar_url, member_until, created_at
+    const u = await env.DB.prepare(`SELECT id, username, display_name, avatar_url, member_until, created_at,
+          member_plan, member_harga, member_months
         FROM users WHERE username = ? COLLATE NOCASE`).bind(nama).first();
     if (!u) return json({ success: false, error: 'Pengguna tidak ditemukan.' }, 404);
     const pengunjung = await bacaPengguna(request, env);
@@ -2019,7 +2036,14 @@ async function handleApi(request, env, ctx) {
         member: Boolean(u.member_until && new Date(u.member_until).getTime() > Date.now()),
         member_until: u.member_until || '',
         milik_sendiri: milikSendiri,
-        email: milikSendiri ? (pengunjung.email || '') : ''
+        email: milikSendiri ? (pengunjung.email || '') : '',
+        // Rincian paket hanya untuk pemilik akun: harga dan sisa masa aktif
+        // adalah urusan pribadi, bukan untuk dilihat pengunjung lain.
+        member_plan: milikSendiri ? (u.member_plan || '') : '',
+        member_harga: milikSendiri ? Number(u.member_harga || 0) : 0,
+        member_bulan: milikSendiri ? Number(u.member_months || 0) : 0,
+        member_total_hari: milikSendiri ? Math.max(0, Number(u.member_months || 0)) * 30 : 0,
+        member_sisa_hari: milikSendiri ? hariTersisa(u.member_until) : 0
       }
     }), { status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' } });
   }
@@ -3372,6 +3396,31 @@ const PROVIDER_EMAIL = {
 // sekaligus menjadi bahan yang diperiksa saat verifikasi pembayaran.
 // ---------------------------------------------------------------------------
 
+// Sisa hari mengikuti cara pengguna melihatnya: hari ini tidak dihitung. Jadi
+// paket 30 hari terbaca "29 hari" pada hari pertama — persis seperti contohnya.
+function hariTersisa(memberUntil) {
+  if (!memberUntil) return 0;
+  const sampai = new Date(memberUntil).getTime();
+  if (!Number.isFinite(sampai)) return 0;
+  const sisa = Math.ceil((sampai - Date.now()) / 86400000) - 1;
+  return sisa > 0 ? sisa : 0;
+}
+
+function rupiah(nilai) {
+  const angka = Math.max(0, Math.round(Number(nilai) || 0));
+  return 'Rp' + String(angka).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+// Daftar harga dari panel, dipakai untuk menautkan kode (yang hanya menyimpan
+// jumlah bulan) dengan nama paket dan harganya.
+async function bacaDaftarPaket(env) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind('membership_plans_json').first();
+  let data = null;
+  try { data = JSON.parse(baris?.setting_value || 'null'); } catch { data = null; }
+  return rapikanPaket(data);
+}
+
 // Kode yang dicabut mengurangi masa anggota sebanyak bulan kode itu — bukan
 // menghapus semuanya, supaya pemakai yang menukar beberapa kode hanya kehilangan
 // bagian milik kode yang dicabut. Bila sisanya sudah lewat, statusnya dihapus.
@@ -3577,6 +3626,46 @@ async function kirimEmail(env, opsi, paksa = false) {
   }
 }
 
+// Pengingat masa anggota: dikirim sekali saat sisa masa aktif tinggal 7 hari
+// atau kurang. Penanda member_reminder_at mencegahnya terkirim berulang tiap
+// menit, dan dikosongkan lagi setiap kali masa aktif diperpanjang.
+const BATAS_PENGINGAT_HARI = 7;
+
+async function kirimPengingatMasaAnggota(env) {
+  const cfg = await bacaPengaturanEmail(env);
+  if (!cfg.aktif || !perlengkapanEmailAda(cfg) || !cfg.notif_anggota) return;
+  const sekarang = new Date().toISOString();
+  const batas = new Date(Date.now() + BATAS_PENGINGAT_HARI * 86400000).toISOString();
+  const baris = await env.DB.prepare(`SELECT id, username, email, member_until, member_plan, member_harga, member_months
+      FROM users
+      WHERE member_until IS NOT NULL AND member_until > ? AND member_until <= ?
+        AND member_reminder_at IS NULL AND email <> ''
+      ORDER BY member_until ASC LIMIT 25`).bind(sekarang, batas).all();
+  for (const u of (baris.results || [])) {
+    const sisa = hariTersisa(u.member_until);
+    const bulanPaket = Math.max(1, Number(u.member_months || 1));
+    const paket = u.member_plan || (bulanPaket + ' Bulan');
+    const harga = Number(u.member_harga || 0);
+    const hasil = await kirimEmail(env, {
+      to: u.email,
+      subject: `Masa aktif keanggotaanmu tinggal ${sisa} hari`,
+      html: kerangkaEmail('Masa aktifmu hampir berakhir',
+        `Halo <b>${escHtml(u.username)}</b>, masa aktif keanggotaanmu tinggal <b>${sisa} hari</b> lagi
+         (berakhir ${escHtml(String(u.member_until).slice(0, 10))}).<br/><br/>
+         Kamu bisa memperpanjang kapan saja dengan harga yang sama:
+         <b>${escHtml(paket)}${harga > 0 ? ' — ' + escHtml(rupiah(harga)) : ''}</b>.
+         Sisa masa aktifmu saat ini <b>tetap dihitung</b>, jadi perpanjangan tidak menghanguskan waktu yang tersisa.<br/><br/>
+         <a href="https://animestream.animekuid.com/cara-jadi-member" style="color:#58a6ff">Lihat cara perpanjang</a>
+         · <a href="https://animestream.animekuid.com/member" style="color:#58a6ff">Halaman akunmu</a>`,
+        'Email pengingat otomatis dari situs Animeku ID. Tidak perlu dibalas.'),
+    });
+    // Ditandai sudah diingatkan walau pengirimannya gagal, supaya tidak dicoba
+    // berulang setiap menit; kegagalannya tetap tercatat di log Worker.
+    if (!hasil.ok) console.warn('[pengingat anggota]', hasil.pesan);
+    await env.DB.prepare('UPDATE users SET member_reminder_at = CURRENT_TIMESTAMP WHERE id = ?').bind(u.id).run();
+  }
+}
+
 function kerangkaEmail(judul, isi, kaki) {
   return `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0b0e14;padding:24px">
   <div style="max-width:520px;margin:0 auto;background:#141922;border:1px solid #232a36;border-radius:14px;padding:24px;color:#e6e9ef">
@@ -3708,6 +3797,9 @@ export default {
     // Poster yang masih menaut ke sumber luar disalin sedikit demi sedikit agar
     // tidak menyerobot batas eksekusi Worker.
     await capturePendingPosters(env, 5).catch(error => console.error('[poster]', error?.message ?? error));
+    // Pengingat masa aktif anggota; aman dipanggil tiap menit karena yang sudah
+    // diingatkan ditandai di database.
+    await kirimPengingatMasaAnggota(env).catch(error => console.error('[pengingat]', error?.message ?? error));
     await processBackgroundSyncQueue(env, controller?.scheduledTime || Date.now());
   }
 };

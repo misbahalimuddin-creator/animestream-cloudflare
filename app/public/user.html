@@ -42,7 +42,13 @@
     .catatan { font-size: 12px; color: #7d889a; margin-top: 16px; line-height: 1.6; }
     a { color: #58a6ff; }
     [hidden] { display: none !important; }
-  </style>
+  
+    .rincian { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 6px; }
+    .rincian > div { background: #10141c; border: 1px solid #232a36; border-radius: 10px; padding: 10px 12px; }
+    .rincian span { display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #7d889a; }
+    .rincian span small { text-transform: none; letter-spacing: 0; font-size: 10.5px; }
+    .rincian b { display: block; margin-top: 4px; font-size: 15px; }
+</style>
 </head>
 <body>
   <div class="bungkus">
@@ -65,6 +71,20 @@
           <dt>Bergabung</dt><dd id="bergabung">-</dd>
           <dt id="dt-email" hidden>Email</dt><dd id="email" hidden>-</dd>
         </dl>
+
+        <!-- Rincian keanggotaan: paket, masa aktif, sisa masa aktif, harga.
+             Hanya ditampilkan kepada pemilik akun yang statusnya anggota. -->
+        <section id="bagian-anggota" hidden>
+          <h2>Keanggotaanmu</h2>
+          <div class="rincian">
+            <div><span>Paket</span><b id="paket-nama">-</b></div>
+            <div><span>Masa aktif</span><b id="paket-masa">-</b></div>
+            <div><span>Sisa masa aktif <small>(hari ini tidak dihitung)</small></span><b id="paket-sisa">-</b></div>
+            <div><span>Harga</span><b id="paket-harga">-</b></div>
+          </div>
+          <p class="ket" id="paket-catatan"></p>
+          <a href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Perpanjang — bayar harga yang sama</button></a>
+        </section>
 
         <section id="bagian-milik" hidden>
           <h2>Perbarui profilmu</h2>
@@ -122,6 +142,21 @@
         $('status-anggota').textContent = 'Pengunjung biasa';
       }
       $('bergabung').textContent = p.gabung ? new Date(String(p.gabung).replace(' ', 'T') + (String(p.gabung).includes('Z') ? '' : 'Z')).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+
+      // Rincian keanggotaan hanya untuk pemilik akun yang berstatus anggota.
+      if (p.member && p.milik_sendiri) {
+        $('bagian-anggota').hidden = false;
+        $('paket-nama').textContent = p.member_plan || (p.member_bulan ? p.member_bulan + ' Bulan' : 'Keanggotaan');
+        $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' hari' : '-';
+        $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' hari';
+        $('paket-harga').textContent = Number(p.member_harga || 0) > 0
+          ? 'Rp' + Number(p.member_harga).toLocaleString('id-ID') : 'belum ditetapkan';
+        $('paket-catatan').textContent = 'Masa aktif berakhir '
+          + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
+          + '. Memperpanjang dengan harga yang sama akan menambah masa aktif — sisa yang masih berjalan tetap dihitung, tidak hangus.';
+      } else {
+        $('bagian-anggota').hidden = true;
+      }
 
       if (p.milik_sendiri) {
         $('bagian-milik').hidden = false;
