@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Pengguna &amp; Email - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1.19">
+  <style>
+    .pengguna-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+    .pengguna-toolbar input { flex: 1; min-width: 200px; }
+    .pengguna-list { display: flex; flex-direction: column; gap: 8px; }
+    .pengguna-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #2a2f3a;
+                     border-radius: 10px; background: #161a22; }
+    .pengguna-avatar { width: 38px; height: 38px; border-radius: 50%; background: #232a36; flex: none; overflow: hidden;
+                       display: flex; align-items: center; justify-content: center; font-weight: 700; color: #58a6ff; }
+    .pengguna-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .pengguna-utama { flex: 1; min-width: 0; }
+    .pengguna-utama strong { display: block; font-size: 14px; }
+    .pengguna-utama small { opacity: .62; font-size: 11px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tanda { font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+    .tanda.anggota { background: #10432b; color: #4ade80; }
+    .tanda.biasa { background: #232a36; color: #a9b2c1; }
+    .tanda.google { background: #1b2c4a; color: #8ab4f8; }
+    .email-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .email-grid label { display: block; font-size: 12px; margin-bottom: 6px; opacity: .78; }
+    .email-grid input, .email-grid select { width: 100%; }
+    .saklar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
+    .alamat-balik { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #0d1017; padding: 9px 11px;
+                    border-radius: 8px; word-break: break-all; margin-top: 8px; }
+  </style>
+</head>
+<body class="admin-pending" data-admin-page="users">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.30</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">AKUN PENGGUNA</span><h1>Pengguna &amp; Email</h1><p>Daftar akun yang mendaftar di situs, pengaturan pengiriman email, dan masuk lewat akun Google.</p></div></section>
+        <div class="dashboard page-dashboard">
+          <section class="admin-panel active" id="panel-users">
+
+            <div class="admin-card">
+              <h2>Ringkasan akun</h2>
+              <div class="feature-list" id="ringkas"><span>Memuat…</span></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Daftar pengguna</h2><p>Menampilkan maksimal 100 akun terbaru. Email hanya dipakai untuk notifikasi — tidak pernah ditampilkan di halaman publik.</p></div></div>
+              <div class="pengguna-toolbar">
+                <input type="text" id="cari" placeholder="Cari nama pengguna atau email…" maxlength="40"/>
+                <button class="button secondary" id="tombol-cari" type="button">Cari</button>
+              </div>
+              <div class="pengguna-list" id="daftar"><p class="muted">Memuat…</p></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Pengiriman email</h2><p>Untuk notifikasi (pendaftaran, jadi anggota, dan pemberitahuan ke kamu). <b>Cloudflare Worker tidak bisa memakai SMTP langsung</b> karena tidak punya koneksi TCP — pakai kunci API dari penyedia di bawah, semuanya ada paket gratisnya.</p></div></div>
+              <div class="saklar"><input type="checkbox" id="email-aktif"/><label for="email-aktif">Aktifkan pengiriman email</label></div>
+              <div class="email-grid" style="margin-top:12px">
+                <div><label for="email-penyedia">Penyedia</label><select id="email-penyedia"></select></div>
+                <div><label for="email-dari-email">Alamat pengirim</label><input type="email" id="email-dari-email" placeholder="notifikasi@animekuid.com"/></div>
+                <div><label for="email-dari-nama">Nama pengirim</label><input type="text" id="email-dari-nama" maxlength="60" placeholder="Animeku ID"/></div>
+                <div><label for="email-balas">Balasan ke (opsional)</label><input type="email" id="email-balas" placeholder="admin@animekuid.com"/></div>
+              </div>
+              <label for="email-kunci" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Kunci API <span id="email-kunci-status" class="muted"></span></label>
+              <input type="password" id="email-kunci" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+              <div class="saklar"><input type="checkbox" id="email-notif-daftar"/><label for="email-notif-daftar">Kirim email sambutan saat pendaftaran</label></div>
+              <div class="saklar"><input type="checkbox" id="email-notif-anggota"/><label for="email-notif-anggota">Kirim email saat pengguna jadi anggota</label></div>
+              <div class="saklar"><input type="checkbox" id="email-notif-admin"/><label for="email-notif-admin">Beri tahu saya (pengelola) setiap ada anggota baru</label></div>
+              <label for="email-admin" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Email pengelola (untuk pemberitahuan)</label>
+              <input type="email" id="email-admin" placeholder="emailkamu@contoh.id"/>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="email-simpan" type="button">Simpan pengaturan email</button>
+                <input type="email" id="email-uji-ke" placeholder="kirim email uji ke…" style="max-width:230px"/>
+                <button class="button secondary" id="email-uji" type="button">Kirim email uji</button>
+              </div>
+              <div id="email-pesan" class="message" aria-live="polite"></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Masuk dengan akun Google</h2><p>Perlu dibuat sendiri di Google Cloud Console (gratis). Buat <b>OAuth client ID</b> jenis <i>Web application</i>, lalu tempelkan alamat balik di bawah ke kolom <i>Authorized redirect URIs</i>.</p></div></div>
+              <div class="saklar"><input type="checkbox" id="google-aktif"/><label for="google-aktif">Aktifkan tombol "Masuk dengan Google"</label></div>
+              <label for="google-id" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Client ID</label>
+              <input type="text" id="google-id" placeholder="xxxxxxxx.apps.googleusercontent.com"/>
+              <label for="google-rahasia" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Client secret <span id="google-rahasia-status" class="muted"></span></label>
+              <input type="password" id="google-rahasia" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+              <p class="form-note" style="margin-top:12px">Alamat balik yang harus didaftarkan di Google:</p>
+              <div class="alamat-balik" id="alamat-balik">memuat…</div>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="google-simpan" type="button">Simpan pengaturan Google</button>
+              </div>
+              <div id="google-pesan" class="message" aria-live="polite"></div>
+            </div>
+
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/admin.js?v=1.21" defer></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var P = $('email-pesan'), G = $('google-pesan');
+    function tulis(el, teks, jenis) { el.textContent = teks || ''; el.className = 'message ' + (jenis || ''); }
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function minta(path, opsi) {
+      return fetch(path, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, opsi || {}, {
+        headers: Object.assign({}, (opsi && opsi.headers) || {}, (opsi && opsi.body ? { 'content-type': 'application/json' } : {}))
+      })).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok || d.success === false) throw new Error(d.error || ('HTTP ' + r.status));
+          return d;
+        });
+      });
+    }
+    function tanggal(v) {
+      if (!v) return '-';
+      var s = String(v);
+      return new Date(s.replace(' ', 'T') + (s.slice(-1) === 'Z' ? '' : 'Z')).toLocaleDateString('id-ID');
+    }
+
+    // ---- daftar akun ----
+    function muatPengguna(cari) {
+      var daftar = $('daftar');
+      daftar.innerHTML = '<p class="muted">Memuat…</p>';
+      minta('/api/admin/users' + (cari ? '?cari=' + encodeURIComponent(cari) : ''))
+        .then(function (d) {
+          $('ringkas').innerHTML = ''
+            + '<span>✓ ' + Number(d.total || 0).toLocaleString('id-ID') + ' akun terdaftar</span>'
+            + '<span>✓ ' + Number(d.anggota || 0).toLocaleString('id-ID') + ' akun anggota aktif</span>';
+          var item = d.items || [];
+          if (!item.length) { daftar.innerHTML = '<p class="muted">Belum ada akun' + (cari ? ' yang cocok dengan pencarian.' : '.') + '</p>'; return; }
+          daftar.innerHTML = item.map(function (u) {
+            var inisial = (u.display_name || u.username || '?').charAt(0).toUpperCase();
+            return '<div class="pengguna-item">'
+              + '<div class="pengguna-avatar">' + (u.avatar_url ? '<img src="' + esc(u.avatar_url) + '" alt="" referrerpolicy="no-referrer"/>' : esc(inisial)) + '</div>'
+              + '<div class="pengguna-utama"><strong>' + esc(u.display_name || u.username)
+              + ' <span class="tanda ' + (u.member ? 'anggota' : 'biasa') + '">' + (u.member ? 'anggota' : 'biasa') + '</span>'
+              + (u.lewat_google ? ' <span class="tanda google">Google</span>' : '') + '</strong>'
+              + '<small>@' + esc(u.username) + (u.email ? ' · ' + esc(u.email) : ' · email belum diisi') + '</small>'
+              + '<small>Daftar ' + tanggal(u.created_at) + ' · Terakhir masuk ' + (u.last_login_at ? tanggal(u.last_login_at) : 'belum pernah') + (u.member_until ? ' · Anggota sampai ' + tanggal(u.member_until) : '') + '</small>'
+              + '</div>'
+              + '<a class="button secondary" href="/user/' + encodeURIComponent(u.username) + '" target="_blank" rel="noopener" style="padding:6px 10px;font-size:11px">Lihat</a>'
+              + '</div>';
+          }).join('');
+        })
+        .catch(function (e) { daftar.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+
+    // ---- pengaturan email ----
+    function muatEmail() {
+      minta('/api/admin/email').then(function (d) {
+        var p = d.pengaturan || {};
+        var pilih = $('email-penyedia');
+        pilih.innerHTML = (d.penyedia_tersedia || []).map(function (o) {
+          return '<option value="' + esc(o.kode) + '"' + (o.kode === p.penyedia ? ' selected' : '') + '>' + esc(o.nama) + '</option>';
+        }).join('');
+        $('email-aktif').checked = !!p.aktif;
+        $('email-dari-email').value = p.dari_email || '';
+        $('email-dari-nama').value = p.dari_nama || '';
+        $('email-balas').value = p.balas_ke || '';
+        $('email-admin').value = p.admin_email || '';
+        $('email-notif-daftar').checked = p.notif_daftar !== false;
+        $('email-notif-anggota').checked = p.notif_anggota !== false;
+        $('email-notif-admin').checked = p.notif_admin === true;
+        $('email-kunci-status').textContent = p.kunci_terisi ? '(sudah tersimpan — isi hanya bila ingin mengganti)' : '(belum ada)';
+      }).catch(function (e) { tulis(P, e.message, 'error'); });
+    }
+
+    $('email-simpan').addEventListener('click', function () {
+      var b = $('email-simpan'); b.disabled = true; tulis(P, 'Menyimpan…');
+      minta('/api/admin/email', { method: 'POST', body: JSON.stringify({
+        aktif: $('email-aktif').checked,
+        penyedia: $('email-penyedia').value,
+        dari_email: $('email-dari-email').value.trim(),
+        dari_nama: $('email-dari-nama').value.trim(),
+        balas_ke: $('email-balas').value.trim(),
+        admin_email: $('email-admin').value.trim(),
+        kunci: $('email-kunci').value,
+        notif_daftar: $('email-notif-daftar').checked,
+        notif_anggota: $('email-notif-anggota').checked,
+        notif_admin: $('email-notif-admin').checked
+      }) })
+        .then(function (d) { tulis(P, d.message || 'Tersimpan.', 'success'); $('email-kunci').value = ''; muatEmail(); })
+        .catch(function (e) { tulis(P, e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
+    $('email-uji').addEventListener('click', function () {
+      var b = $('email-uji'); b.disabled = true; tulis(P, 'Mengirim…');
+      minta('/api/admin/email/uji', { method: 'POST', body: JSON.stringify({ tujuan: $('email-uji-ke').value.trim() }) })
+        .then(function (d) { tulis(P, d.message || 'Terkirim.', 'success'); })
+        .catch(function (e) { tulis(P, e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
+    // ---- pengaturan Google ----
+    function muatGoogle() {
+      minta('/api/admin/google').then(function (d) {
+        var p = d.pengaturan || {};
+        $('google-aktif').checked = !!p.aktif;
+        $('google-id').value = p.client_id || '';
+        $('google-rahasia-status').textContent = p.rahasia_terisi ? '(sudah tersimpan — isi hanya bila ingin mengganti)' : '(belum ada)';
+        $('alamat-balik').textContent = d.alamat_balik || '-';
+      }).catch(function (e) { tulis(G, e.message, 'error'); });
+    }
+
+    $('google-simpan').addEventListener('click', function () {
+      var b = $('google-simpan'); b.disabled = true; tulis(G, 'Menyimpan…');
+      minta('/api/admin/google', { method: 'POST', body: JSON.stringify({
+        aktif: $('google-aktif').checked,
+        client_id: $('google-id').value.trim(),
+        client_secret: $('google-rahasia').value
+      }) })
+        .then(function (d) { tulis(G, d.message || 'Tersimpan.', 'success'); $('google-rahasia').value = ''; muatGoogle(); })
+        .catch(function (e) { tulis(G, e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
+    $('tombol-cari').addEventListener('click', function () { muatPengguna($('cari').value.trim()); });
+    $('cari').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); muatPengguna($('cari').value.trim()); } });
+
+    muatPengguna('');
+    muatEmail();
+    muatGoogle();
+  })();
+  </script>
+</body>
+</html>

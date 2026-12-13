@@ -1856,11 +1856,15 @@ async function handleApi(request, env) {
         ? pengguna.member_until : kadaluarsa;
       await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
         .bind(sampai, text(baris.label || 'kode akses', 80), pengguna.id).run();
+      ctx.waitUntil(kirimNotifikasi(env, 'anggota', {
+        email: pengguna.email || '', username: pengguna.username, sampai, label: baris.label || ''
+      }).catch(() => {}));
       return json({
         success: true, akun: true, expires_at: sampai,
         message: `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)}. Iklan tidak ditampilkan selama kamu masuk.`
       });
     }
+    ctx.waitUntil(kirimNotifikasi(env, 'anggota-perangkat', { sampai: kadaluarsa, label: baris.label || '' }).catch(() => {}));
     const nilai = await memberCookieValue(env, baris.id, new Date(kadaluarsa).getTime());
     return new Response(JSON.stringify({
       success: true, expires_at: kadaluarsa,
@@ -1877,10 +1881,12 @@ async function handleApi(request, env) {
     const sudah = await env.DB.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
     if (sudah) return json({ success: false, error: 'Nama pengguna itu sudah dipakai. Coba yang lain.' }, 409);
     const hash = await hashSandi(sandi);
-    const hasil = await env.DB.prepare('INSERT INTO users (username, email, pass_hash) VALUES (?, ?, ?)')
-      .bind(username, text(body.email || '', 120), hash).run();
+    const email = text(body.email || '', 120);
+    const hasil = await env.DB.prepare('INSERT INTO users (username, email, pass_hash, display_name) VALUES (?, ?, ?, ?)')
+      .bind(username, email, hash, username).run();
     const id = Number(hasil.meta?.last_row_id || 0);
     const nilai = await cookiePengguna(env, id, Date.now() + 90 * 86400000);
+    if (email) ctx.waitUntil(kirimNotifikasi(env, 'daftar', { email, username }).catch(() => {}));
     return new Response(JSON.stringify({ success: true, username, member: false, message: `Selamat datang, ${username}. Akunmu sudah dibuat.` }), {
       status: 200, headers: { ...JSON_HEADERS, 'set-cookie': setCookiePengguna(nilai) }
     });
@@ -1892,9 +1898,11 @@ async function handleApi(request, env) {
     const sandi = String(body.password || '');
     if (!username || !sandi) return json({ success: false, error: 'Isi nama pengguna dan kata sandi.' }, 400);
     const user = await env.DB.prepare('SELECT id, username, pass_hash, member_until, active FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
+    // Akun yang dibuat lewat Google tidak punya kata sandi ('google' adalah
+    // penanda, bukan tiris kata sandi), jadi masuk dengan sandi harus ditolak.
     // Pesan galat disamakan untuk nama pengguna maupun sandi, supaya tidak
     // memberi tahu nama pengguna mana yang benar-benar ada.
-    if (!user || !user.active || !(await cekSandi(sandi, user.pass_hash))) {
+    if (!user || !user.active || String(user.pass_hash) === 'google' || !(await cekSandi(sandi, user.pass_hash))) {
       return json({ success: false, error: 'Nama pengguna atau kata sandi tidak cocok.' }, 401);
     }
     await env.DB.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id).run();
@@ -1914,10 +1922,58 @@ async function handleApi(request, env) {
   if (path === '/api/user/me' && method === 'GET') {
     const user = await bacaPengguna(request, env);
     return new Response(JSON.stringify(user
-      ? { success: true, masuk: true, username: user.username, member: penggunaAnggota(user), member_until: user.member_until || '' }
+      ? {
+          success: true, masuk: true, username: user.username,
+          display_name: user.display_name || user.username,
+          email: user.email || '', avatar_url: user.avatar_url || '',
+          lewat_google: Boolean(user.google_sub),
+          member: penggunaAnggota(user), member_until: user.member_until || ''
+        }
       : { success: true, masuk: false, member: false }), {
       status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
     });
+  }
+
+  // Simpan perubahan profil sendiri (nama tampilan + email).
+  if (path === '/api/user/profile' && method === 'POST') {
+    const user = await bacaPengguna(request, env);
+    if (!user) return json({ success: false, error: 'Kamu belum masuk.' }, 401);
+    const body = await request.json().catch(() => ({}));
+    const nama = text(body.display_name || '', 60);
+    const email = text(body.email || '', 120);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ success: false, error: 'Alamat email tidak sah.' }, 400);
+    if (email) {
+      const dipakai = await env.DB.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE AND id <> ?')
+        .bind(email, user.id).first();
+      if (dipakai) return json({ success: false, error: 'Email itu sudah dipakai akun lain.' }, 409);
+    }
+    await env.DB.prepare('UPDATE users SET display_name = ?, email = ? WHERE id = ?').bind(nama, email, user.id).run();
+    return json({ success: true, message: 'Profil disimpan.', display_name: nama || user.username, email });
+  }
+
+  // Profil publik per nama pengguna. Email hanya dikembalikan kepada pemilik
+  // akun itu sendiri, tidak pernah kepada pengunjung lain.
+  if (path.startsWith('/api/user/profile/') && method === 'GET') {
+    const nama = decodeURIComponent(path.slice('/api/user/profile/'.length)).trim();
+    if (!nama) return json({ success: false, error: 'Nama pengguna kosong.' }, 400);
+    const u = await env.DB.prepare(`SELECT id, username, display_name, avatar_url, member_until, created_at
+        FROM users WHERE username = ? COLLATE NOCASE`).bind(nama).first();
+    if (!u) return json({ success: false, error: 'Pengguna tidak ditemukan.' }, 404);
+    const pengunjung = await bacaPengguna(request, env);
+    const milikSendiri = Boolean(pengunjung && pengunjung.id === u.id);
+    return new Response(JSON.stringify({
+      success: true,
+      profil: {
+        username: u.username,
+        display_name: u.display_name || u.username,
+        avatar_url: u.avatar_url || '',
+        gabung: u.created_at || '',
+        member: Boolean(u.member_until && new Date(u.member_until).getTime() > Date.now()),
+        member_until: u.member_until || '',
+        milik_sendiri: milikSendiri,
+        email: milikSendiri ? (pengunjung.email || '') : ''
+      }
+    }), { status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' } });
   }
 
   if (path === '/api/member/status' && method === 'GET') {
@@ -1934,6 +1990,228 @@ async function handleApi(request, env) {
       status: 200,
       headers: { ...JSON_HEADERS, 'set-cookie': 'animeku_member=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }
     });
+  }
+
+  // ---- Masuk lewat Google ----
+  if (path === '/api/auth/google/start' && method === 'GET') {
+    const g = await bacaPengaturanGoogle(env);
+    if (!g.aktif || !g.client_id) return Response.redirect(`${new URL(request.url).origin}/member?galat=google-belum-diatur`, 302);
+    const balik = alamatBalikGoogle(request);
+    const state = `${Date.now()}.${await memberHmac(env, `google:${Date.now()}`)}`;
+    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    url.searchParams.set('client_id', g.client_id);
+    url.searchParams.set('redirect_uri', balik);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('scope', 'openid email profile');
+    url.searchParams.set('state', state);
+    url.searchParams.set('prompt', 'select_account');
+    return Response.redirect(url.toString(), 302);
+  }
+
+  if (path === '/api/auth/google/callback' && method === 'GET') {
+    const asal = new URL(request.url).origin;
+    const gagal = pesan => Response.redirect(`${asal}/member?galat=${encodeURIComponent(pesan)}`, 302);
+    const g = await bacaPengaturanGoogle(env);
+    if (!g.aktif || !g.client_id || !g.client_secret) return gagal('Masuk dengan Google belum diatur.');
+    if (url.searchParams.get('error')) return gagal('Kamu membatalkan proses masuk dengan Google.');
+
+    // Periksa state: harus bertanda tangan yang sah dan berumur pendek.
+    const state = url.searchParams.get('state') || '';
+    const [cap, tanda] = state.split('.');
+    const capUmur = Number(cap);
+    if (!capUmur || Math.abs(Date.now() - capUmur) > 10 * 60 * 1000 || await memberHmac(env, `google:${cap}`) !== tanda) {
+      return gagal('Sesi masuk kedaluwarsa. Coba lagi.');
+    }
+
+    const kode = url.searchParams.get('code') || '';
+    if (!kode) return gagal('Google tidak mengirim kode izin.');
+
+    let token, info;
+    try {
+      const tukar = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: kode, client_id: g.client_id, client_secret: g.client_secret,
+          redirect_uri: alamatBalikGoogle(request), grant_type: 'authorization_code'
+        }).toString()
+      });
+      token = await tukar.json();
+      if (!tukar.ok || !token.access_token) return gagal('Google menolak penukaran kode izin.');
+      const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { authorization: `Bearer ${token.access_token}` }
+      });
+      info = await resp.json();
+      if (!resp.ok || !info.sub) return gagal('Gagal membaca data akun Google.');
+    } catch (error) {
+      return gagal(`Gagal menghubungi Google: ${error.message}`);
+    }
+
+    const email = String(info.email || '').toLowerCase();
+    const nama = text(info.name || '', 60);
+    const foto = safeHttpsUrl(info.picture) || '';
+
+    try {
+      let user = await env.DB.prepare('SELECT id, username, email, display_name, avatar_url, google_sub FROM users WHERE google_sub = ?')
+        .bind(String(info.sub)).first();
+
+      if (!user && email) {
+        // Sudah ada akun dengan email sama: hubungkan ke Google, jangan buat ganda.
+        const sejenis = await env.DB.prepare('SELECT id, username FROM users WHERE email = ? COLLATE NOCASE').bind(email).first();
+        if (sejenis) {
+          await env.DB.prepare('UPDATE users SET google_sub = ?, avatar_url = ?, display_name = COALESCE(NULLIF(display_name, ""), ?) WHERE id = ?')
+            .bind(String(info.sub), foto, nama || sejenis.username, sejenis.id).run();
+          user = sejenis;
+        }
+      }
+
+      if (!user) {
+        let dasar = (email.split('@')[0] || 'pengguna').replace(/[^A-Za-z0-9_]/g, '').slice(0, 18) || 'pengguna';
+        if (dasar.length < 3) dasar = 'pengguna';
+        let namaPengguna = dasar;
+        for (let n = 1; n <= 40; n++) {
+          const ada = await env.DB.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(namaPengguna).first();
+          if (!ada) break;
+          namaPengguna = (dasar.slice(0, 18) + (n + 1)).slice(0, 24);
+        }
+        // Akun Google tidak punya kata sandi: penanda 'google' membuat login
+        // dengan kata sandi otomatis tertolak.
+        const hasil = await env.DB.prepare(`INSERT INTO users (username, email, pass_hash, display_name, avatar_url, google_sub)
+          VALUES (?, ?, 'google', ?, ?, ?)`)
+          .bind(namaPengguna, email, nama || namaPengguna, foto, String(info.sub)).run();
+        user = { id: Number(hasil.meta?.last_row_id || 0), username: namaPengguna };
+      }
+
+      await env.DB.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id).run();
+      const nilai = await cookiePengguna(env, user.id, Date.now() + 90 * 86400000);
+      return new Response(null, {
+        status: 302,
+        headers: { location: '/member?masuk=google', 'set-cookie': setCookiePengguna(nilai) }
+      });
+    } catch (error) {
+      return gagal(`Gagal menyiapkan akun: ${error.message}`);
+    }
+  }
+
+  // ---- Panel: pengaturan masuk lewat Google ----
+  if (path === '/api/admin/google' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const g = await bacaPengaturanGoogle(env);
+    return json({
+      success: true,
+      pengaturan: { aktif: g.aktif, client_id: g.client_id, rahasia_terisi: Boolean(g.client_secret) },
+      alamat_balik: alamatBalikGoogle(request),
+      catatan: 'Daftarkan alamat balik di atas pada Google Cloud Console (Credentials → OAuth client ID → Authorized redirect URIs).'
+    });
+  }
+
+  if (path === '/api/admin/google' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const lama = await bacaPengaturanGoogle(env);
+    const nilai = {
+      aktif: body.aktif === true,
+      client_id: text(body.client_id || '', 200),
+      // Rahasia hanya ditimpa bila yang baru diisi.
+      client_secret: String(body.client_secret || '').trim() || lama.client_secret
+    };
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+      VALUES ('google_login_json', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+      .bind(JSON.stringify(nilai)).run();
+    return json({ success: true, message: 'Pengaturan masuk lewat Google disimpan.', rahasia_terisi: Boolean(nilai.client_secret) });
+  }
+
+  // ---- Panel: daftar pengguna ----
+  if (path === '/api/admin/users' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const cari = text(url.searchParams.get('cari') || '', 40);
+    const kolom = 'id, username, email, display_name, avatar_url, google_sub, member_until, created_at, last_login_at';
+    const rows = cari
+      ? await env.DB.prepare(`SELECT ${kolom} FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY id DESC LIMIT 100`)
+          .bind(`%${cari}%`, `%${cari}%`).all()
+      : await env.DB.prepare(`SELECT ${kolom} FROM users ORDER BY id DESC LIMIT 100`).all();
+    const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+    const anggota = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE member_until IS NOT NULL AND member_until > ?')
+      .bind(new Date().toISOString()).first();
+    return json({
+      success: true,
+      items: (rows.results || []).map(u => ({
+        id: u.id, username: u.username, email: u.email || '',
+        display_name: u.display_name || '', avatar_url: u.avatar_url || '',
+        lewat_google: Boolean(u.google_sub),
+        member: Boolean(u.member_until && new Date(u.member_until).getTime() > Date.now()),
+        member_until: u.member_until || '', created_at: u.created_at || '', last_login_at: u.last_login_at || ''
+      })),
+      total: Number(total?.n || 0), anggota: Number(anggota?.n || 0)
+    });
+  }
+
+  // ---- Panel: pengaturan email & notifikasi ----
+  if (path === '/api/admin/email' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const cfg = await bacaPengaturanEmail(env);
+    return json({
+      success: true,
+      pengaturan: {
+        aktif: cfg.aktif, penyedia: cfg.penyedia,
+        kunci_terisi: Boolean(cfg.kunci),
+        dari_nama: cfg.dari_nama, dari_email: cfg.dari_email,
+        balas_ke: cfg.balas_ke, admin_email: cfg.admin_email,
+        notif_daftar: cfg.notif_daftar, notif_anggota: cfg.notif_anggota, notif_admin: cfg.notif_admin
+      },
+      penyedia_tersedia: Object.entries(PROVIDER_EMAIL).map(([k, v]) => ({ kode: k, nama: v.nama })),
+      catatan: 'Cloudflare Worker tidak bisa memakai SMTP langsung (tidak ada koneksi TCP). Pakai kunci API dari penyedia.'
+    });
+  }
+
+  if (path === '/api/admin/email' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const email = text(body.dari_email || '', 120);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ success: false, error: 'Alamat pengirim tidak sah.' }, 400);
+    const adminEmail = text(body.admin_email || '', 120);
+    if (adminEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) return json({ success: false, error: 'Alamat email pengelola tidak sah.' }, 400);
+    const lama = await bacaPengaturanEmail(env);
+    // Kunci API hanya ditimpa bila yang baru diisi — supaya menyimpan pengaturan
+    // lain tidak menghapus kunci yang sudah ada.
+    const kunci = String(body.kunci || '').trim() || lama.kunci;
+    const nilai = {
+      aktif: body.aktif === true,
+      penyedia: PROVIDER_EMAIL[body.penyedia] ? body.penyedia : lama.penyedia,
+      kunci,
+      dari_nama: text(body.dari_nama || '', 60),
+      dari_email: email,
+      balas_ke: text(body.balas_ke || '', 120),
+      admin_email: adminEmail,
+      notif_daftar: body.notif_daftar !== false,
+      notif_anggota: body.notif_anggota !== false,
+      notif_admin: body.notif_admin === true
+    };
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+      VALUES ('email_settings_json', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+      .bind(JSON.stringify(nilai)).run();
+    return json({ success: true, message: 'Pengaturan email disimpan.', kunci_terisi: Boolean(kunci) });
+  }
+
+  if (path === '/api/admin/email/uji' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const tujuan = text(body.tujuan || '', 120);
+    if (!tujuan) return json({ success: false, error: 'Isi alamat tujuan uji.' }, 400);
+    const hasil = await kirimEmail(env, {
+      to: tujuan, subject: 'Uji pengiriman email — Animeku ID',
+      html: kerangkaEmail('Pengiriman email berhasil',
+        'Kalau kamu membaca ini, pengaturan email di panel sudah benar dan notifikasi siap dipakai.',
+        'Email uji dari panel admin Animeku ID.')
+    });
+    return json({ success: hasil.ok, message: hasil.pesan, ...(hasil.ok ? {} : { error: hasil.pesan }) });
   }
 
   // ---- Panel: kelola kode akses ----
@@ -2956,10 +3234,33 @@ async function bacaPengguna(request, env) {
   if (await memberHmac(env, `user:${id}.${expMs}`) !== tanda) return null;
   const waktu = Number(expMs);
   if (!Number.isFinite(waktu) || waktu < Date.now()) return null;
-  const user = await env.DB.prepare('SELECT id, username, email, member_until, member_note, active FROM users WHERE id = ?')
-    .bind(Number(id) || 0).first();
+  const user = await env.DB.prepare(`SELECT id, username, email, display_name, avatar_url, google_sub,
+      member_until, member_note, active FROM users WHERE id = ?`).bind(Number(id) || 0).first();
   if (!user || !user.active) return null;
   return user;
+}
+
+// ---------------------------------------------------------------------------
+// Masuk lewat akun Google (OAuth 2.0 / OpenID Connect).
+// Alamat balik (redirect URI) diambil dari permintaan itu sendiri, jadi tidak
+// ada yang perlu ditulis ulang kalau domainnya berubah.
+// ---------------------------------------------------------------------------
+
+async function bacaPengaturanGoogle(env) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind('google_login_json').first();
+  let data = {};
+  try { data = JSON.parse(baris?.setting_value || '{}') || {}; } catch { data = {}; }
+  return {
+    aktif: data.aktif === true,
+    client_id: String(data.client_id || ''),
+    client_secret: String(data.client_secret || ''),
+    redirect_uri: String(data.redirect_uri || '')
+  };
+}
+
+function alamatBalikGoogle(request) {
+  return `${new URL(request.url).origin}/api/auth/google/callback`;
 }
 
 function setCookiePengguna(nilai) {
@@ -2967,8 +3268,137 @@ function setCookiePengguna(nilai) {
   return `animeku_user=${nilai ? encodeURIComponent(nilai) : ''}; Path=/; ${umur}; HttpOnly; Secure; SameSite=Lax`;
 }
 
+// ---------------------------------------------------------------------------
+// Email: pengaturan di panel + pengiriman lewat API penyedia.
+//
+// Cloudflare Worker tidak punya koneksi TCP, jadi SMTP langsung tidak mungkin
+// dari sini. Yang dipakai adalah API HTTPS penyedia email (Resend, Brevo,
+// Mailjet, SMTP2GO) — semuanya punya paket gratis untuk skala kecil.
+// ---------------------------------------------------------------------------
+
+const PROVIDER_EMAIL = {
+  resend:  { nama: 'Resend',  endpoint: 'https://api.resend.com/emails' },
+  brevo:   { nama: 'Brevo',   endpoint: 'https://api.brevo.com/v3/smtp/email' },
+  mailjet: { nama: 'Mailjet', endpoint: 'https://api.mailjet.com/v3.1/send' },
+  smtp2go: { nama: 'SMTP2GO', endpoint: 'https://api.smtp2go.com/v3/email/send' }
+};
+
+function escHtml(teks) {
+  return String(teks ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function bacaPengaturanEmail(env) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind('email_settings_json').first();
+  let data = {};
+  try { data = JSON.parse(baris?.setting_value || '{}') || {}; } catch { data = {}; }
+  return {
+    aktif: data.aktif === true,
+    penyedia: PROVIDER_EMAIL[data.penyedia] ? data.penyedia : 'resend',
+    kunci: String(data.kunci || ''),
+    dari_nama: String(data.dari_nama || 'Animeku ID'),
+    dari_email: String(data.dari_email || ''),
+    balas_ke: String(data.balas_ke || ''),
+    admin_email: String(data.admin_email || ''),
+    notif_daftar: data.notif_daftar !== false,
+    notif_anggota: data.notif_anggota !== false,
+    notif_admin: data.notif_admin === true
+  };
+}
+
+async function kirimEmail(env, opsi) {
+  const cfg = await bacaPengaturanEmail(env);
+  if (!cfg.aktif || !cfg.kunci || !cfg.dari_email) {
+    return { ok: false, pesan: 'Pengiriman email belum diaktifkan atau belum lengkap (penyedia, kunci, dan alamat pengirim wajib).' };
+  }
+  const p = PROVIDER_EMAIL[cfg.penyedia];
+  const tujuan = (Array.isArray(opsi.to) ? opsi.to : [opsi.to]).filter(Boolean);
+  if (!tujuan.length) return { ok: false, pesan: 'Tidak ada alamat tujuan.' };
+  const pengirim = cfg.dari_nama ? `${cfg.dari_nama} <${cfg.dari_email}>` : cfg.dari_email;
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '' };
+
+  if (cfg.penyedia === 'resend') {
+    init.headers.authorization = `Bearer ${cfg.kunci}`;
+    init.body = JSON.stringify({ from: pengirim, to: tujuan, subject: opsi.subject, html: opsi.html,
+      ...(cfg.balas_ke ? { reply_to: cfg.balas_ke } : {}) });
+  } else if (cfg.penyedia === 'brevo') {
+    init.headers['api-key'] = cfg.kunci;
+    init.body = JSON.stringify({ sender: { name: cfg.dari_nama, email: cfg.dari_email },
+      to: tujuan.map(e => ({ email: e })), subject: opsi.subject, htmlContent: opsi.html,
+      ...(cfg.balas_ke ? { replyTo: { email: cfg.balas_ke } } : {}) });
+  } else if (cfg.penyedia === 'mailjet') {
+    const [kunci, rahasia] = cfg.kunci.split(':');
+    init.headers.authorization = 'Basic ' + btoa(`${kunci}:${rahasia || ''}`);
+    init.body = JSON.stringify({ Messages: [{ From: { Email: cfg.dari_email, Name: cfg.dari_nama },
+      To: tujuan.map(e => ({ Email: e })), Subject: opsi.subject, HTMLPart: opsi.html }] });
+  } else {
+    init.body = JSON.stringify({ api_key: cfg.kunci, sender: pengirim, to: tujuan,
+      subject: opsi.subject, html_body: opsi.html });
+  }
+
+  try {
+    const r = await fetch(p.endpoint, init);
+    const teks = await r.text();
+    if (!r.ok) return { ok: false, pesan: `${p.nama} menolak (${r.status}): ${teks.slice(0, 220)}` };
+    return { ok: true, pesan: `Email dikirim lewat ${p.nama}.` };
+  } catch (error) {
+    return { ok: false, pesan: `Gagal menghubungi ${p.nama}: ${error.message}` };
+  }
+}
+
+function kerangkaEmail(judul, isi, kaki) {
+  return `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0b0e14;padding:24px">
+  <div style="max-width:520px;margin:0 auto;background:#141922;border:1px solid #232a36;border-radius:14px;padding:24px;color:#e6e9ef">
+    <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#58a6ff">ANIMEKU ID</div>
+    <h2 style="margin:8px 0 12px;font-size:20px;color:#e6e9ef">${judul}</h2>
+    <div style="font-size:14px;line-height:1.65;color:#c9d2e0">${isi}</div>
+    <p style="margin-top:22px;font-size:12px;line-height:1.6;color:#7d889a">${kaki || 'Email otomatis dari situs Animeku ID. Tidak perlu dibalas.'}</p>
+  </div></div>`;
+}
+
+// Kirim notifikasi yang relevan. Selalu dibungkus try/catch oleh pemanggil,
+// supaya kegagalan email tidak pernah menggagalkan pendaftaran atau penukaran kode.
+async function kirimNotifikasi(env, jenis, data) {
+  const cfg = await bacaPengaturanEmail(env);
+  if (!cfg.aktif || !cfg.kunci) return;
+  const alamatSitus = 'https://animestream.animekuid.com';
+
+  if (jenis === 'daftar' && cfg.notif_daftar && data.email) {
+    await kirimEmail(env, { to: data.email, subject: 'Akun Animeku ID kamu sudah dibuat',
+      html: kerangkaEmail(`Selamat datang, ${escHtml(data.username)}!`,
+        `Akunmu sudah aktif dengan nama pengguna <b>${escHtml(data.username)}</b>.<br/><br/>
+         Pakai kode akses dari pembelian untuk membuka mode <b>bebas iklan</b>: masukkan kodenya di
+         <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a> saat kamu sudah masuk.`) });
+  }
+
+  if (jenis === 'anggota' && data.email) {
+    if (cfg.notif_anggota) {
+      await kirimEmail(env, { to: data.email, subject: 'Kamu sekarang anggota — bebas iklan',
+        html: kerangkaEmail('Status anggota aktif',
+          `Terima kasih! Akun <b>${escHtml(data.username)}</b> kini anggota sampai
+           <b>${escHtml(String(data.sampai || '').slice(0, 10))}</b>.<br/><br/>
+           Selama kamu masuk, iklan tidak ditampilkan. Kalau status tidak berubah, muat ulang halaman.`) });
+    }
+    if (cfg.notif_admin && cfg.admin_email) {
+      await kirimEmail(env, { to: cfg.admin_email, subject: 'Anggota baru di Animeku ID',
+        html: kerangkaEmail('Ada anggota baru',
+          `Akun <b>${escHtml(data.username)}</b> (${escHtml(data.email)}) baru saja menjadi anggota
+           sampai ${escHtml(String(data.sampai || '').slice(0, 10))}. Kode yang dipakai: ${escHtml(data.label || 'tanpa keterangan')}.`,
+          'Pemberitahuan untuk pengelola situs.') });
+    }
+  }
+
+  if (jenis === 'anggota-perangkat' && cfg.notif_admin && cfg.admin_email) {
+    await kirimEmail(env, { to: cfg.admin_email, subject: 'Kode akses dipakai di perangkat',
+      html: kerangkaEmail('Kode akses dipakai',
+        `Sebuah kode akses dipakai tanpa akun (menempel di perangkat), berlaku sampai
+         ${escHtml(String(data.sampai || '').slice(0, 10))}. Keterangan: ${escHtml(data.label || 'tanpa keterangan')}.`,
+        'Pemberitahuan untuk pengelola situs.') });
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) return handleApi(request, env);
     // Berkas Media Library. Satu berkas tidak pernah berubah isinya, jadi aman
@@ -2996,6 +3426,10 @@ export default {
     if ((url.pathname === '/member' || url.pathname === '/member/') && request.method === 'GET') {
       return env.ASSETS.fetch(new Request(new URL('/member.html', url.origin), request));
     }
+    // Halaman profil publik per nama pengguna: /user/<username>
+    if (url.pathname.startsWith('/user/') && request.method === 'GET') {
+      return env.ASSETS.fetch(new Request(new URL('/user.html', url.origin), request));
+    }
 
     const adminRoutes = {
       '/admin': '/admin/dashboard.html',
@@ -3010,6 +3444,7 @@ export default {
       '/admin/media': '/admin/media.html',
       '/admin/slider': '/admin/slider.html',
       '/admin/ads': '/admin/ads.html',
+      '/admin/users': '/admin/users.html',
       '/admin/settings': '/admin/settings.html',
       '/admin/logs': '/admin/logs.html'
     };
