@@ -149,7 +149,7 @@
       if (page === 'series') loadSeries();
       if (page === 'metadata') { loadDiagnostics(); loadProviderHealth(); }
       if (page === 'logs') loadLogs();
-      if (page === 'ads') { loadAdsSettings(); loadMembership(); }
+      if (page === 'ads') { loadAdsSettings(); }
     } catch {
       if (page !== 'login') { window.location.replace('/admin/login'); return; }
       setPageReady();
@@ -882,85 +882,6 @@
   const adsList = $('ads-list');
   if (adsList) adsList.addEventListener('click', onAdsListClick);
 
-  // ---- Kode akses member (bebas iklan) ------------------------------------
-  function renderMemberCodes(data) {
-    const ringkas = $('member-ringkas');
-    if (ringkas) {
-      ringkas.innerHTML = ''
-        + '<span>✓ ' + Number(data.total || 0).toLocaleString('id-ID') + ' kode dibuat</span>'
-        + '<span>✓ Tersedia: ' + Number(data.tersedia || 0).toLocaleString('id-ID') + '</span>'
-        + '<span>✓ Sudah dipakai: ' + Number(data.terpakai || 0).toLocaleString('id-ID') + '</span>'
-        + '<span>✓ Akun terdaftar: ' + Number(data.pengguna_total || 0).toLocaleString('id-ID') + '</span>'
-        + '<span>✓ Akun anggota aktif: ' + Number(data.pengguna_anggota || 0).toLocaleString('id-ID') + '</span>';
-    }
-    const daftar = $('member-daftar');
-    if (!daftar) return;
-    const items = data.items || [];
-    if (!items.length) {
-      daftar.innerHTML = '<p class="muted">Belum ada kode. Buat kode pertama di atas.</p>';
-      return;
-    }
-    daftar.innerHTML = items.slice(0, 40).map(item => {
-      const warna = item.status === 'tersedia' ? '#4ade80' : (item.status === 'dipakai' ? '#fbbf24' : '#94a3b8');
-      const sampai = item.expires_at ? new Date(item.expires_at).toLocaleDateString('id-ID') : '-';
-      const dipakai = item.used_at ? new Date(String(item.used_at).replace(' ', 'T') + 'Z').toLocaleDateString('id-ID') : '-';
-      return '<div class="ads-item-card" style="padding:8px 12px">'
-        + '<div class="ads-item-meta"><strong>•••• ' + esc(item.code_hint || '') + '</strong>'
-        + '<small>' + esc(item.label || 'tanpa keterangan') + ' · berlaku ' + Number(item.months || 1) + ' bulan, sampai ' + sampai + '</small></div>'
-        + '<div style="font-size:12px;color:' + warna + '">' + esc(item.status) + (item.used_at ? ' (' + dipakai + ')' : '') + '</div>'
-        + (item.active ? '<button class="button secondary" type="button" data-member-revoke="' + item.id + '" style="padding:5px 9px;font-size:11px">Nonaktifkan</button>' : '')
-        + '</div>';
-    }).join('');
-  }
-
-  async function loadMembership() {
-    const ringkas = $('member-ringkas');
-    if (!ringkas) return;
-    try {
-      renderMemberCodes(await call('/api/admin/membership'));
-    } catch (error) {
-      ringkas.innerHTML = '<span class="muted">' + esc(error.message) + '</span>';
-    }
-  }
-
-  async function buatKodeMember() {
-    const tombol = $('member-buat');
-    const target = $('member-hasil');
-    if (tombol) tombol.disabled = true;
-    try {
-      const hasil = await call('/api/admin/membership', { method: 'POST', body: JSON.stringify({
-        jumlah: Number($('member-jumlah')?.value || 1),
-        bulan: Number($('member-bulan')?.value || 1),
-        label: $('member-label')?.value.trim() || ''
-      }) });
-      message(target, hasil.message || 'Kode dibuat.', 'success');
-      const kotak = $('member-kode-baru');
-      if (kotak) {
-        kotak.innerHTML = '<div class="form-note">Salin sekarang — kode hanya ditampilkan sekali:</div>'
-          + (hasil.codes || []).map(k => '<div style="font-family:ui-monospace,Menlo,monospace;font-size:16px;letter-spacing:.1em;padding:8px 10px;background:#0d1017;border-radius:8px;margin:6px 0">' + esc(k) + '</div>').join('');
-      }
-      setValue('member-label', '');
-      await loadMembership();
-    } catch (error) { message(target, error.message, 'error'); }
-    finally { if (tombol) tombol.disabled = false; }
-  }
-
-  async function onMemberClick(event) {
-    const tombol = event.target.closest('button[data-member-revoke]');
-    if (!tombol) return;
-    if (!window.confirm('Nonaktifkan kode ini? Anggota yang memakainya langsung kehilangan status bebas iklan.')) return;
-    const target = $('member-hasil');
-    try {
-      const hasil = await call('/api/admin/membership/' + tombol.getAttribute('data-member-revoke') + '/revoke', { method: 'POST', body: JSON.stringify({}) });
-      message(target, hasil.message || 'Kode dinonaktifkan.', 'success');
-      await loadMembership();
-    } catch (error) { message(target, error.message, 'error'); }
-  }
-
-  on('member-buat', 'click', buatKodeMember);
-  on('member-muat', 'click', loadMembership);
-  const memberDaftar = $('member-daftar');
-  if (memberDaftar) memberDaftar.addEventListener('click', onMemberClick);
   on('add-nav-menu-item', 'click', () => {
     if (navMenuDraft.length >= 15) { message($('nav-menu-message'), 'Maksimal 15 item menu.', 'error'); return; }
     navMenuDraft.push({ label: 'Menu Baru', url: '/', action: 'link', enabled: true, open_new_tab: false });
