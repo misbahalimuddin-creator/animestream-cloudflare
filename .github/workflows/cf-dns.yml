@@ -1,0 +1,43 @@
+name: Periksa Cloudflare DNS
+
+# Sementara: hanya untuk memeriksa apakah token punya hak DNS.
+# Dijalankan manual dari repositori.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verifikasi token & hak DNS
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          API="https://api.cloudflare.com/client/v4"
+          get() { curl -sS -H "Authorization: Bearer $CF" -H "Content-Type: application/json" "$1"; }
+
+          echo "== 1. Token =="
+          get "$API/user/tokens/verify" | jq -r '"   status : \(.result.status // "-")\n   sukses : \(.success)\n   galat  : \(.errors | map("\(.code) \(.message)") | join("; "))"'
+
+          echo
+          echo "== 2. Zone animekuid.com =="
+          Z=$(get "$API/zones?name=animekuid.com")
+          echo "$Z" | jq -r 'if .success then (.result[] | "   zone: \(.name) | status: \(.status)") else "   GAGAL membaca zone: \(.errors | map(.message) | join("; "))" end'
+          ZID=$(echo "$Z" | jq -r '.result[0].id // ""')
+
+          echo
+          echo "== 3. Catatan DNS =="
+          if [ -z "$ZID" ]; then
+            echo "   dilewati (zone tidak terbaca)"
+            exit 0
+          fi
+          get "$API/zones/$ZID/dns_records?per_page=100" | jq -r '
+          if .success then
+            "   total catatan: \(.result | length)",
+            (.result | sort_by(.name)[] | "     \(.name)  \(.type)  proxied=\(.proxied)")
+          else
+            "   GAGAL - hak baca DNS tidak ada: \(.errors | map(.message) | join("; "))"
+          end'
