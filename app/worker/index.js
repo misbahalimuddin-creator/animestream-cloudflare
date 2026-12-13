@@ -1896,6 +1896,10 @@ async function handleApi(request, env, ctx) {
     // perangkat yang dipakai sekarang.
     const pengguna = await bacaPengguna(request, env);
     if (pengguna) {
+      // Catat siapa pemakainya, supaya penonaktifan kode bisa mencabut status
+      // anggota orang yang tepat. Kode sudah diklaim di atas, jadi ini aman.
+      await env.DB.prepare('UPDATE membership_codes SET used_by = ?, used_by_username = ? WHERE id = ?')
+        .bind(pengguna.id, pengguna.username, baris.id).run();
       const sampai = penggunaAnggota(pengguna) && new Date(pengguna.member_until).getTime() > new Date(kadaluarsa).getTime()
         ? pengguna.member_until : kadaluarsa;
       await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
@@ -2272,7 +2276,7 @@ async function handleApi(request, env, ctx) {
   if (path === '/api/admin/membership' && method === 'GET') {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
-    const rows = await env.DB.prepare(`SELECT id, code_hint, label, months, active, used_at, expires_at, created_at
+    const rows = await env.DB.prepare(`SELECT id, code_hint, label, months, active, used_at, expires_at, created_at, used_by_username
       FROM membership_codes ORDER BY id DESC LIMIT 200`).all();
     const item = rows.results || [];
     // Ringkasan akun pengguna: berguna untuk melihat berapa yang sudah mendaftar
@@ -2323,9 +2327,29 @@ async function handleApi(request, env, ctx) {
     if (unauthorized) return unauthorized;
     const id = Number(path.slice('/api/admin/membership/'.length, -'/revoke'.length));
     if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID kode tidak valid.' }, 400);
-    const hasil = await env.DB.prepare('UPDATE membership_codes SET active = 0 WHERE id = ?').bind(id).run();
-    if (Number(hasil.meta?.changes || 0) !== 1) return json({ success: false, error: 'Kode tidak ditemukan.' }, 404);
-    return json({ success: true, message: 'Kode dinonaktifkan. Anggota yang memakainya langsung kehilangan status bebas iklan.' });
+    const kode = await env.DB.prepare('SELECT id, months, used_at, used_by, used_by_username FROM membership_codes WHERE id = ?')
+      .bind(id).first();
+    if (!kode) return json({ success: false, error: 'Kode tidak ditemukan.' }, 404);
+    await env.DB.prepare('UPDATE membership_codes SET active = 0 WHERE id = ?').bind(id).run();
+
+    // Cabut status anggota orang yang memakai kode ini. Pemakainya hanya
+    // tercatat sejak migrasi 0019; kode yang dipakai sebelumnya tidak punya
+    // penanda itu, dan itu disebutkan apa adanya di pesannya.
+    let pesan = 'Kode dinonaktifkan. Kode ini belum dipakai, jadi tidak ada status anggota yang perlu diubah.';
+    if (kode.used_by) {
+      const pemakai = await env.DB.prepare('SELECT id, username, member_until FROM users WHERE id = ?').bind(kode.used_by).first();
+      if (pemakai) {
+        const sampai = potongMasaAnggota(pemakai.member_until, kode.months);
+        await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
+          .bind(sampai, sampai ? 'sebagian masa anggota dicabut bersama kodenya' : '', pemakai.id).run();
+        pesan = sampai
+          ? `Kode dinonaktifkan. Masa anggota ${pemakai.username} dikurangi ${Number(kode.months || 1)} bulan, kini berlaku sampai ${String(sampai).slice(0, 10)}.`
+          : `Kode dinonaktifkan. Status anggota ${pemakai.username} kini dicabut — iklan tampil kembali untuk akun itu.`;
+      }
+    } else if (kode.used_at) {
+      pesan = 'Kode dinonaktifkan. Kode ini dipakai sebelum catatan pemakai ada, jadi status anggotanya tidak ikut berubah — periksa akunnya di daftar pengguna bila perlu dicabut.';
+    }
+    return json({ success: true, message: pesan });
   }
 
 
@@ -3347,6 +3371,17 @@ const PROVIDER_EMAIL = {
 // halaman Cara Jadi Member, FAQ, Syarat & Ketentuan, Refund, dan Privasi —
 // sekaligus menjadi bahan yang diperiksa saat verifikasi pembayaran.
 // ---------------------------------------------------------------------------
+
+// Kode yang dicabut mengurangi masa anggota sebanyak bulan kode itu — bukan
+// menghapus semuanya, supaya pemakai yang menukar beberapa kode hanya kehilangan
+// bagian milik kode yang dicabut. Bila sisanya sudah lewat, statusnya dihapus.
+function potongMasaAnggota(memberUntil, bulan) {
+  if (!memberUntil) return null;
+  const sampai = new Date(memberUntil).getTime();
+  if (!Number.isFinite(sampai)) return null;
+  const sisa = sampai - Math.max(1, Number(bulan) || 1) * 30 * 86400000;
+  return sisa > Date.now() ? new Date(sisa).toISOString() : null;
+}
 
 const PAKET_BAWAAN = [
   { nama: '1 Bulan',  harga: 15000, bulan: 1 },
