@@ -1,0 +1,50 @@
+name: Lihat folder di bucket (sementara)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lihat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Siapkan konfigurasi wrangler
+        working-directory: app
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: npm run config:cloudflare
+
+      - name: Daftar folder akar dan kunci yang mengandung 'media'
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets/animeku/objects"
+          auth="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+
+          echo "== folder di akar bucket (delimiter) =="
+          curl -sS "$API?delimiter=/&per_page=50" -H "$auth" \
+            | jq -r '(.result[]? | "   OBJECT: \(.key)  (\(.size) byte)"), (.delimited[]? | "   FOLDER: \(.name)")' 2>/dev/null
+
+          echo
+          for P in "media" "Media" "media library" "Media Library" "MediaLibrary"; do
+            echo "== kunci berawalan \"$P\" =="
+            J=$(curl -sS "$API?prefix=$(printf '%s' "$P" | sed 's/ /%20/g')&per_page=8" -H "$auth" \
+              | jq -r '.result[]? | "   \(.key)  (\(.size) byte)"' 2>/dev/null)
+            if [ -n "$J" ]; then echo "$J"; else echo "   (tidak ada)"; fi
+          done
