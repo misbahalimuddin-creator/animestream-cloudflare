@@ -1,0 +1,44 @@
+name: Kueri D1 (manual)
+
+# Alat bantu: menjalankan SQL apa pun ke database animestream-db.
+# Jalankan dari tab Actions, isi kolom "command".
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'SQL untuk dijalankan ke animestream-db'
+        required: true
+        default: "SELECT id, status, videos_total, batches_total, error_message FROM sync_runs ORDER BY id DESC LIMIT 3;"
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Siapkan konfigurasi wrangler
+        working-directory: app
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: npm run config:cloudflare
+
+      - name: Jalankan kueri
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler d1 execute animestream-db --remote --yes --command "${{ inputs.command }}"
