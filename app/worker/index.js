@@ -1818,15 +1818,18 @@ async function handleApi(request, env) {
     const pengguna = await bacaPengguna(request, env);
     const perangkat = await readMember(request, env);
     const anggota = penggunaAnggota(pengguna) || Boolean(perangkat);
-    // Respons anggota TIDAK boleh di-cache: kalau sampai tersaji ke pengunjung
-    // lain, mereka ikut bebas iklan padahal bukan anggota.
-    if (anggota) {
-      return new Response(JSON.stringify({ success: true, ...settings, member: true }), {
-        status: 200,
-        headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
-      });
-    }
-    return publicJson({ success: true, ...settings, member: false }, 200, 20);
+    // Endpoint ini TIDAK BOLEH di-cache publik. Bukan hanya agar respons anggota
+    // tidak bocor ke orang lain, tetapi juga sebaliknya: respons non-anggota yang
+    // tersimpan 20 detik di edge akan disajikan ke anggota dan iklannya muncul
+    // kembali. Muatannya kecil, jadi lebih baik selalu diambil segar.
+    return new Response(JSON.stringify({ success: true, ...settings, member: anggota }), {
+      status: 200,
+      headers: {
+        ...JSON_HEADERS,
+        'cache-control': 'private, no-store, max-age=0',
+        'vary': 'Cookie'
+      }
+    });
   }
 
   if (path === '/api/member/redeem' && method === 'POST') {
