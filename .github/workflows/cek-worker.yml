@@ -1,0 +1,54 @@
+name: Periksa Keadaan Worker (sementara)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Periksa
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.request
+          TOKEN = os.environ.get('CF_TOKEN',''); ACCT = os.environ.get('CF_ACCT','')
+          API = 'https://api.cloudflare.com/client/v4'
+          def ambil(jalur):
+              r = urllib.request.Request(API + jalur)
+              r.add_header('Authorization', 'Bearer ' + TOKEN)
+              try:
+                  with urllib.request.urlopen(r, timeout=40) as x: return x.status, x.read().decode('utf-8','replace')
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode('utf-8','replace')
+              except Exception as e: return 0, str(e)
+
+          k, isi = ambil(f'/accounts/{ACCT}/workers/scripts')
+          print(f'  [{k}] daftar Worker')
+          if k == 200:
+              d = json.loads(isi)
+              hasil = d.get('result') or []
+              if isinstance(hasil, dict): hasil = hasil.get('scripts', [])
+              for s in hasil: print('      -', s.get('id'))
+          else:
+              print('     ', ' '.join(isi.split())[:200])
+
+          for w in ('animestream-baru', 'animestream-cloudflare'):
+              k, isi = ambil(f'/accounts/{ACCT}/workers/scripts/{w}/schedules')
+              print(f'  [{k}] jadwal (cron) {w}: {(" ".join(isi.split())[:200]) if k != 200 else isi.strip()[:200]}')
+              k2, isi2 = ambil(f'/accounts/{ACCT}/workers/scripts/{w}')
+              print(f'  [{k2}] keberadaan {w}: {"ADA" if k2 == 200 else "TIDAK ADA"}')
+
+          k, isi = ambil(f'/accounts/{ACCT}/workers/domains')
+          if k == 200:
+              d = json.loads(isi); hasil = d.get('result') or []
+              if isinstance(hasil, dict): hasil = hasil.get('domains', [])
+              print('  domain kustom Worker:', [(x.get('hostname'), x.get('service')) for x in hasil])
+          PY
