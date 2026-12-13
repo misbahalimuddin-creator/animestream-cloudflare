@@ -1,0 +1,81 @@
+name: Siapkan DNS Asisten (sementara)
+
+on:
+  workflow_dispatch:
+    inputs:
+      hostname:
+        description: 'Nama host'
+        required: true
+        default: 'asisten.animekuid.com'
+      ip:
+        description: 'IP server asal'
+        required: true
+        default: '217.216.113.246'
+
+permissions:
+  contents: read
+
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Buat/periksa catatan DNS
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTNAME: ${{ inputs.hostname }}
+          IP: ${{ inputs.ip }}
+        run: |
+          set -uo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.request
+          TOKEN = os.environ['CF_TOKEN']
+          HOST  = os.environ['HOSTNAME']; IP = os.environ['IP']
+          ZONA  = HOST.split('.', 1)[1]
+          API   = 'https://api.cloudflare.com/client/v4'
+
+          def panggil(method, jalur, data=None):
+              req = urllib.request.Request(API + jalur, method=method)
+              req.add_header('Authorization', 'Bearer ' + TOKEN)
+              req.add_header('Content-Type', 'application/json')
+              body = json.dumps(data).encode() if data is not None else None
+              try:
+                  with urllib.request.urlopen(req, body, timeout=45) as r:
+                      return r.status, json.loads(r.read().decode() or '{}')
+              except urllib.error.HTTPError as e:
+                  try: return e.code, json.loads(e.read().decode() or '{}')
+                  except Exception: return e.code, {'success': False}
+              except Exception as e:
+                  return 0, {'success': False, 'errors': [{'message': str(e)}]}
+
+          def pesan(h):
+              return '; '.join(str(x.get('message', x)) for x in h.get('errors', [])) or 'tidak diketahui'
+
+          k, h = panggil('GET', f'/zones?name={ZONA}')
+          if k != 200 or not h.get('success') or not (h.get('result') or []):
+              print('  GAGAL ambil zona:', k, pesan(h)); raise SystemExit(1)
+          zid = h['result'][0]['id']
+          print('  zona:', ZONA, '->', zid)
+
+          k, h = panggil('GET', f'/zones/{zid}/dns_records?name={HOST}')
+          if k == 200 and h.get('success'):
+              ada = h.get('result') or []
+              print('  catatan yang sudah ada:', [(r.get('type'), r.get('content'), r.get('proxied')) for r in ada])
+          else:
+              print('  gagal membaca catatan DNS:', k, pesan(h))
+
+          print('  == membuat catatan A ->', IP, '(proxied) ==')
+          k, h = panggil('POST', f'/zones/{zid}/dns_records', {
+              'type': 'A', 'name': HOST, 'content': IP, 'proxied': True, 'ttl': 1,
+          })
+          print('  balasan:', json.dumps(h)[:300])
+          if not h.get('success'):
+              print('  token ini TIDAK berizin mengubah DNS — catatan perlu dibuat manual di dashboard.')
+          else:
+              print('  berhasil dibuat.')
+
+          k, h = panggil('GET', f'/zones/{zid}/dns_records?name={HOST}')
+          if k == 200 and h.get('success'):
+              print('  verifikasi:', [(r.get('type'), r.get('content'), r.get('proxied')) for r in (h.get('result') or [])])
+          PY
