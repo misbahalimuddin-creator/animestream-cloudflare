@@ -2469,20 +2469,7 @@ async function serveMedia(request, env, url) {
   const r2Key = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
   if (!r2Key.startsWith(MEDIA_PREFIX) || r2Key.includes('..')) return new Response('Not found', { status: 404 });
   const object = await env.MEDIA.get(r2Key);
-  if (!object) {
-    // DIAGNOSA SEMENTARA — dihapus setelah sebabnya ketemu.
-    let terlihat = [];
-    try {
-      const daftar = await env.MEDIA.list({ prefix: MEDIA_PREFIX, limit: 5 });
-      terlihat = (daftar.objects || []).map(item => item.key);
-    } catch (error) {
-      terlihat = ['galat: ' + (error && error.message ? error.message : String(error))];
-    }
-    return new Response(
-      `Not found (diagnosa)\nkey_dicari=${r2Key}\nmedia_binding=${env.MEDIA ? 'ada' : 'tidak ada'}\nterlihat_oleh_binding=${JSON.stringify(terlihat)}`,
-      { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }
-    );
-  }
+  if (!object) return new Response('Not found', { status: 404 });
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set('etag', object.httpEtag);
