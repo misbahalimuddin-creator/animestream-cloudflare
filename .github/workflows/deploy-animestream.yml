@@ -71,14 +71,30 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
         run: |
           set -uo pipefail
-          if [ -z "${ADMIN_USERNAME:-}" ] || [ -z "${ADMIN_PASSWORD:-}" ]; then
-            echo "::warning::ADMIN_USERNAME / ADMIN_PASSWORD belum diatur pada GitHub Secrets — langkah ini dilewati, login admin tetap nonaktif."
+          # Kunci yang kosong tidak ikut dikirim, jadi menambah rahasia baru tidak
+          # menghapus rahasia yang sudah ada. Muatan dibentuk Python agar kata sandi
+          # dengan karakter khusus tidak merusak penafsiran shell.
+          python3 - <<'PY' > /tmp/secret.json
+          import json, os
+          kunci = ['ADMIN_USERNAME', 'ADMIN_PASSWORD', 'ADMIN_SESSION_SECRET']
+          data = {k: os.environ.get(k, '') for k in kunci}
+          data = {k: v for k, v in data.items() if v}
+          print(json.dumps(data) if data else 'KOSONG')
+          PY
+
+          if grep -q KOSONG /tmp/secret.json; then
+            echo "::warning::ADMIN_USERNAME / ADMIN_PASSWORD / ADMIN_SESSION_SECRET belum diatur pada GitHub Secrets — langkah ini dilewati, login admin tetap nonaktif."
+            rm -f /tmp/secret.json
             exit 0
           fi
-          # Muatan dibuat lewat Python supaya kata sandi dengan karakter khusus
-          # tidak merusak penafsiran shell, dan tidak pernah muncul di log.
-          python3 -c 'import json,os;print(json.dumps({"ADMIN_USERNAME":os.environ["ADMIN_USERNAME"],"ADMIN_PASSWORD":os.environ["ADMIN_PASSWORD"]}))' \
-            | npx wrangler secret bulk
-          echo "::notice::Secret ADMIN_USERNAME dan ADMIN_PASSWORD sudah dikirim ke Worker."
+
+          if [ -z "${ADMIN_SESSION_SECRET:-}" ]; then
+            echo "::warning::ADMIN_SESSION_SECRET belum diatur. Login admin akan gagal dengan pesan 'minimal 16 karakter' bila kata sandi admin juga kurang dari 16 karakter."
+          fi
+
+          npx wrangler secret bulk < /tmp/secret.json
+          rm -f /tmp/secret.json
+          echo "::notice::Secret admin sudah dikirim ke Worker."
