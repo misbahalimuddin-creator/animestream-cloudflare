@@ -4,126 +4,180 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,nofollow">
-  <title>Kode Akses Member · AnimeStream</title>
+  <title>Akun &amp; Member · AnimeStream</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: #0b0e14; color: #e6e9ef;
            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-           display: flex; align-items: center; justify-content: center; padding: 22px; }
+           display: flex; align-items: flex-start; justify-content: center; padding: 22px; }
     .kartu { width: 100%; max-width: 460px; background: #141922; border: 1px solid #232a36;
              border-radius: 16px; padding: 26px 22px; }
     .eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #58a6ff; }
-    h1 { margin: 8px 0 6px; font-size: 22px; }
-    p { margin: 0 0 16px; font-size: 14px; line-height: 1.55; color: #a9b2c1; }
-    label { display: block; font-size: 13px; margin-bottom: 7px; color: #cfd6e2; }
-    input { width: 100%; padding: 13px 14px; border-radius: 10px; border: 1px solid #2b3342;
-            background: #0e1218; color: #eef2f8; font-size: 17px; letter-spacing: .12em;
-            text-align: center; text-transform: uppercase; font-family: ui-monospace, Menlo, monospace; }
+    h1 { margin: 8px 0 6px; font-size: 21px; }
+    h2 { margin: 22px 0 8px; font-size: 15px; color: #cfd6e2; }
+    p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: #a9b2c1; }
+    label { display: block; font-size: 13px; margin: 12px 0 6px; color: #cfd6e2; }
+    input { width: 100%; padding: 12px 13px; border-radius: 10px; border: 1px solid #2b3342;
+            background: #0e1218; color: #eef2f8; font-size: 15px; }
+    input.kode { letter-spacing: .12em; text-align: center; text-transform: uppercase;
+                 font-family: ui-monospace, Menlo, monospace; font-size: 17px; }
     input:focus { outline: 2px solid #58a6ff; border-color: transparent; }
-    button { width: 100%; margin-top: 14px; padding: 13px 16px; border: 0; border-radius: 10px;
+    button { width: 100%; margin-top: 14px; padding: 12px 16px; border: 0; border-radius: 10px;
              background: #58a6ff; color: #07111f; font-size: 15px; font-weight: 700; cursor: pointer; }
     button:disabled { opacity: .55; cursor: default; }
-    button.keluar { background: #232a36; color: #e6e9ef; }
-    .pesan { margin-top: 14px; font-size: 14px; line-height: 1.5; min-height: 20px; word-break: break-word; }
+    button.kedua { background: #232a36; color: #e6e9ef; }
+    .tab { display: flex; gap: 8px; margin: 14px 0 6px; }
+    .tab button { margin: 0; background: #1b2230; color: #cfd6e2; font-weight: 600; }
+    .tab button.aktif { background: #58a6ff; color: #07111f; }
+    .pesan { margin-top: 12px; font-size: 14px; line-height: 1.5; min-height: 20px; word-break: break-word; }
     .pesan.ok { color: #4ade80; } .pesan.galat { color: #f87171; }
-    .status { background: #1b2230; border: 1px solid #2b3342; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; font-size: 14px; }
-    .status b { color: #4ade80; }
-    .catatan { font-size: 12px; color: #7d889a; margin-top: 18px; line-height: 1.6; }
+    .kotak { background: #1b2230; border: 1px solid #2b3342; border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.6; }
+    .kotak b { color: #4ade80; }
+    .pisah { border: 0; border-top: 1px solid #232a36; margin: 22px 0 4px; }
+    .catatan { font-size: 12px; color: #7d889a; margin-top: 16px; line-height: 1.6; }
     a { color: #58a6ff; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main class="kartu">
-    <div class="eyebrow">MEMBER</div>
-    <h1>Kode Akses · Bebas Iklan</h1>
-    <p>Masukkan kode akses yang kamu terima setelah pembayaran. Sekali dimasukkan, perangkat ini menyimpan statusnya dan iklan tidak lagi ditampilkan di sini.</p>
+    <div class="eyebrow">AKUN</div>
+    <h1 id="judul">Masuk atau Daftar</h1>
 
-    <div id="kotak-status" class="status" hidden></div>
+    <!-- Sudah masuk -->
+    <section id="blok-akun" hidden>
+      <div class="kotak" id="ringkas-akun"></div>
+      <button class="kedua" id="tombol-keluar" type="button">Keluar dari akun</button>
+    </section>
 
-    <div id="kotak-isi">
-      <label for="kode">Kode akses</label>
-      <input id="kode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
-             spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"/>
-      <button id="tombol" type="button">Aktifkan</button>
-    </div>
+    <!-- Belum masuk -->
+    <section id="blok-tamu">
+      <div class="tab">
+        <button id="tab-masuk" class="aktif" type="button">Masuk</button>
+        <button id="tab-daftar" type="button">Daftar</button>
+      </div>
+
+      <form id="form-masuk">
+        <label for="masuk-username">Nama pengguna</label>
+        <input id="masuk-username" autocomplete="username" maxlength="24"/>
+        <label for="masuk-sandi">Kata sandi</label>
+        <input id="masuk-sandi" type="password" autocomplete="current-password"/>
+        <button type="submit" id="tombol-masuk">Masuk</button>
+      </form>
+
+      <form id="form-daftar" hidden>
+        <label for="daftar-username">Nama pengguna (3–24 karakter, huruf/angka/garis bawah)</label>
+        <input id="daftar-username" autocomplete="username" maxlength="24"/>
+        <label for="daftar-sandi">Kata sandi (minimal 8 karakter)</label>
+        <input id="daftar-sandi" type="password" autocomplete="new-password"/>
+        <label for="daftar-email">Email (opsional)</label>
+        <input id="daftar-email" type="email" autocomplete="email" maxlength="120"/>
+        <button type="submit" id="tombol-daftar">Buat akun</button>
+      </form>
+    </section>
+
     <div class="pesan" id="pesan" aria-live="polite"></div>
 
-    <p class="catatan">Kode hanya bisa dipakai satu kali. Kalau ada masalah dengan pembayaran atau kodenya, hubungi pengelola situs. · <a href="/">Kembali ke situs</a></p>
+    <hr class="pisah"/>
+    <h2>Kode akses</h2>
+    <p id="ket-kode">Punya kode akses dari pembelian? Masukkan di sini.</p>
+    <input class="kode" id="kode" type="text" inputmode="text" autocomplete="off"
+           autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"/>
+    <button id="tombol-kode" type="button">Pakai kode akses</button>
+
+    <p class="catatan">Status bebas iklan mengikuti akunmu saat kamu masuk. Kalau memakai kode tanpa masuk, statusnya menempel pada perangkat ini saja. · <a href="/">Kembali ke situs</a></p>
   </main>
 
   <script>
   (function () {
-    var kode = document.getElementById('kode');
-    var tombol = document.getElementById('tombol');
-    var pesan = document.getElementById('pesan');
-    var kotakStatus = document.getElementById('kotak-status');
-    var kotakIsi = document.getElementById('kotak-isi');
-
-    function tulis(teks, jenis) {
-      pesan.textContent = teks || '';
-      pesan.className = 'pesan ' + (jenis || '');
+    var $ = function (id) { return document.getElementById(id); };
+    var pesan = $('pesan');
+    function tulis(teks, jenis) { pesan.textContent = teks || ''; pesan.className = 'pesan ' + (jenis || ''); }
+    function jsonKirim(alamat, muatan) {
+      return fetch(alamat, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(muatan || {})
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok || d.success === false) throw new Error(d.error || ('HTTP ' + r.status));
+          return d;
+        });
+      });
     }
-    // Kode ditulis dengan tanda hubung otomatis supaya tidak salah ketik.
-    kode.addEventListener('input', function () {
-      var bersih = kode.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-      kode.value = (bersih.match(/.{1,4}/g) || []).join('-');
+    function tampilkanAkun(me) {
+      var masuk = me && me.masuk;
+      $('blok-akun').hidden = !masuk;
+      $('blok-tamu').hidden = !!masuk;
+      $('judul').textContent = masuk ? ('Akun: ' + me.username) : 'Masuk atau Daftar';
+      if (!masuk) return;
+      var sampai = me.member_until ? new Date(me.member_until).toLocaleDateString('id-ID') : '';
+      $('ringkas-akun').innerHTML = '<b>Halo, ' + me.username + '.</b><br/>'
+        + (me.member
+            ? 'Status: <b>anggota</b> — iklan tidak ditampilkan' + (sampai ? ' sampai ' + sampai : '')
+            : 'Status: pengunjung biasa — iklan masih tampil.')
+        + '<br/><span style="color:#a9b2c1">Untuk jadi anggota, tukarkan kode akses di bawah saat kamu sudah masuk.</span>';
+      $('ket-kode').textContent = me.member
+        ? 'Sudah anggota. Kode baru bisa dipakai untuk memperpanjang masa berlaku akunmu.'
+        : 'Masukkan kode akses di sini — statusnya menempel pada AKUN ini, bukan hanya perangkat.';
+    }
+    function muat() {
+      return fetch('/api/user/me', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.json(); }).then(tampilkanAkun).catch(function () {});
+    }
+
+    $('tab-masuk').addEventListener('click', function () {
+      $('form-masuk').hidden = false; $('form-daftar').hidden = true;
+      $('tab-masuk').classList.add('aktif'); $('tab-daftar').classList.remove('aktif'); tulis('');
+    });
+    $('tab-daftar').addEventListener('click', function () {
+      $('form-masuk').hidden = true; $('form-daftar').hidden = false;
+      $('tab-daftar').classList.add('aktif'); $('tab-masuk').classList.remove('aktif'); tulis('');
     });
 
-    function tampilkanStatus(data) {
-      if (data.member) {
-        kotakStatus.hidden = false;
-        kotakStatus.innerHTML = '<b>Perangkat ini sudah anggota.</b><br/>Iklan tidak ditampilkan di sini.'
-          + (data.expires_at ? '<br/><span style="color:#a9b2c1">Berlaku sampai ' + new Date(data.expires_at).toLocaleDateString('id-ID') + '</span>' : '')
-          + '<div style="margin-top:12px"><button class="keluar" id="tombol-keluar" type="button">Keluar dari status anggota</button></div>';
-        var keluar = document.getElementById('tombol-keluar');
-        if (keluar) keluar.addEventListener('click', function () {
-          fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' })
-            .then(function () { return muatStatus(); })
-            .then(function () { tulis('Sudah keluar. Iklan akan tampil kembali di perangkat ini.', ''); });
-        });
-      } else {
-        kotakStatus.hidden = true;
-        kotakStatus.innerHTML = '';
-      }
-    }
+    $('form-masuk').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = $('tombol-masuk'); b.disabled = true; tulis('Memeriksa…');
+      jsonKirim('/api/user/login', { username: $('masuk-username').value.trim(), password: $('masuk-sandi').value })
+        .then(function (d) { tulis(d.message || 'Berhasil masuk.', 'ok'); $('masuk-sandi').value = ''; return muat(); })
+        .catch(function (err) { tulis(err.message, 'galat'); })
+        .then(function () { b.disabled = false; });
+    });
 
-    function muatStatus() {
-      return fetch('/api/member/status', { credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) { tampilkanStatus(d || {}); })
-        .catch(function () {});
-    }
-
-    function aktifkan() {
-      var nilai = kode.value.trim();
-      if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) {
-        tulis('Kode terlalu pendek. Periksa kembali.', 'galat');
-        return;
-      }
-      tombol.disabled = true;
-      tulis('Memeriksa kode…', '');
-      fetch('/api/member/redeem', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: nilai })
+    $('form-daftar').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = $('tombol-daftar'); b.disabled = true; tulis('Membuat akun…');
+      jsonKirim('/api/user/register', {
+        username: $('daftar-username').value.trim(),
+        password: $('daftar-sandi').value,
+        email: $('daftar-email').value.trim()
       })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
-        .then(function (hasil) {
-          var d = hasil.d || {};
-          if (!hasil.ok || d.success === false) { tulis(d.error || 'Kode tidak dapat dipakai.', 'galat'); return; }
-          tulis(d.message || 'Berhasil.', 'ok');
-          kode.value = '';
-          return muatStatus();
-        })
-        .catch(function () { tulis('Gagal menghubungi server. Coba lagi.', 'galat'); })
-        .then(function () { tombol.disabled = false; });
-    }
+        .then(function (d) { tulis(d.message || 'Akun dibuat.', 'ok'); $('daftar-sandi').value = ''; return muat(); })
+        .catch(function (err) { tulis(err.message, 'galat'); })
+        .then(function () { b.disabled = false; });
+    });
 
-    tombol.addEventListener('click', aktifkan);
-    kode.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); aktifkan(); } });
-    muatStatus();
+    $('tombol-keluar').addEventListener('click', function () {
+      fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' })
+        .then(function () { tulis('Sudah keluar dari akun.', ''); return muat(); });
+    });
+
+    $('kode').addEventListener('input', function () {
+      var bersih = $('kode').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      $('kode').value = (bersih.match(/.{1,4}/g) || []).join('-');
+    });
+    $('tombol-kode').addEventListener('click', function () {
+      var nilai = $('kode').value.trim();
+      if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) { tulis('Kode terlalu pendek. Periksa kembali.', 'galat'); return; }
+      var b = $('tombol-kode'); b.disabled = true; tulis('Memeriksa kode…');
+      jsonKirim('/api/member/redeem', { code: nilai })
+        .then(function (d) { tulis(d.message || 'Berhasil.', 'ok'); $('kode').value = ''; return muat(); })
+        .catch(function (err) { tulis(err.message, 'galat'); })
+        .then(function () { b.disabled = false; });
+    });
+
+    muat();
   })();
   </script>
 </body>

@@ -889,7 +889,9 @@
       ringkas.innerHTML = ''
         + '<span>✓ ' + Number(data.total || 0).toLocaleString('id-ID') + ' kode dibuat</span>'
         + '<span>✓ Tersedia: ' + Number(data.tersedia || 0).toLocaleString('id-ID') + '</span>'
-        + '<span>✓ Sudah dipakai: ' + Number(data.terpakai || 0).toLocaleString('id-ID') + '</span>';
+        + '<span>✓ Sudah dipakai: ' + Number(data.terpakai || 0).toLocaleString('id-ID') + '</span>'
+        + '<span>✓ Akun terdaftar: ' + Number(data.pengguna_total || 0).toLocaleString('id-ID') + '</span>'
+        + '<span>✓ Akun anggota aktif: ' + Number(data.pengguna_anggota || 0).toLocaleString('id-ID') + '</span>';
     }
     const daftar = $('member-daftar');
     if (!daftar) return;

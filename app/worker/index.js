@@ -1815,7 +1815,9 @@ async function handleApi(request, env) {
 
   if (path === '/api/site-config' && method === 'GET') {
     const settings = await readPublicSiteSettings(env.DB, env);
-    const anggota = await readMember(request, env);
+    const pengguna = await bacaPengguna(request, env);
+    const perangkat = await readMember(request, env);
+    const anggota = penggunaAnggota(pengguna) || Boolean(perangkat);
     // Respons anggota TIDAK boleh di-cache: kalau sampai tersaji ke pengunjung
     // lain, mereka ikut bebas iklan padahal bukan anggota.
     if (anggota) {
@@ -1838,14 +1840,81 @@ async function handleApi(request, env) {
     if (!baris.active) return json({ success: false, error: 'Kode ini sudah dinonaktifkan.' }, 403);
     if (baris.used_at) return json({ success: false, error: 'Kode ini sudah dipakai di perangkat lain.' }, 409);
     const kadaluarsa = baris.expires_at || new Date(Date.now() + 30 * 86400000).toISOString();
+    // Kode diklaim lebih dulu supaya dua orang tidak bisa memakai kode yang sama.
     const diklaim = await env.DB.prepare('UPDATE membership_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL')
       .bind(baris.id).run();
     if (Number(diklaim.meta?.changes || 0) !== 1) return json({ success: false, error: 'Kode ini baru saja dipakai orang lain.' }, 409);
+
+    // Bila pengunjung sedang masuk, kode menaikkan AKUN-nya — bukan hanya
+    // perangkat yang dipakai sekarang.
+    const pengguna = await bacaPengguna(request, env);
+    if (pengguna) {
+      const sampai = penggunaAnggota(pengguna) && new Date(pengguna.member_until).getTime() > new Date(kadaluarsa).getTime()
+        ? pengguna.member_until : kadaluarsa;
+      await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
+        .bind(sampai, text(baris.label || 'kode akses', 80), pengguna.id).run();
+      return json({
+        success: true, akun: true, expires_at: sampai,
+        message: `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)}. Iklan tidak ditampilkan selama kamu masuk.`
+      });
+    }
     const nilai = await memberCookieValue(env, baris.id, new Date(kadaluarsa).getTime());
     return new Response(JSON.stringify({
       success: true, expires_at: kadaluarsa,
       message: 'Berhasil. Iklan dimatikan untuk perangkat ini.'
     }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': memberCookieHeader(nilai) } });
+  }
+
+  if (path === '/api/user/register' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const username = String(body.username || '').trim();
+    const sandi = String(body.password || '');
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, error: 'Nama pengguna 3–24 karakter, hanya huruf, angka, dan garis bawah.' }, 400);
+    if (sandi.length < 8) return json({ success: false, error: 'Kata sandi minimal 8 karakter.' }, 400);
+    const sudah = await env.DB.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
+    if (sudah) return json({ success: false, error: 'Nama pengguna itu sudah dipakai. Coba yang lain.' }, 409);
+    const hash = await hashSandi(sandi);
+    const hasil = await env.DB.prepare('INSERT INTO users (username, email, pass_hash) VALUES (?, ?, ?)')
+      .bind(username, text(body.email || '', 120), hash).run();
+    const id = Number(hasil.meta?.last_row_id || 0);
+    const nilai = await cookiePengguna(env, id, Date.now() + 90 * 86400000);
+    return new Response(JSON.stringify({ success: true, username, member: false, message: `Selamat datang, ${username}. Akunmu sudah dibuat.` }), {
+      status: 200, headers: { ...JSON_HEADERS, 'set-cookie': setCookiePengguna(nilai) }
+    });
+  }
+
+  if (path === '/api/user/login' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const username = String(body.username || '').trim();
+    const sandi = String(body.password || '');
+    if (!username || !sandi) return json({ success: false, error: 'Isi nama pengguna dan kata sandi.' }, 400);
+    const user = await env.DB.prepare('SELECT id, username, pass_hash, member_until, active FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
+    // Pesan galat disamakan untuk nama pengguna maupun sandi, supaya tidak
+    // memberi tahu nama pengguna mana yang benar-benar ada.
+    if (!user || !user.active || !(await cekSandi(sandi, user.pass_hash))) {
+      return json({ success: false, error: 'Nama pengguna atau kata sandi tidak cocok.' }, 401);
+    }
+    await env.DB.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id).run();
+    const nilai = await cookiePengguna(env, user.id, Date.now() + 90 * 86400000);
+    return new Response(JSON.stringify({
+      success: true, username: user.username, member: penggunaAnggota(user), member_until: user.member_until || '',
+      message: `Halo lagi, ${user.username}.`
+    }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': setCookiePengguna(nilai) } });
+  }
+
+  if (path === '/api/user/logout' && method === 'POST') {
+    return new Response(JSON.stringify({ success: true, message: 'Sudah keluar dari akun.' }), {
+      status: 200, headers: { ...JSON_HEADERS, 'set-cookie': setCookiePengguna('') }
+    });
+  }
+
+  if (path === '/api/user/me' && method === 'GET') {
+    const user = await bacaPengguna(request, env);
+    return new Response(JSON.stringify(user
+      ? { success: true, masuk: true, username: user.username, member: penggunaAnggota(user), member_until: user.member_until || '' }
+      : { success: true, masuk: false, member: false }), {
+      status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+    });
   }
 
   if (path === '/api/member/status' && method === 'GET') {
@@ -1871,12 +1940,24 @@ async function handleApi(request, env) {
     const rows = await env.DB.prepare(`SELECT id, code_hint, label, months, active, used_at, expires_at, created_at
       FROM membership_codes ORDER BY id DESC LIMIT 200`).all();
     const item = rows.results || [];
+    // Ringkasan akun pengguna: berguna untuk melihat berapa yang sudah mendaftar
+    // dan berapa yang statusnya anggota aktif.
+    const jumlahPengguna = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+    const jumlahAnggota = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE member_until IS NOT NULL AND member_until > ?')
+      .bind(new Date().toISOString()).first();
+    const penggunaBaru = await env.DB.prepare('SELECT username, email, member_until, created_at, last_login_at FROM users ORDER BY id DESC LIMIT 10').all();
     return json({
       success: true,
       items: item.map(r => ({ ...r, status: !r.active ? 'nonaktif' : (r.used_at ? 'dipakai' : 'tersedia') })),
       total: item.length,
       tersedia: item.filter(r => r.active && !r.used_at).length,
-      terpakai: item.filter(r => r.used_at).length
+      terpakai: item.filter(r => r.used_at).length,
+      pengguna_total: Number(jumlahPengguna?.n || 0),
+      pengguna_anggota: Number(jumlahAnggota?.n || 0),
+      pengguna_terbaru: (penggunaBaru.results || []).map(u => ({
+        username: u.username, email: u.email || '', member_until: u.member_until || '',
+        created_at: u.created_at || '', last_login_at: u.last_login_at || ''
+      }))
     });
   }
 
@@ -2821,6 +2902,66 @@ function buatKodeAnggota() {
   const acak = crypto.getRandomValues(new Uint8Array(12));
   const teks = [...acak].map(b => alfabet[b % alfabet.length]).join('');
   return teks.match(/.{1,4}/g).join('-');
+}
+
+// ---------------------------------------------------------------------------
+// Akun pengguna: pendaftaran mandiri, masuk/keluar, dan status anggota yang
+// menempel pada akun (kode akses menaikkan akun, bukan hanya perangkat).
+// ---------------------------------------------------------------------------
+
+function hexDari(bytes) {
+  return [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function byteDariHex(hex) {
+  const keluar = new Uint8Array(Math.floor(hex.length / 2));
+  for (let i = 0; i < keluar.length; i++) keluar[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return keluar;
+}
+
+// Kata sandi disimpan sebagai "garam$tiris" hasil PBKDF2-SHA256. Tidak ada
+// kata sandi asli yang tersimpan di mana pun.
+async function hashSandi(sandi, garamHex) {
+  const garam = garamHex ? byteDariHex(garamHex) : crypto.getRandomValues(new Uint8Array(16));
+  const kunci = await crypto.subtle.importKey('raw', new TextEncoder().encode(sandi), 'PBKDF2', false, ['deriveBits']);
+  const tiris = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: garam, iterations: 60000, hash: 'SHA-256' }, kunci, 256);
+  return `${hexDari(garam)}$${hexDari(new Uint8Array(tiris))}`;
+}
+
+async function cekSandi(sandi, tersimpan) {
+  const garam = String(tersimpan || '').split('$')[0];
+  if (!garam) return false;
+  return constantTimeEqual(await hashSandi(sandi, garam), String(tersimpan || ''));
+}
+
+function penggunaAnggota(user) {
+  return Boolean(user && user.member_until && new Date(user.member_until).getTime() > Date.now());
+}
+
+async function cookiePengguna(env, id, expMs) {
+  const dasar = `${Number(id)}.${Number(expMs)}`;
+  return `${dasar}.${await memberHmac(env, `user:${dasar}`)}`;
+}
+
+async function bacaPengguna(request, env) {
+  const cookie = request.headers.get('cookie') || '';
+  const cocok = cookie.match(/(?:^|;\s*)animeku_user=([^;]+)/);
+  if (!cocok) return null;
+  const bagian = decodeURIComponent(cocok[1]).split('.');
+  if (bagian.length !== 3) return null;
+  const [id, expMs, tanda] = bagian;
+  if (await memberHmac(env, `user:${id}.${expMs}`) !== tanda) return null;
+  const waktu = Number(expMs);
+  if (!Number.isFinite(waktu) || waktu < Date.now()) return null;
+  const user = await env.DB.prepare('SELECT id, username, email, member_until, member_note, active FROM users WHERE id = ?')
+    .bind(Number(id) || 0).first();
+  if (!user || !user.active) return null;
+  return user;
+}
+
+function setCookiePengguna(nilai) {
+  const umur = nilai ? 'Max-Age=7776000' : 'Max-Age=0';
+  return `animeku_user=${nilai ? encodeURIComponent(nilai) : ''}; Path=/; ${umur}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 export default {
