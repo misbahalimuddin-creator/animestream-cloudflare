@@ -23,7 +23,7 @@ crons = ["* * * * *"]
   "vars": {
     "JIKAN_API_BASE_URL": "",
     "METADATA_PER_SYNC": "10",
-    "R2_SYNC_API_URL": "https://cd.animekuid.com/?action=wp_sync_api",
+    "R2_SYNC_API_URL": "https://drive.animekuid.com/?action=wp_sync_api",
     "SITE_NAME": "AnimeStream"
   },
   // ...

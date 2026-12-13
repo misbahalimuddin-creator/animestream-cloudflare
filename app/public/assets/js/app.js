@@ -70,7 +70,7 @@
   };
 
   const normalizeBatchText = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const R2_DRIVE_PAGE_BASE = 'https://cd.animekuid.com/?id=';
+  const R2_DRIVE_PAGE_BASE = 'https://drive.animekuid.com/?id=';
   const r2DrivePageUrl = id => `${R2_DRIVE_PAGE_BASE}${encodeURIComponent(String(id || ''))}`;
   function renderDownloadPanel(title, id, libraryDownloadUrl = '') {
     const safeTitle = String(title || 'File Download').trim();

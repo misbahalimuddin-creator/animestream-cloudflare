@@ -60,7 +60,7 @@
     ]
   },
   "batch_links": {
-    "target_base": "https://cd.animekuid.com/?id=",
+    "target_base": "https://drive.animekuid.com/?id=",
     "opens": "matching R2 Cloud Drive batch page per season"
   },
   "permalinks": {
