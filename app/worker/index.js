@@ -1727,7 +1727,7 @@ async function requireAdmin(request, env) {
   return null;
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
@@ -1873,7 +1873,6 @@ async function handleApi(request, env) {
   }
 
   if (path === '/api/user/register' && method === 'POST') {
-   try {
     const body = await request.json().catch(() => ({}));
     const username = String(body.username || '').trim();
     const sandi = String(body.password || '');
@@ -1891,9 +1890,6 @@ async function handleApi(request, env) {
     return new Response(JSON.stringify({ success: true, username, member: false, message: `Selamat datang, ${username}. Akunmu sudah dibuat.` }), {
       status: 200, headers: { ...JSON_HEADERS, 'set-cookie': setCookiePengguna(nilai) }
     });
-   } catch (e) {
-    return json({ success: false, error: 'DIAGNOSA: ' + (e && e.message), stack: String((e && e.stack) || '').slice(0, 400) }, 500);
-   }
   }
 
   if (path === '/api/user/login' && method === 'POST') {
@@ -3415,7 +3411,7 @@ async function kirimNotifikasi(env, jenis, data) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env, ctx);
     // Berkas Media Library. Satu berkas tidak pernah berubah isinya, jadi aman
     // di-cache lama sekali; nama berkasnya memuat sidik jari isinya.
     if (url.pathname.startsWith('/media/')) return serveMedia(request, env, url);
