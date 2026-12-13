@@ -1,0 +1,51 @@
+name: Cari kunci objek uji (sementara)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Siapkan konfigurasi wrangler
+        working-directory: app
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: npm run config:cloudflare
+
+      - name: Cari kunci yang benar
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          for K in "media/uji-hermes.png" "uji-hermes.png" "animeku/media/uji-hermes.png"; do
+            echo "== mencoba kunci: $K =="
+            if npx wrangler r2 object get "animeku/$K" --file=/tmp/coba.png >/tmp/keluar.txt 2>&1; then
+              echo "   BERHASIL diunduh ($(wc -c < /tmp/coba.png) byte)"
+            else
+              echo "   gagal"
+            fi
+            tail -3 /tmp/keluar.txt | sed 's/^/   /'
+          done
+          echo
+          echo "== isi bucket (10 objek pertama via API) =="
+          curl -sS "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets/animeku/objects?per_page=10&prefix=media/" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" | head -c 600
+          echo
