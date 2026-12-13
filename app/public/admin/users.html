@@ -46,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.38</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.39</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -54,6 +54,34 @@
         <section class="admin-intro"><div><span class="eyebrow">AKUN PENGGUNA</span><h1>Pengguna &amp; Email</h1><p>Daftar akun yang mendaftar di situs, pengaturan pengiriman email, dan masuk lewat akun Google.</p></div></section>
         <div class="dashboard page-dashboard">
           <section class="admin-panel active" id="panel-users">
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div>
+                <h2>Kode akses anggota (bebas iklan)</h2>
+                <p>Buat kode di sini, lalu kirimkan ke pendukung setelah pembayarannya masuk. Satu kode hanya bisa dipakai <b>sekali</b>, dan berlaku selama jumlah bulan yang kamu pilih sejak kode itu dipakai. <b>Kode hanya ditampilkan sekali</b> — salin dulu sebelum meninggalkan halaman ini.</p>
+              </div></div>
+
+              <div class="feature-list" id="stat-kode"><span>Memuat…</span></div>
+
+              <div class="email-grid" style="margin-top:12px">
+                <div><label for="kode-label">Keterangan (mis. nama pembeli)</label><input type="text" id="kode-label" maxlength="80" placeholder="transfer 12 Des"/></div>
+                <div><label for="kode-bulan">Berlaku (bulan)</label><input type="text" id="kode-bulan" inputmode="numeric" value="1"/></div>
+                <div><label for="kode-jumlah">Jumlah kode</label><input type="text" id="kode-jumlah" inputmode="numeric" value="1"/></div>
+              </div>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="kode-buat" type="button">Buat kode akses</button>
+              </div>
+              <div id="kode-pesan" class="message" aria-live="polite"></div>
+
+              <div id="kode-hasil" hidden style="margin-top:14px">
+                <label style="display:block;font-size:12px;margin:0 0 6px;opacity:.78">Kode yang baru dibuat — salin sekarang, tidak akan ditampilkan lagi</label>
+                <div class="alamat-balik" id="kode-daftar" style="font-size:15px;letter-spacing:.08em"></div>
+                <button class="button secondary" id="kode-salin" type="button" style="margin-top:8px">Salin semua kode</button>
+              </div>
+
+              <h3 style="margin-top:20px;font-size:14px">Kode yang sudah pernah dibuat</h3>
+              <div id="kode-tabel"><p class="muted">Memuat…</p></div>
+            </div>
 
             <div class="admin-card">
               <h2>Ringkasan akun</h2>
@@ -180,6 +208,76 @@
       var s = String(v);
       return new Date(s.replace(' ', 'T') + (s.slice(-1) === 'Z' ? '' : 'Z')).toLocaleDateString('id-ID');
     }
+
+    // ---- kode akses anggota ----
+    var kodeBaru = [];
+
+    function muatKode() {
+      minta('/api/admin/membership').then(function (d) {
+        $('stat-kode').innerHTML = ''
+          + '<span>✓ ' + Number(d.pengguna_total || 0).toLocaleString('id-ID') + ' akun terdaftar</span>'
+          + '<span>✓ ' + Number(d.pengguna_anggota || 0).toLocaleString('id-ID') + ' anggota aktif</span>'
+          + '<span>✓ ' + Number(d.tersedia || 0).toLocaleString('id-ID') + ' kode belum dipakai</span>'
+          + '<span>✓ ' + Number(d.terpakai || 0).toLocaleString('id-ID') + ' kode sudah dipakai</span>';
+        var item = d.items || [];
+        if (!item.length) {
+          $('kode-tabel').innerHTML = '<p class="muted">Belum ada kode. Buat yang pertama dengan tombol di atas.</p>';
+          return;
+        }
+        $('kode-tabel').innerHTML = item.map(function (k) {
+          var warna = k.status === 'tersedia' ? '#4ade80' : (k.status === 'dipakai' ? '#93a3b8' : '#f87171');
+          return '<div class="pengguna-item">'
+            + '<div class="pengguna-utama"><strong>••••-' + esc(k.code_hint || '????') + '</strong>'
+            + '<span class="muted">' + esc(k.label || 'tanpa keterangan') + ' · ' + Number(k.months || 0) + ' bulan</span></div>'
+            + '<div style="text-align:right;margin-left:auto">'
+            + '<span style="color:' + warna + ';font-size:12px;font-weight:700">' + esc(k.status) + '</span>'
+            + '<div class="muted" style="font-size:11px">'
+            + (k.used_at ? 'dipakai ' + tanggal(k.used_at) : 'dibuat ' + tanggal(k.created_at))
+            + ' · berlaku sampai ' + tanggal(k.expires_at) + '</div></div>'
+            + (k.status === 'tersedia'
+                ? '<button class="button secondary" data-revoke="' + Number(k.id) + '" type="button" style="padding:5px 10px;font-size:11px">Nonaktifkan</button>'
+                : '')
+            + '</div>';
+        }).join('');
+      }).catch(function (e) { $('kode-tabel').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+
+    $('kode-buat').addEventListener('click', function () {
+      var b = $('kode-buat'); b.disabled = true; tulis($('kode-pesan'), 'Membuat kode…');
+      minta('/api/admin/membership', { method: 'POST', body: JSON.stringify({
+        label: $('kode-label').value.trim(),
+        bulan: Number($('kode-bulan').value || 1),
+        jumlah: Number($('kode-jumlah').value || 1)
+      }) })
+        .then(function (d) {
+          kodeBaru = d.codes || [];
+          $('kode-hasil').hidden = !kodeBaru.length;
+          $('kode-daftar').textContent = kodeBaru.join('     ');
+          tulis($('kode-pesan'), d.message || 'Kode dibuat.', 'success');
+          $('kode-label').value = '';
+          muatKode();
+        })
+        .catch(function (e) { tulis($('kode-pesan'), e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
+    $('kode-salin').addEventListener('click', function () {
+      var b = $('kode-salin'), asli = b.textContent, teks = kodeBaru.join('\n');
+      var selesai = function () { b.textContent = 'Tersalin ✓'; setTimeout(function () { b.textContent = asli; }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(teks).then(selesai).catch(function () { selesai(); });
+      } else { var t = document.createElement('textarea'); t.value = teks; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (err) {} document.body.removeChild(t); selesai(); }
+    });
+
+    $('kode-tabel').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-revoke]');
+      if (!t) return;
+      if (!confirm('Nonaktifkan kode ini? Anggota yang memakainya akan langsung kehilangan status bebas iklan.')) return;
+      t.disabled = true; tulis($('kode-pesan'), 'Menonaktifkan…');
+      minta('/api/admin/membership/' + t.getAttribute('data-revoke') + '/revoke', { method: 'POST' })
+        .then(function (d) { tulis($('kode-pesan'), d.message || 'Kode dinonaktifkan.', 'success'); muatKode(); })
+        .catch(function (err) { tulis($('kode-pesan'), err.message, 'error'); t.disabled = false; });
+    });
 
     // ---- daftar akun ----
     function muatPengguna(cari) {
@@ -382,6 +480,7 @@
     });
 
     muatPengguna('');
+    muatKode();
     muatEmail();
     muatGoogle();
     muatLegal();
