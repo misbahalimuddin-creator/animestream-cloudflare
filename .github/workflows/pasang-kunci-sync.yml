@@ -1,0 +1,59 @@
+name: Pasang kunci sinkronisasi ke Worker
+
+# Memasang secret R2_SYNC_API_KEY pada Worker animestream-baru.
+# Nilai diambil dari rahasia repositori; ia tidak pernah dicetak ke log.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Siapkan konfigurasi wrangler
+        working-directory: app
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: npm run config:cloudflare
+
+      - name: Daftar secret Worker sebelum
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler secret list
+
+      - name: Pasang secret R2_SYNC_API_KEY
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          KUNCI: ${{ secrets.R2_SYNC_API_KEY }}
+        run: |
+          if [ -z "$KUNCI" ]; then
+            echo "Rahasia R2_SYNC_API_KEY kosong di repositori."
+            exit 1
+          fi
+          printf '%s' "$KUNCI" | npx wrangler secret put R2_SYNC_API_KEY
+
+      - name: Daftar secret Worker sesudah
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler secret list
