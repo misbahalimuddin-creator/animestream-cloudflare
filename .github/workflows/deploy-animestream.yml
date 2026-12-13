@@ -63,3 +63,22 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npm run deploy
+
+      - name: Kirim secret admin ke Worker
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -uo pipefail
+          if [ -z "${ADMIN_USERNAME:-}" ] || [ -z "${ADMIN_PASSWORD:-}" ]; then
+            echo "::warning::ADMIN_USERNAME / ADMIN_PASSWORD belum diatur pada GitHub Secrets — langkah ini dilewati, login admin tetap nonaktif."
+            exit 0
+          fi
+          # Muatan dibuat lewat Python supaya kata sandi dengan karakter khusus
+          # tidak merusak penafsiran shell, dan tidak pernah muncul di log.
+          python3 -c 'import json,os;print(json.dumps({"ADMIN_USERNAME":os.environ["ADMIN_USERNAME"],"ADMIN_PASSWORD":os.environ["ADMIN_PASSWORD"]}))' \
+            | npx wrangler secret bulk
+          echo "::notice::Secret ADMIN_USERNAME dan ADMIN_PASSWORD sudah dikirim ke Worker."
