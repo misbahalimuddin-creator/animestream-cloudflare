@@ -75,6 +75,14 @@
           <input id="ubah-email" type="email" maxlength="120" placeholder="nama@contoh.id"/>
           <button id="simpan" type="button">Simpan profil</button>
           <div class="pesan" id="pesan" aria-live="polite"></div>
+
+          <h2>Kode akses</h2>
+          <p class="ket">Punya kode akses dari pembelian? Masukkan di sini untuk mengaktifkan status bebas iklan pada akun ini. Satu kode hanya bisa dipakai sekali.</p>
+          <input id="kode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
+                 spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"
+                 style="text-align:center;letter-spacing:.14em;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;font-size:17px"/>
+          <button id="tombol-kode" type="button">Pakai kode akses</button>
+          <div class="pesan" id="pesan-kode" aria-live="polite"></div>
           <a href="/member"><button class="kedua" type="button">Halaman akun &amp; kode akses</button></a>
         </section>
 
@@ -143,6 +151,35 @@
         tampilkan(hasil.d.profil);
       })
       .catch(function () { galat('Gagal menghubungi server.'); });
+
+    // Kode akses: hanya untuk pemilik akun, dan hanya muncul setelah masuk.
+    (function () {
+      var input = $('kode'), tombol = $('tombol-kode'), keluaran = $('pesan-kode');
+      if (!input || !tombol) return;
+      function kabar(teks, jenis) { keluaran.textContent = teks || ''; keluaran.className = 'pesan ' + (jenis || ''); }
+      input.addEventListener('input', function () {
+        var bersih = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+        input.value = (bersih.match(/.{1,4}/g) || []).join('-');
+      });
+      tombol.addEventListener('click', function () {
+        var nilai = input.value.trim();
+        if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) { kabar('Kode terlalu pendek. Periksa kembali.', 'galat'); return; }
+        tombol.disabled = true; kabar('Memeriksa kode…', '');
+        fetch('/api/member/redeem', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: nilai })
+        }).then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            if (d.success === false) { kabar(d.error || 'Kode tidak dapat dipakai.', 'galat'); return; }
+            kabar(d.message || 'Berhasil. Status anggota aktif.', 'ok');
+            input.value = '';
+            setTimeout(function () { location.reload(); }, 1600);
+          })
+          .catch(function () { kabar('Gagal menghubungi server. Coba lagi.', 'galat'); })
+          .then(function () { tombol.disabled = false; });
+      });
+    })();
 
     $('simpan').addEventListener('click', function () {
       var b = $('simpan'); b.disabled = true; tulis('Menyimpan…');

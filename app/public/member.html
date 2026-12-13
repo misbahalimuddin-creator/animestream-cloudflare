@@ -58,6 +58,12 @@
     <section id="blok-akun" hidden>
       <div class="kotak" id="ringkas-akun"></div>
       <a class="tombol" id="tautan-profil" href="/user/">Halaman profil saya</a>
+      <hr class="pisah"/>
+      <h2>Kode akses</h2>
+      <p id="ket-kode">Punya kode akses dari pembelian? Masukkan di sini.</p>
+      <input class="kode" id="kode" type="text" inputmode="text" autocomplete="off"
+             autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"/>
+      <button id="tombol-kode" type="button">Pakai kode akses</button>
       <button class="kedua" id="tombol-keluar" type="button">Keluar dari akun</button>
     </section>
 
@@ -92,14 +98,7 @@
 
     <div class="pesan" id="pesan" aria-live="polite"></div>
 
-    <hr class="pisah"/>
-    <h2>Kode akses</h2>
-    <p id="ket-kode">Punya kode akses dari pembelian? Masukkan di sini.</p>
-    <input class="kode" id="kode" type="text" inputmode="text" autocomplete="off"
-           autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"/>
-    <button id="tombol-kode" type="button">Pakai kode akses</button>
-
-    <p class="catatan">Status bebas iklan mengikuti akunmu saat kamu masuk. Kalau memakai kode tanpa masuk, statusnya menempel pada perangkat ini saja. · <a href="/">Kembali ke situs</a></p>
+    <p class="catatan">Status bebas iklan mengikuti akunmu. Masuk dulu, lalu masukkan kode akses di halaman ini. · <a href="/">Kembali ke situs</a></p>
   </main>
 
   <script>
