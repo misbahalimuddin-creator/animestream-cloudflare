@@ -37,14 +37,14 @@ jobs:
           set -uo pipefail
           ALAMAT="https://animestream.animekuid.com/api/site-config"
 
+          # SQL ditulis satu baris lalu diberikan lewat --command, cara yang sama
+          # dengan workflow kueri repo ini.
           cat > /tmp/ads-uji.sql <<'SQL'
-          INSERT INTO app_settings (setting_key, setting_value, updated_at)
-          VALUES ('ads_settings_json', '{"enabled":true,"show_float_mobile":false,"items":[{"id":"uji1","jenis":"image","posisi":"toprec","gambar":"https://animestream.animekuid.com/media/contoh.png","tautan":"https://contoh-tujuan.com","judul":"Iklan Gambar","aktif":true},{"id":"uji2","jenis":"script","posisi":"toprec","kode":"<script>window.__uji=1;</script>","jaringan":"Adsterra","aktif":true}]}', CURRENT_TIMESTAMP)
-          ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP;
+          INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES ('ads_settings_json', '{"enabled":true,"show_float_mobile":false,"items":[{"id":"uji1","jenis":"image","posisi":"toprec","gambar":"https://animestream.animekuid.com/media/contoh.png","tautan":"https://contoh-tujuan.com","judul":"Iklan Gambar","aktif":true},{"id":"uji2","jenis":"script","posisi":"toprec","kode":"<script>window.__uji=1;</script>","jaringan":"Adsterra","aktif":true}]}', CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP;
           SQL
 
           echo "== 1. tulis contoh dua iklan di posisi Header =="
-          npx wrangler d1 execute animestream-db --remote --yes --file=/tmp/ads-uji.sql 2>&1 | tail -3
+          npx wrangler d1 execute animestream-db --remote --yes --command "$(tr -d '\n' < /tmp/ads-uji.sql)" 2>&1 | tail -4
 
           sleep 3
           echo
@@ -66,5 +66,4 @@ jobs:
 
           echo
           echo "== 4. kembalikan pengaturan iklan ke kosong =="
-          printf "UPDATE app_settings SET setting_value = '{}' WHERE setting_key = 'ads_settings_json';\n" > /tmp/ads-bersih.sql
-          npx wrangler d1 execute animestream-db --remote --yes --file=/tmp/ads-bersih.sql 2>&1 | tail -2
+          npx wrangler d1 execute animestream-db --remote --yes --command "UPDATE app_settings SET setting_value = '{}' WHERE setting_key = 'ads_settings_json';" 2>&1 | tail -2
