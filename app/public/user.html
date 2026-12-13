@@ -5,12 +5,13 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,follow">
   <title>Profil Pengguna · AnimeStream</title>
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.43">
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: #0b0e14; color: #e6e9ef;
-           font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 22px; }
-    .bungkus { max-width: 560px; margin: 0 auto; }
+           font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 0; }
+    .bungkus { max-width: 560px; margin: 0 auto; padding: 22px; }
     .kartu { background: #141922; border: 1px solid #232a36; border-radius: 16px; padding: 24px 22px; }
     .kepala { display: flex; align-items: center; gap: 16px; }
     .avatar { width: 68px; height: 68px; border-radius: 50%; background: #232a36; flex: none;
@@ -51,6 +52,28 @@
 </style>
 </head>
 <body>
+
+  <!-- Header bersama dengan halaman lain: merek situs, tautan Member area,
+       dan menu Info tepat di sampingnya. -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="topbar-brand" href="/">ANIME<b>STREAM</b></a>
+      <nav class="topbar-aksi">
+        <a class="topbar-member" href="/member">Member area</a>
+        <div class="info-menu">
+          <button class="info-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">Info &#9662;</button>
+          <div class="info-menu-panel" role="menu" hidden>
+            <a role="menuitem" href="/cara-jadi-member">Cara jadi member</a>
+            <a role="menuitem" href="/faq">Tanya jawab</a>
+            <a role="menuitem" href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+            <a role="menuitem" href="/kebijakan-refund">Kebijakan Refund</a>
+            <a role="menuitem" href="/kebijakan-privasi">Kebijakan Privasi</a>
+          </div>
+        </div>
+      </nav>
+    </div>
+  </header>
+
   <div class="bungkus">
     <div class="kartu">
       <section id="bagian-muat"><p class="muted">Memuat profil…</p></section>
@@ -235,5 +258,6 @@
     });
   })();
   </script>
+  <script src="/assets/js/topbar.js?v=1.43" defer></script>
 </body>
 </html>

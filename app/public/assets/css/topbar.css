@@ -1,0 +1,34 @@
+/* Header bersama untuk halaman akun (member.html) dan profil (user.html).
+   Isinya: merek situs, tautan "Member area", dan menu "Info" tepat di
+   sampingnya. Dipisahkan dari info.css agar gaya halaman info yang lain
+   (kartu, harga, dsb.) tidak ikut terbawa ke dua halaman ini. */
+
+.topbar { border-bottom: 1px solid #232a36; background: #0d1017; position: sticky; top: 0; z-index: 20; }
+.topbar-inner { max-width: 960px; margin: 0 auto; padding: 13px 22px;
+                display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-brand { font-size: 15px; letter-spacing: .04em; color: #e6e9ef; text-decoration: none; white-space: nowrap; }
+.topbar-brand b { font-weight: 800; }
+
+.topbar-aksi { display: flex; align-items: center; gap: 8px; }
+.topbar-member { padding: 8px 12px; border-radius: 9px; border: 1px solid #2b3342; background: #141922;
+                 color: #cfd6e2; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.topbar-member:hover { border-color: #3a4657; color: #fff; }
+.topbar-member.aktif { border-color: #58a6ff; color: #58a6ff; }
+
+/* Menu Info — posisinya persis di samping tautan Member area. */
+.info-menu { position: relative; }
+.info-menu-toggle { width: auto; margin: 0; padding: 8px 12px; border-radius: 9px; border: 1px solid #2b3342;
+                    background: #141922; color: #cfd6e2; font-size: 13px; font-weight: 600; cursor: pointer; }
+.info-menu-toggle:hover { border-color: #3a4657; color: #fff; }
+.info-menu-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 215px;
+                   background: #141922; border: 1px solid #232a36; border-radius: 12px; padding: 6px;
+                   box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+.info-menu-panel a { display: block; padding: 9px 11px; border-radius: 8px;
+                     color: #cfd6e2; font-size: 13.5px; text-decoration: none; }
+.info-menu-panel a:hover { background: #1b2230; color: #fff; }
+
+@media (max-width: 520px) {
+  .topbar-inner { padding: 11px 14px; }
+  .topbar-brand { font-size: 14px; }
+  .topbar-member, .info-menu-toggle { padding: 7px 10px; font-size: 12.5px; }
+}
