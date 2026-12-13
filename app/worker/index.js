@@ -1856,7 +1856,7 @@ async function handleApi(request, env) {
         ? pengguna.member_until : kadaluarsa;
       await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
         .bind(sampai, text(baris.label || 'kode akses', 80), pengguna.id).run();
-      ctx.waitUntil(kirimNotifikasi(env, 'anggota', {
+      jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
         email: pengguna.email || '', username: pengguna.username, sampai, label: baris.label || ''
       }).catch(() => {}));
       return json({
@@ -1864,7 +1864,7 @@ async function handleApi(request, env) {
         message: `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)}. Iklan tidak ditampilkan selama kamu masuk.`
       });
     }
-    ctx.waitUntil(kirimNotifikasi(env, 'anggota-perangkat', { sampai: kadaluarsa, label: baris.label || '' }).catch(() => {}));
+    jalankanLatar(ctx, kirimNotifikasi(env, 'anggota-perangkat', { sampai: kadaluarsa, label: baris.label || '' }).catch(() => {}));
     const nilai = await memberCookieValue(env, baris.id, new Date(kadaluarsa).getTime());
     return new Response(JSON.stringify({
       success: true, expires_at: kadaluarsa,
@@ -1873,6 +1873,7 @@ async function handleApi(request, env) {
   }
 
   if (path === '/api/user/register' && method === 'POST') {
+   try {
     const body = await request.json().catch(() => ({}));
     const username = String(body.username || '').trim();
     const sandi = String(body.password || '');
@@ -1886,10 +1887,13 @@ async function handleApi(request, env) {
       .bind(username, email, hash, username).run();
     const id = Number(hasil.meta?.last_row_id || 0);
     const nilai = await cookiePengguna(env, id, Date.now() + 90 * 86400000);
-    if (email) ctx.waitUntil(kirimNotifikasi(env, 'daftar', { email, username }).catch(() => {}));
+    if (email) jalankanLatar(ctx, kirimNotifikasi(env, 'daftar', { email, username }).catch(() => {}));
     return new Response(JSON.stringify({ success: true, username, member: false, message: `Selamat datang, ${username}. Akunmu sudah dibuat.` }), {
       status: 200, headers: { ...JSON_HEADERS, 'set-cookie': setCookiePengguna(nilai) }
     });
+   } catch (e) {
+    return json({ success: false, error: 'DIAGNOSA: ' + (e && e.message), stack: String((e && e.stack) || '').slice(0, 400) }, 500);
+   }
   }
 
   if (path === '/api/user/login' && method === 'POST') {
@@ -3282,6 +3286,17 @@ const PROVIDER_EMAIL = {
   mailjet: { nama: 'Mailjet', endpoint: 'https://api.mailjet.com/v3.1/send' },
   smtp2go: { nama: 'SMTP2GO', endpoint: 'https://api.smtp2go.com/v3/email/send' }
 };
+
+// Jalankan tugas di latar (kirim email) dengan aman: kalau ctx tidak tersedia
+// atau waitUntil menolak, permintaan pengguna tetap harus berhasil.
+function jalankanLatar(ctx, janji) {
+  try {
+    if (ctx && typeof ctx.waitUntil === 'function') { ctx.waitUntil(janji); return; }
+    if (janji && typeof janji.catch === 'function') janji.catch(() => {});
+  } catch (error) {
+    console.warn('[notifikasi latar]', error && error.message);
+  }
+}
 
 function escHtml(teks) {
   return String(teks ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
