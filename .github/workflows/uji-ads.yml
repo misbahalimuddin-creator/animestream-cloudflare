@@ -1,0 +1,70 @@
+name: Uji susunan iklan (sementara)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Siapkan konfigurasi wrangler
+        working-directory: app
+        env:
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: npm run config:cloudflare
+
+      - name: Tulis contoh, periksa hasil, lalu kembalikan
+        working-directory: app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          ALAMAT="https://animestream.animekuid.com/api/site-config"
+
+          cat > /tmp/ads-uji.sql <<'SQL'
+          INSERT INTO app_settings (setting_key, setting_value, updated_at)
+          VALUES ('ads_settings_json', '{"enabled":true,"show_float_mobile":false,"items":[{"id":"uji1","jenis":"image","posisi":"toprec","gambar":"https://animestream.animekuid.com/media/contoh.png","tautan":"https://contoh-tujuan.com","judul":"Iklan Gambar","aktif":true},{"id":"uji2","jenis":"script","posisi":"toprec","kode":"<script>window.__uji=1;</script>","jaringan":"Adsterra","aktif":true}]}', CURRENT_TIMESTAMP)
+          ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP;
+          SQL
+
+          echo "== 1. tulis contoh dua iklan di posisi Header =="
+          npx wrangler d1 execute animestream-db --remote --yes --file=/tmp/ads-uji.sql 2>&1 | tail -3
+
+          sleep 3
+          echo
+          echo "== 2. ambil pengaturan publik =="
+          curl -sS --max-time 25 "$ALAMAT" -o /tmp/config.json
+          jq -r '
+            "   jumlah butir iklan : \(.ads_settings.items | length)",
+            "   posisi Header aktif: \(.ads_settings.slots.toprec.enabled)",
+            "   jumlah iklan di Header: \((.ads_settings.slots.toprec.html | scan("ad-item ")) | length)",
+            "   ada tombol tutup   : \(if (.ads_settings.slots.toprec.html | test("data-ad-close")) then "YA" else "TIDAK" end)",
+            "   iklan gambar (img) : \(if (.ads_settings.slots.toprec.html | test("<img ")) then "ADA" else "TIDAK" end)",
+            "   iklan script (tag) : \(if (.ads_settings.slots.toprec.html | test("<script>")) then "ADA" else "TIDAK" end)"
+          ' /tmp/config.json 2>&1 | sed 's/^/  /'
+
+          echo
+          echo "== 3. cuplikan yang tersusun (dipotong) =="
+          jq -r '.ads_settings.slots.toprec.html' /tmp/config.json | head -c 500 | sed 's/^/   /'
+          echo
+
+          echo
+          echo "== 4. kembalikan pengaturan iklan ke kosong =="
+          printf "UPDATE app_settings SET setting_value = '{}' WHERE setting_key = 'ads_settings_json';\n" > /tmp/ads-bersih.sql
+          npx wrangler d1 execute animestream-db --remote --yes --file=/tmp/ads-bersih.sql 2>&1 | tail -2
