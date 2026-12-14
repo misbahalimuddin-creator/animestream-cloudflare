@@ -127,6 +127,12 @@
       berhasil(tombol, labelAsli);
     }
 
+    // Harga dolar paket: isian manual di panel bila ada, kalau tidak hasil
+    // konversi otomatis dari harga rupiah memakai kurs terkini.
+    function usdPaket(p) {
+      return Number(p.usd || 0) || Number((paypal.paket || {})[Number(p.bulan)] || 0);
+    }
+
     function renderPaket() {
       if (!paket.length) { $('paket-grid').innerHTML = '<p class="catatan">Harga belum diatur. Hubungi pengelola.</p>'; return; }
       var perBulan = paket.map(function (p) { return p.bulan > 0 ? p.harga / p.bulan : p.harga; });
@@ -139,7 +145,7 @@
           + '<span class="nama">' + esc(p.nama) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
-          + (Number(p.usd || 0) > 0 ? '<span class="perbulan">PayPal: US$' + Number(p.usd).toFixed(2) + '</span>' : '')
+          + (usdPaket(p) > 0 ? '<span class="perbulan">PayPal: US$' + usdPaket(p).toFixed(2) + '</span>' : '')
           + '<button class="pilih" type="button">' + (i === dipilih ? '✓ Dipilih' : 'Pilih paket ini') + '</button>'
           + '</div>';
       }).join('');
@@ -153,10 +159,10 @@
       $('tagihan-nilai').textContent = rupiah(p.harga);
       $('tagihan-untuk').textContent = 'Paket ' + p.nama + (p.bulan ? ' · berlaku ' + p.bulan + ' bulan' : '');
       // Jalur PayPal hanya untuk paket yang punya harga dolar.
-      var bisaPaypal = paypal.siap && Number(p.usd || 0) > 0;
+      var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
       if (bisaPaypal) {
-        $('paypal-untuk').textContent = 'Paket ' + p.nama + ' — US$' + Number(p.usd).toFixed(2)
+        $('paypal-untuk').textContent = 'Paket ' + p.nama + ' — US$' + usdPaket(p).toFixed(2)
           + (paypal.masuk ? '' : ' · kamu perlu masuk ke akun dulu');
         $('paypal-bayar').textContent = paypal.masuk ? 'Bayar dengan PayPal' : 'Masuk dulu untuk bayar otomatis';
       }
@@ -239,7 +245,11 @@
     fetch('/api/paypal/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paypal.siap = d.siap === true;
       paypal.masuk = d.masuk === true;
-      renderTagihan();
+      // Harga dolar hasil konversi (dari harga rupiah & kurs terkini).
+      paypal.paket = {};
+      (d.paket || []).forEach(function (x) { paypal.paket[Number(x.bulan)] = Number(x.usd || 0); });
+      paypal.kurs = Number(d.kurs || 0);
+      renderPaket(); renderTagihan();
       if (new URLSearchParams(location.search).get('bayar') === 'batal') {
         $('paypal-pesan').textContent = 'Pembayaran PayPal dibatalkan. Belum ada yang dibayarkan — kamu bisa mencoba lagi.';
       }

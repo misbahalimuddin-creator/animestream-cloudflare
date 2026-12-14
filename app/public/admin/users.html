@@ -46,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.51</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.52</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -111,7 +111,7 @@
                 <label style="font-size:12px;opacity:.78">Daftar harga keanggotaan</label>
                 <button class="button secondary" id="paket-tambah" type="button" style="padding:5px 10px;font-size:11px">+ Tambah paket</button>
               </div>
-              <p class="form-note" style="margin:0 0 8px">Satu baris = satu paket. <b>Nama</b>, <b>harga</b> (angka Rupiah saja, tanpa titik), <b>US$</b> untuk pembayaran PayPal (kosongkan bila tidak dijual lewat PayPal), lalu <b>jumlah bulan</b>.</p>
+              <p class="form-note" style="margin:0 0 8px">Satu baris = satu paket. <b>Nama</b>, <b>harga</b> (angka Rupiah saja, tanpa titik), <b>US$</b> untuk PayPal — <b>kosongkan</b> agar dihitung otomatis dari harga rupiah memakai kurs terkini, lalu <b>jumlah bulan</b>.</p>
               <div id="paket-isi"></div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px">
                 <label style="font-size:12px;opacity:.78">Cara pembayaran</label>
@@ -166,6 +166,9 @@
             <div class="admin-card">
               <div class="provider-health-heading"><div><h2>Pembayaran PayPal</h2><p>Keanggotaan aktif sendiri begitu pembayaran masuk, jadi pembeli tidak perlu mengirim bukti. PayPal tidak menerima Rupiah, jadi nominalnya memakai mata uang asing — isi kolom <b>US$</b> pada daftar harga di bagian atas.</p></div></div>
               <div class="saklar"><input type="checkbox" id="paypal-aktif"/><label for="paypal-aktif">Aktifkan pembayaran PayPal</label></div>
+              <p class="form-note" style="margin-top:10px">Kurs dolar terkini: <b id="paypal-kurs">—</b> <span class="muted" id="paypal-kurs-sumber"></span>
+                <button class="button secondary" id="paypal-kurs-muat" type="button" style="padding:4px 9px;font-size:11px">Perbarui kurs</button></p>
+              <div id="paypal-paket" class="muted" style="margin-top:6px;font-size:12px"></div>
               <div class="email-grid" style="margin-top:12px">
                 <div><label for="paypal-lingkungan">Mode</label><select id="paypal-lingkungan"><option value="sandbox">Uji (sandbox)</option><option value="live">Asli (live)</option></select></div>
                 <div><label for="paypal-mata-uang">Mata uang</label><select id="paypal-mata-uang">
@@ -528,6 +531,15 @@
         });
         $('paypal-terakhir').textContent = (p.jumlah_pembayaran ? 'Jumlah transaksi tercatat: ' + p.jumlah_pembayaran + '. ' : '')
           + (baris.length ? 'Terakhir: ' + baris.join(' | ') : 'Belum ada pembayaran.');
+        $('paypal-kurs').textContent = p.kurs > 0 ? 'Rp' + Number(p.kurs).toLocaleString('id-ID') + ' per US$1' : '—';
+        $('paypal-kurs-sumber').textContent = p.kurs_sumber
+          ? '(' + p.kurs_sumber + (p.kurs_diperbarui ? ', ' + new Date(p.kurs_diperbarui).toLocaleString('id-ID') : '') + ')'
+          : '';
+        var paketDolar = (p.paket || []).map(function (x) {
+          return esc(x.nama) + ': Rp' + Number(x.rupiah || 0).toLocaleString('id-ID') + ' menjadi US$' + Number(x.usd || 0).toFixed(2)
+            + (x.sumber === 'manual' ? ' (harga tetap)' : ' (hasil kurs)');
+        });
+        $('paypal-paket').textContent = paketDolar.length ? paketDolar.join('  ·  ') : 'Belum ada paket berharga.';
       }).catch(function (e) { tulis($('paypal-pesan'), e.message, 'error'); });
     }
     $('paypal-simpan').addEventListener('click', function () {
@@ -541,6 +553,13 @@
         webhook_id: $('paypal-webhook-id').value.trim()
       }) })
         .then(function (d) { tulis($('paypal-pesan'), d.message || 'Tersimpan.', 'success'); $('paypal-client-secret').value = ''; muatPaypal(); })
+        .catch(function (e) { tulis($('paypal-pesan'), e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+    $('paypal-kurs-muat').addEventListener('click', function () {
+      var b = $('paypal-kurs-muat'); b.disabled = true; tulis($('paypal-pesan'), 'Mengambil kurs terbaru…');
+      minta('/api/admin/paypal/kurs', { method: 'POST', body: JSON.stringify({}) })
+        .then(function (d) { tulis($('paypal-pesan'), d.message || 'Kurs diperbarui.', 'success'); muatPaypal(); })
         .catch(function (e) { tulis($('paypal-pesan'), e.message, 'error'); })
         .then(function () { b.disabled = false; });
     });

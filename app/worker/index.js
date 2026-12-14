@@ -2060,14 +2060,26 @@ async function handleApi(request, env, ctx) {
   // ---- PayPal: pembayaran keanggotaan otomatis ----
   if (path === '/api/paypal/config' && method === 'GET') {
     const cfg = await bacaPengaturanPaypal(env);
-    const paket = (await bacaDaftarPaket(env))
-      .filter(p => Number(p.usd || 0) > 0)
-      .map(p => ({ nama: p.nama, bulan: Number(p.bulan || 0), usd: Number(p.usd) }));
+    const daftar = await bacaDaftarPaket(env);
+    // Kurs hanya diambil bila memang ada paket yang harganya perlu dihitung.
+    const perluKurs = daftar.some(p => !(Number(p.usd || 0) > 0));
+    const kurs = perluKurs ? await kursUsdIdr(env) : { kurs: 0, sumber: '', diperbarui: '' };
+    const paket = daftar.map(p => {
+      const harga = hargaUsdPaket(p, kurs.kurs);
+      return {
+        nama: p.nama, bulan: Number(p.bulan || 0), rupiah: Number(p.harga || 0),
+        usd: harga.usd, sumber: harga.sumber
+      };
+    }).filter(p => p.usd > 0);
     const pengguna = await bacaPengguna(request, env);
+    const alasan = !cfg.aktif ? 'belum-diaktifkan'
+      : (!kredensialPaypalAda(cfg) ? 'kredensial-belum-diisi' : (!paket.length ? 'harga-belum-diisi' : ''));
     return new Response(JSON.stringify({
       success: true,
       siap: paypalSiap(cfg) && paket.length > 0,
+      alasan,
       mata_uang: cfg.mata_uang,
+      kurs: kurs.kurs, kurs_sumber: kurs.sumber, kurs_diperbarui: kurs.diperbarui,
       paket,
       masuk: Boolean(pengguna),
       username: pengguna ? pengguna.username : ''
@@ -2081,9 +2093,11 @@ async function handleApi(request, env, ctx) {
     if (!pengguna) return json({ success: false, error: 'Masuk ke akunmu dulu, lalu ulangi pembayarannya.' }, 401);
     const body = await request.json().catch(() => ({}));
     const bulan = Math.max(1, Math.round(Number(body.bulan || 0)));
-    const paket = (await bacaDaftarPaket(env))
-      .find(p => Number(p.bulan || 0) === bulan && Number(p.usd || 0) > 0) || null;
-    if (!paket) return json({ success: false, error: 'Paket itu belum punya harga PayPal. Hubungi pengelola.' }, 400);
+    const paket = (await bacaDaftarPaket(env)).find(p => Number(p.bulan || 0) === bulan) || null;
+    if (!paket) return json({ success: false, error: 'Paket itu tidak ditemukan. Muat ulang halaman harga.' }, 400);
+    // Nominal dihitung di server memakai kurs terkini; angka dari peramban diabaikan.
+    const harga = hargaUsdPaket(paket, (await kursUsdIdr(env)).kurs);
+    if (!(harga.usd > 0)) return json({ success: false, error: 'Harga paket itu belum diisi pengelola.' }, 400);
     const asal = new URL(request.url).origin;
     let pesanan;
     try {
@@ -2095,7 +2109,7 @@ async function handleApi(request, env, ctx) {
             reference_id: String(bulan),
             custom_id: String(pengguna.id),
             description: `Keanggotaan ${paket.nama} - Animeku ID`.slice(0, 127),
-            amount: { currency_code: cfg.mata_uang, value: Number(paket.usd).toFixed(2) }
+            amount: { currency_code: cfg.mata_uang, value: harga.usd.toFixed(2) }
           }],
           application_context: {
             brand_name: 'Animeku ID',
@@ -2114,10 +2128,10 @@ async function handleApi(request, env, ctx) {
     await env.DB.prepare(`INSERT INTO paypal_payments
         (order_id, user_id, username, plan_nama, bulan, jumlah, mata_uang, status)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'dibuat')`)
-      .bind(pesanan.id, pengguna.id, pengguna.username, paket.nama, bulan, Number(paket.usd), cfg.mata_uang).run();
+      .bind(pesanan.id, pengguna.id, pengguna.username, paket.nama, bulan, harga.usd, cfg.mata_uang).run();
     return json({
       success: true, order_id: pesanan.id, ke: setuju, paket: paket.nama,
-      jumlah: Number(paket.usd), mata_uang: cfg.mata_uang
+      jumlah: harga.usd, mata_uang: cfg.mata_uang, sumber_harga: harga.sumber
     });
   }
 
@@ -2421,6 +2435,13 @@ async function handleApi(request, env, ctx) {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
     const cfg = await bacaPengaturanPaypal(env);
+    const daftarPaket = await bacaDaftarPaket(env);
+    const perluKurs = daftarPaket.some(p => !(Number(p.usd || 0) > 0));
+    const kurs = perluKurs ? await kursUsdIdr(env) : { kurs: 0, sumber: '(harga tetap diisi manual)', diperbarui: '' };
+    const paketDolar = daftarPaket.map(p => {
+      const h = hargaUsdPaket(p, kurs.kurs);
+      return { nama: p.nama, bulan: Number(p.bulan || 0), rupiah: Number(p.harga || 0), usd: h.usd, sumber: h.sumber };
+    });
     const jumlah = await env.DB.prepare('SELECT COUNT(*) AS n FROM paypal_payments').first();
     const terakhir = await env.DB.prepare(`SELECT username, plan_nama, jumlah, mata_uang, status, dibuat
         FROM paypal_payments ORDER BY id DESC LIMIT 5`).all();
@@ -2431,6 +2452,8 @@ async function handleApi(request, env, ctx) {
       kredensial_siap: kredensialPaypalAda(cfg),
       webhook_siap: Boolean(cfg.webhook_id),
       alamat_webhook: `${new URL(request.url).origin}/api/paypal/webhook`,
+      kurs: kurs.kurs, kurs_sumber: kurs.sumber, kurs_diperbarui: kurs.diperbarui,
+      paket: paketDolar,
       jumlah_pembayaran: Number(jumlah?.n || 0),
       terakhir: (terakhir.results || []).map(b => ({
         username: b.username, paket: b.plan_nama, jumlah: Number(b.jumlah || 0),
@@ -2464,6 +2487,18 @@ async function handleApi(request, env, ctx) {
     return json({
       success: true, message: 'Pengaturan PayPal disimpan.',
       client_secret_terisi: Boolean(rahasia), kredensial_siap: kredensialPaypalAda(nilai)
+    });
+  }
+
+  if (path === '/api/admin/paypal/kurs' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const kurs = await kursUsdIdr(env, { paksa: true });
+    if (!(kurs.kurs > 0)) return json({ success: false, error: 'Kurs tidak bisa diambil sekarang. Coba lagi nanti.' });
+    return json({
+      success: true,
+      message: `Kurs diperbarui: Rp${Number(kurs.kurs).toLocaleString('id-ID')} per US$1 (${kurs.sumber}).`,
+      kurs: kurs.kurs, sumber: kurs.sumber, diperbarui: kurs.diperbarui
     });
   }
 
@@ -3816,6 +3851,62 @@ async function lunasiPembayaranPaypal(env, orderId, ringkas) {
       sampai = ?, dibayar = CURRENT_TIMESTAMP WHERE id = ? AND status <> 'dibayar'`)
     .bind(ringkas.capture_id || null, ringkas.email || '', sampai, baris.id).run();
   return { ok: true, sudah: false, sampai, username: pengguna.username, email: pengguna.email || '', pengguna };
+}
+
+// ---- Kurs dolar AS → rupiah ----
+// Harga di panel ditulis dalam rupiah, sedangkan PayPal tidak menerima rupiah.
+// Kurs diambil dari layanan publik tanpa kunci API, lalu disimpan sementara di
+// app_settings supaya tidak dipanggil ulang pada tiap permintaan halaman harga.
+const KURS_SIMPAN_KEY = 'kurs_usd_idr_json';
+const KURS_UMUR_MS = 6 * 60 * 60 * 1000; // 6 jam
+const KURS_CADANGAN = 19000;             // hanya bila semua sumber gagal dan belum ada simpanan
+
+async function kursUsdIdr(env, { paksa = false } = {}) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind(KURS_SIMPAN_KEY).first();
+  let simpan = null;
+  try { simpan = JSON.parse(baris?.setting_value || 'null'); } catch { simpan = null; }
+  const umur = simpan && simpan.diperbarui ? Date.now() - new Date(simpan.diperbarui).getTime() : Infinity;
+  if (!paksa && simpan && Number(simpan.kurs) > 0 && umur < KURS_UMUR_MS) {
+    return { kurs: Number(simpan.kurs), sumber: String(simpan.sumber || 'simpanan'), diperbarui: String(simpan.diperbarui || ''), segar: false };
+  }
+  const sumber = [
+    ['open.er-api.com', 'https://open.er-api.com/v6/latest/USD', d => Number(d?.rates?.IDR || 0)],
+    ['coinbase.com', 'https://api.coinbase.com/v2/exchange-rates?currency=USD', d => Number(d?.data?.rates?.IDR || 0)]
+  ];
+  for (const [nama, alamat, ambil] of sumber) {
+    try {
+      const resp = await fetch(alamat, { headers: { accept: 'application/json' } });
+      if (!resp.ok) continue;
+      const nilai = ambil(await resp.json().catch(() => ({})));
+      // Jaga-jaga terhadap jawaban aneh: kurs rupiah per dolar ada di kisaran ini.
+      if (Number.isFinite(nilai) && nilai > 1000 && nilai < 100000) {
+        const baru = { kurs: Math.round(nilai * 100) / 100, sumber: nama, diperbarui: new Date().toISOString() };
+        await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+          VALUES (?, ?, CURRENT_TIMESTAMP)
+          ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+          .bind(KURS_SIMPAN_KEY, JSON.stringify(baru)).run();
+        return { ...baru, segar: true };
+      }
+    } catch { /* coba sumber berikutnya */ }
+  }
+  if (simpan && Number(simpan.kurs) > 0) {
+    return { kurs: Number(simpan.kurs), sumber: `${simpan.sumber || ''} (nilai tersimpan)`, diperbarui: String(simpan.diperbarui || ''), segar: false };
+  }
+  return { kurs: KURS_CADANGAN, sumber: 'cadangan', diperbarui: '', segar: false };
+}
+
+// Harga paket dalam dolar. Isian manual di panel menang; bila dikosongkan,
+// harganya dihitung dari harga rupiah dengan kurs terkini. Dibulatkan ke atas
+// setengah dolar dengan nilai terkecil 1 dolar, supaya biaya tetap PayPal
+// (sekitar $0,30) tidak memakan porsi besar dari transaksi kecil.
+function hargaUsdPaket(paket, kurs) {
+  const manual = Number(paket?.usd || 0);
+  if (manual > 0) return { usd: Math.round(manual * 100) / 100, sumber: 'manual' };
+  const rupiah = Number(paket?.harga || 0);
+  if (!(rupiah > 0) || !(kurs > 0)) return { usd: 0, sumber: '' };
+  const bulat = Math.max(1, Math.ceil((rupiah / kurs) * 2) / 2);
+  return { usd: Math.round(bulat * 100) / 100, sumber: 'kurs' };
 }
 
 async function verifikasiWebhookPaypal(cfg, request, peristiwa) {
