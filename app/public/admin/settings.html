@@ -25,7 +25,7 @@
 <label>Nama Website<input id="site-name" maxlength="80" value="AnimeStream"/></label>
 <label class="wide">Deskripsi Website<input id="site-description" maxlength="320" value="Tempat menonton anime dengan pembaruan episode otomatis."/></label>
 <div class="settings-subheading"><h3>Terjemahan Sinopsis</h3><p>Pilih provider utama dan gunakan provider kedua sebagai cadangan otomatis bila provider utama gagal.</p></div>
-<div class="check-row"><label><input checked="" id="translate-synopsis-enabled" type="checkbox"/> Terjemahkan sinopsis otomatis ke Bahasa Inggris</label></div>
+<div class="check-row"><label><input checked="" id="translate-synopsis-enabled" type="checkbox"/> Terjemahkan sinopsis otomatis ke kedua bahasa (Inggris &amp; Indonesia)</label></div>
 <label>Provider Terjemahan Utama<select id="translation-primary-provider"><option value="cloudflare_ai">Cloudflare Workers AI · GLM-4.7-Flash</option><option value="google_translate">Google Cloud Translation · Basic v2</option></select></label>
 <div class="check-row"><label><input checked="" id="translation-fallback-enabled" type="checkbox"/> Gunakan provider kedua secara otomatis jika provider utama gagal</label></div>
 <p class="form-note">Jika Cloudflare AI dipilih sebagai utama, Google Translation menjadi cadangan. Jika Google dipilih sebagai utama, Cloudflare AI menjadi cadangan. Sinopsis asli tetap disimpan dan tidak diganti ketika kedua provider gagal.</p>

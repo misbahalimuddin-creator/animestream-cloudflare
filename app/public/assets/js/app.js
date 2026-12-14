@@ -17,6 +17,12 @@
     if (nilai === undefined || nilai === null) return bawaan === undefined ? kunci : bawaan;
     return nilai;
   }
+  // Sinopsis sesuai bahasa yang dipilih; kedua versi tersimpan di database.
+  function sinopsisAnime(item) {
+    const inggris = String((item && (item.synopsis_en || item.synopsis)) || '').trim();
+    const indonesia = String((item && item.synopsis_id) || '').trim();
+    return bahasaAktif() === 'id' ? (indonesia || inggris) : (inggris || indonesia);
+  }
   function gantiBahasa(pilih) {
     try { localStorage.setItem('animestream-bahasa', pilih); } catch (e) {}
     document.cookie = 'animeku_bahasa=' + pilih + '; path=/; max-age=31536000; samesite=lax';
@@ -654,7 +660,7 @@
     return [...(data.hot || []).slice(0, 5), ...(data.movies || []).slice(0, 2)].map(item => ({
       eyebrow: item.media_type === 'movie' ? 'FEATURED MOVIE' : 'HOT SERIES UPDATE',
       title: item.title,
-      description: item.synopsis || `${item.year || 'Anime'} · ${item.status || 'Series'} · ${item.episode_count || 0} episode`,
+      description: sinopsisAnime(item) || `${item.year || 'Anime'} · ${item.status || 'Series'} · ${item.episode_count || 0} episode`,
       image_url: item.cover_url || item.poster_url || '',
       poster_url: item.poster_url || '',
       button_label: t('t_lihat_detail'),
@@ -845,7 +851,7 @@
             <div class="detail-score">★ ${esc(formatScore(anime.score))}</div>
             <div class="detail-meta"><span>Status: ${esc(anime.status || t('t_belum_diketahui'))}</span><span>Type: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>Total Episode: ${episodes.length}</span>${imageSource}</div>
             <div class="series-source-links">${anime.mal_id ? `<a href="https://myanimelist.net/anime/${encodeURIComponent(anime.mal_id)}" target="_blank" rel="noopener noreferrer">MAL</a>` : ''}${anime.anilist_id ? `<a href="https://anilist.co/anime/${encodeURIComponent(anime.anilist_id)}" target="_blank" rel="noopener noreferrer">AniList</a>` : ''}${anime.ann_id ? `<a href="https://www.animenewsnetwork.com/encyclopedia/anime.php?id=${encodeURIComponent(anime.ann_id)}" target="_blank" rel="noopener noreferrer">Full details at Anime News Network →</a>` : ''}</div>
-            <p class="synopsis">${esc(anime.synopsis || t('t_sinopsis_belum_ditemukan_kamu_dapat_mencob'))}</p>
+            <p class="synopsis">${esc(sinopsisAnime(anime) || t('t_sinopsis_belum_ditemukan_kamu_dapat_mencob'))}</p>
             <div class="genre-pills">${(anime.genres || []).map(g => `<span>${esc(g)}</span>`).join('')}</div>
             <div class="series-action-row">${bookmarkButton(anime.slug)}${trailer ? `<button class="primary-button trailer-button" type="button" data-trailer-open="${esc(trailer)}" data-trailer-title="${esc(anime.title)}">▶ Lihat Trailer</button>` : ''}</div>
           </div>
@@ -858,7 +864,7 @@
       <div class="season-panels">${seasonPanels || t('t_episode_belum_tersedia')}</div>
     </section>
     ${batchSection}`;
-    setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, anime.synopsis || `Informasi ${anime.title}, season, dan daftar episode.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: anime.synopsis || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
+    setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, sinopsisAnime(anime) || `Informasi ${anime.title}, season, dan daftar episode.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: sinopsisAnime(anime) || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
     markNav('/anime');
   }
 

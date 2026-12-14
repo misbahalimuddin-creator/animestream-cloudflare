@@ -567,7 +567,7 @@ function decodeGoogleTranslatedText(value) {
     });
 }
 
-async function translateWithGoogleCloud(env, original) {
+async function translateWithGoogleCloud(env, original, target = 'en') {
   const apiKey = String(env.GOOGLE_TRANSLATE_API_KEY || '').trim();
   if (!apiKey) throw new Error('Google Cloud Translation belum dikonfigurasi. Tambahkan Secret GOOGLE_TRANSLATE_API_KEY pada Worker Production.');
 
@@ -575,7 +575,7 @@ async function translateWithGoogleCloud(env, original) {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json; charset=utf-8', accept: 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({ q: original.slice(0, 5000), target: 'en', format: 'text' }),
+    body: JSON.stringify({ q: original.slice(0, 5000), target: target === 'id' ? 'id' : 'en', format: 'text' }),
     signal: AbortSignal.timeout(15000)
   });
   const payload = await response.json().catch(() => ({}));
@@ -593,7 +593,7 @@ async function translateWithGoogleCloud(env, original) {
   };
 }
 
-async function translateWithWorkersAI(env, original) {
+async function translateWithWorkersAI(env, original, target = 'en') {
   if (!env.AI || typeof env.AI.run !== 'function') {
     throw new Error('Cloudflare Workers AI belum tersedia. Periksa binding [ai] binding = "AI".');
   }
@@ -601,11 +601,11 @@ async function translateWithWorkersAI(env, original) {
     messages: [
       {
         role: 'system',
-        content: 'Kamu adalah penerjemah profesional sinopsis anime. Terjemahkan teks sumber ke Bahasa Inggris yang alami, jelas, dan setia pada makna asli. Jangan meringkas, menambah informasi, atau membuat fakta baru. Pertahankan nama karakter, judul anime, nama tempat, organisasi, istilah khusus, dan susunan paragraf. Jika teks sudah berbahasa Indonesia, kembalikan tanpa perubahan. Keluarkan hanya hasil terjemahan tanpa pengantar atau tanda kutip.'
+        content: 'Kamu adalah penerjemah profesional sinopsis anime. Terjemahkan teks sumber ke ' + (target === 'id' ? 'Bahasa Indonesia' : 'Bahasa Inggris') + ' yang alami, jelas, dan setia pada makna asli. Jangan meringkas, menambah informasi, atau membuat fakta baru. Pertahankan nama karakter, judul anime, nama tempat, organisasi, istilah khusus, dan susunan paragraf. Jika teks sudah berbahasa Indonesia, kembalikan tanpa perubahan. Keluarkan hanya hasil terjemahan tanpa pengantar atau tanda kutip.'
       },
       {
         role: 'user',
-        content: `Terjemahkan sinopsis berikut ke Bahasa Inggris. Pertahankan detail cerita dan semua nama khusus.\n\n${original.slice(0, 5000)}`
+        content: `Terjemahkan sinopsis berikut ke ${target === 'id' ? 'Bahasa Indonesia' : 'Bahasa Inggris'}. Pertahankan detail cerita dan semua nama khusus.\n\n${original.slice(0, 5000)}`
       }
     ],
     max_completion_tokens: 1800,
@@ -622,9 +622,9 @@ async function translateWithWorkersAI(env, original) {
   };
 }
 
-async function translateWithProvider(env, provider, original) {
-  if (provider === 'google_translate') return translateWithGoogleCloud(env, original);
-  if (provider === 'cloudflare_ai') return translateWithWorkersAI(env, original);
+async function translateWithProvider(env, provider, original, target = 'en') {
+  if (provider === 'google_translate') return translateWithGoogleCloud(env, original, target);
+  if (provider === 'cloudflare_ai') return translateWithWorkersAI(env, original, target);
   throw new Error('Provider terjemahan tidak dikenal.');
 }
 
@@ -634,6 +634,51 @@ async function translationProviderOrder(db) {
   const fallbackEnabled = (await appSetting(db, 'translation_fallback_enabled', '1')) !== '0';
   const fallback = primary === 'google_translate' ? 'cloudflare_ai' : 'google_translate';
   return fallbackEnabled ? [primary, fallback] : [primary];
+}
+
+
+// Terjemahkan sinopsis ke bahasa yang diminta ('en' bawaan, atau 'id') dan
+// simpan hasilnya di database. Dipanggil sekali saja per judul supaya pemanggilan
+// AI (Cloudflare / Google) tidak berulang.
+async function terjemahkanSinopsisKe(env, value, arah = 'en') {
+  const original = cleanDescription(value, 6000);
+  const kosong = { text: '', status: 'empty', provider: '' };
+  if (!original) return kosong;
+  const sudahBenar = arah === 'id'
+    ? looksIndonesianSynopsis(original)
+    : (detectSynopsisSourceLanguage(original) === 'en' && !looksIndonesianSynopsis(original));
+  if (sudahBenar) return { text: original, status: arah === 'id' ? 'already_id' : 'already_en', provider: 'none' };
+  const order = await translationProviderOrder(env.DB);
+  const errors = [];
+  for (const provider of order) {
+    try {
+      const hasil = await translateWithProvider(env, provider, original, arah);
+      const teks = cleanDescription(hasil.text, 6000);
+      if (!teks) throw new Error('Provider mengembalikan terjemahan kosong.');
+      return { text: teks, status: 'translated', provider: hasil.provider || provider };
+    } catch (error) {
+      errors.push(`${provider}: ${text(error?.message || 'Terjemahan gagal.', 160)}`);
+    }
+  }
+  return { text: '', status: 'failed', provider: order[0] || '', error: text(errors.join(' | '), 300) };
+}
+
+// Isi kolom sinopsis Indonesia (synopsis_id) untuk judul yang belum punya.
+// Dijalankan bertahap oleh cron dan oleh tombol di panel.
+async function lengkapiSinopsisIndonesia(env, batas = 2) {
+  if ((await appSetting(env.DB, 'translate_synopsis_enabled', '1')) === '0') return { diperiksa: 0, terisi: 0, gagal: 0, sisa: 0 };
+  const baris = await env.DB.prepare(`SELECT slug, synopsis FROM anime
+    WHERE synopsis != '' AND synopsis_id = '' ORDER BY updated_at ASC LIMIT ?`).bind(Math.min(4, Math.max(1, batas))).all();
+  let terisi = 0, gagal = 0;
+  for (const row of baris.results || []) {
+    const hasil = await terjemahkanSinopsisKe(env, row.synopsis, 'id');
+    if (hasil.text) {
+      await env.DB.prepare(`UPDATE anime SET synopsis_id = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`).bind(hasil.text, row.slug).run();
+      terisi++;
+    } else { gagal++; }
+  }
+  const sisa = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE synopsis != '' AND synopsis_id = ''`).first();
+  return { diperiksa: (baris.results || []).length, terisi, gagal, sisa: Number(sisa?.n || 0) };
 }
 
 async function translateSynopsisToEnglish(env, value, enabled = true) {
@@ -649,7 +694,7 @@ async function translateSynopsisToEnglish(env, value, enabled = true) {
   const errors = [];
   for (const provider of order) {
     try {
-      const result = await translateWithProvider(env, provider, original);
+      const result = await translateWithProvider(env, provider, original, 'en');
       const translated = cleanDescription(result.text, 6000);
       if (!translated) throw new Error('Provider mengembalikan terjemahan kosong.');
       return {
@@ -760,7 +805,7 @@ function mapJikanCompatibleResult(item, sourceLabel) {
   return {
     source: sourceLabel, id: String(item.mal_id ?? ''), malId: String(item.mal_id ?? ''),
     mediaType: String(item.type || '').toLowerCase() === 'movie' ? 'movie' : 'tv',
-    synopsis: cleanDescription(item.synopsis, 6000), poster, cover: poster, trailerUrl,
+    synopsis: cleanDescription(item.synopsis, 6000), synopsis_id: cleanDescription(item.synopsis_id, 6000), poster, cover: poster, trailerUrl,
     score: metadataScore(item.score), status: text(item.status, 60),
     year: Number(item.year || item.aired?.prop?.from?.year) || null,
     season: text(item.season, 30),
@@ -1545,6 +1590,8 @@ async function runSync(env, onProgress = null, existingRunId = null) {
 }
 
 async function processBackgroundSyncQueue(env, scheduledTime = Date.now()) {
+  // Isi versi sinopsis Indonesia yang belum ada, sedikit demi sedikit (biaya AI sekali saja).
+  try { await lengkapiSinopsisIndonesia(env, 2); } catch { /* jangan ganggu sinkronisasi */ }
   // Keep the event table bounded. Delete at most 1,000 old entries per Cron run.
   await env.DB.prepare(`DELETE FROM sync_job_events WHERE id IN (
     SELECT id FROM sync_job_events WHERE created_at < datetime('now', '-60 days') ORDER BY id LIMIT 1000
@@ -3195,7 +3242,8 @@ async function handleApi(request, env, ctx) {
     if (body.retry_failed === true) {
       await env.DB.prepare(`UPDATE anime SET synopsis_translation_status = 'pending' WHERE synopsis_original != '' AND synopsis_translation_status IN ('failed','ai_unavailable','unchanged','disabled','provider_unavailable')`).run();
     }
-    const limit = Math.min(5, Math.max(1, Number(body.limit || 3)));
+    const isiIndonesia = await lengkapiSinopsisIndonesia(env, 3);
+  const limit = Math.min(5, Math.max(1, Number(body.limit || 3)));
     const rows = await env.DB.prepare(`SELECT slug, synopsis, synopsis_original FROM anime
       WHERE synopsis_original != '' AND synopsis_translation_status = 'pending'
       ORDER BY updated_at ASC LIMIT ?`).bind(limit).all();
@@ -3212,7 +3260,7 @@ async function handleApi(request, env, ctx) {
       else if (result.status === 'failed' || result.status === 'ai_unavailable') { failed++; if (result.error) errors.push(`${row.slug}: ${result.error}`); }
     }
     const remaining = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE synopsis_original != '' AND synopsis_translation_status = 'pending'`).first();
-    return json({ success: true, processed, translated, already_english: alreadyEnglish, failed, remaining: Number(remaining?.n || 0), has_more: Number(remaining?.n || 0) > 0, errors, message: `${processed} sinopsis diproses: ${translated} diterjemahkan, ${alreadyIndonesian} sudah berbahasa Indonesia, ${failed} gagal. Sisa antrean: ${Number(remaining?.n || 0)}.` });
+    return json({ success: true, versi_indonesia: isiIndonesia, processed, translated, already_english: alreadyEnglish, failed, remaining: Number(remaining?.n || 0), has_more: Number(remaining?.n || 0) > 0, errors, message: `${processed} sinopsis diproses: ${translated} diterjemahkan, ${alreadyIndonesian} sudah berbahasa Indonesia, ${failed} gagal. Sisa antrean: ${Number(remaining?.n || 0)}.` });
   }
 
   if (path === '/api/admin/retry-metadata' && method === 'POST') {
