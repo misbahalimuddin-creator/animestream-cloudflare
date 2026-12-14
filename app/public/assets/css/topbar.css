@@ -49,3 +49,22 @@
 .topbar-inner .info-menu-panel a.aktif { background: #58a6ff; color: #07111f; font-weight: 700; }
 .topbar-inner .nav-ico { display: inline-flex; align-items: center; margin-right: 5px; }
 .topbar-inner .nav-ico svg { width: 15px; height: 15px; display: block; }
+
+/* Tombol mode gelap/terang (mengikuti pilihan yang sama dengan beranda) */
+.topbar-theme { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 9px;
+  border: 1px solid #2b3342; background: #141922; color: #cfd6e2; font: inherit; font-size: 12.5px;
+  cursor: pointer; white-space: nowrap; }
+.topbar-theme:hover { border-color: #3a4657; color: #fff; }
+.topbar-theme small { letter-spacing: .06em; }
+body.light .topbar { background: #ffffff; border-bottom-color: #d8e0ea; }
+body.light .topbar-brand { color: #10151d; }
+body.light .topbar-member { border-color: #d8e0ea; background: #f3f6fa; color: #23303f; }
+body.light .topbar-member:hover, body.light .info-menu-toggle:hover { border-color: #0b62c4; color: #0b62c4; }
+body.light .topbar-theme { border-color: #d8e0ea; background: #f3f6fa; color: #23303f; }
+body.light .topbar-theme:hover { color: #0b62c4; border-color: #0b62c4; }
+body.light .info-menu-toggle { border-color: #d8e0ea; color: #23303f; }
+body.light .info-menu-panel { background: #ffffff; border-color: #d8e0ea; box-shadow: 0 14px 34px rgba(16,21,29,.14); }
+body.light .info-menu-panel a { color: #23303f; }
+body.light .info-menu-panel a:hover { background: #eef2f8; }
+body.light .info-menu-panel a.aktif { background: #0b62c4; color: #fff; }
+@media (max-width: 560px) { .topbar-theme small { display: none; } }

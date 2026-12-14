@@ -76,3 +76,13 @@ li { margin-bottom: 6px; }
 .tagihan .nilai { font-size: 22px; font-weight: 800; }
 .tagihan .untuk { font-size: 12.5px; color: var(--redup); }
 .petunjuk { font-size: 13px; color: #7d889a; margin: 6px 0 0; }
+
+/* Mode terang (dipilih pengunjung; tersinkron dengan beranda) */
+body.light { color-scheme: light; --bg: #f6f8fb; --kartu: #ffffff; --garis: #d8e0ea; --teks: #10151d; --redup: #4b5563; --biru: #0b62c4; }
+body.light h3, body.light .lead, body.light .tabel th { color: #2b3442; }
+body.light .catatan, body.light .harga .per, body.light .paket .perbulan, body.light .bayar .an,
+body.light .petunjuk { color: #5b6675; }
+body.light .topbar { background: #ffffff; }
+body.light .nav-bawah a, body.light .salin, body.light .paket .pilih { background: #f3f6fa; color: #23303f; }
+body.light .paket:hover { border-color: #b9c6d6; }
+body.light .tagihan .label { color: #0b62c4; }

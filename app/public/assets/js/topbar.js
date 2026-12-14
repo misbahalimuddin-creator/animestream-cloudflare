@@ -52,6 +52,10 @@
       if (merek) pasangMerek(merek, teks, String(d.site_logo_url || ''));
       pasangIkon(String(d.site_favicon_url || '') || '/assets/images/favicon.svg');
       document.title = document.title.replace(/·\s*AnimeStream\s*$/, '· ' + nama);
+      if (!temaTersimpan()) {
+        var modeTerang = String(d.theme_layout || '1') !== '2' && d.default_theme === 'lightmode';
+        pasangTema(modeTerang ? 'light' : 'dark');
+      }
     })
     .catch(function () {});
 
@@ -106,6 +110,40 @@
     window.addEventListener('resize', function () { atur(false); });
   }
   pasangMenuTranslate();
+
+  // --- mode gelap/terang: memakai kunci yang SAMA dengan beranda (animestream-theme),
+  // jadi pilihan di salah satu halaman langsung berlaku di halaman lain.
+  function temaTersimpan() {
+    try {
+      var v = localStorage.getItem('animestream-theme');
+      return v === 'light' || v === 'dark' ? v : '';
+    } catch (e) { return ''; }
+  }
+  function pasangTema(tema) {
+    document.body.classList.toggle('light', tema === 'light');
+    var ikon = document.getElementById('topbar-theme-icon');
+    if (ikon) ikon.textContent = tema === 'light' ? '\u263E' : '\u263C';
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', tema === 'light' ? '#ffffff' : '#111319');
+  }
+  function pasangTombolTema() {
+    var wadah = document.querySelector('.topbar-aksi') || document.querySelector('.topbar-inner') || document.querySelector('.topbar .wrap');
+    if (!wadah || document.querySelector('.topbar-theme')) return;
+    var tombol = document.createElement('button');
+    tombol.type = 'button';
+    tombol.className = 'topbar-theme';
+    tombol.id = 'topbar-theme';
+    tombol.setAttribute('aria-label', 'Ganti mode gelap atau terang');
+    tombol.innerHTML = '<span id="topbar-theme-icon" aria-hidden="true">\u263C</span><small>LIGHT / DARK</small>';
+    tombol.addEventListener('click', function () {
+      var baru = document.body.classList.contains('light') ? 'dark' : 'light';
+      try { localStorage.setItem('animestream-theme', baru); } catch (e) {}
+      pasangTema(baru);
+    });
+    wadah.appendChild(tombol);
+    pasangTema(temaTersimpan() || 'dark');
+  }
+  pasangTombolTema();
 
   // --- menu Info ---
   var kotak = document.querySelector('.info-menu');
