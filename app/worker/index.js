@@ -3246,21 +3246,25 @@ async function handleApi(request, env, ctx) {
     const posterTotal = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE poster_url != ''`).first();
     const posterPending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE poster_url LIKE 'http%' AND poster_url NOT LIKE '%/media/%'`).first();
     const posterSaved = await env.DB.prepare(`SELECT COUNT(*) AS n FROM media WHERE kind = 'poster'`).first();
+    // Ditulis dengan perulangan (bukan .map) karena tautan bertanda tangan perlu
+    // ditunggu satu per satu.
+    const items = [];
+    for (const row of (rows.results || [])) {
+      const mediaUrl = await mediaPublicUrl(request, row.r2_key, env);
+      items.push({
+        id: row.id, key: row.r2_key, url: mediaUrl, filename: row.filename || '', title: row.title || '',
+        mime: row.mime || '', size: Number(row.size || 0), kind: row.kind || 'image',
+        anime_slug: row.anime_slug || '', created_at: row.created_at || '',
+        is_site_icon: siteIcon === mediaUrl
+      });
+    }
     return json({
       success: true,
       media_base_url: baseUrl,
       poster_total: Number(posterTotal?.n || 0),
       poster_saved: Number(posterSaved?.n || 0),
       poster_pending: Number(posterPending?.n || 0),
-      items: (rows.results || []).map(row => {
-        const mediaUrl = mediaPublicUrl(request, row.r2_key);
-        return {
-          id: row.id, key: row.r2_key, url: mediaUrl, filename: row.filename || '', title: row.title || '',
-          mime: row.mime || '', size: Number(row.size || 0), kind: row.kind || 'image',
-          anime_slug: row.anime_slug || '', created_at: row.created_at || '',
-          is_site_icon: siteIcon === mediaUrl
-        };
-      }),
+      items,
       total: Number(totals?.n || 0),
       total_bytes: Number(totals?.bytes || 0),
       site_icon: siteIcon,
@@ -3295,7 +3299,7 @@ async function handleApi(request, env, ctx) {
         ON CONFLICT(r2_key) DO UPDATE SET filename = excluded.filename, title = excluded.title,
           size = excluded.size, updated_at = CURRENT_TIMESTAMP`)
         .bind(r2Key, text(file.name || '', 200), mediaTitleFromFilename(file.name), mime, bytes.byteLength).run();
-      saved.push({ key: r2Key, url: mediaPublicUrl(request, r2Key), title: mediaTitleFromFilename(file.name), size: bytes.byteLength });
+      saved.push({ key: r2Key, url: await mediaPublicUrl(request, r2Key, env), title: mediaTitleFromFilename(file.name), size: bytes.byteLength });
     }
     return json({
       success: saved.length > 0, saved, skipped,
@@ -3314,7 +3318,7 @@ async function handleApi(request, env, ctx) {
     if (env.MEDIA) await env.MEDIA.delete(row.r2_key);
     await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
     // Jangan tinggalkan ikon situs menunjuk berkas yang sudah tidak ada.
-    if (String(await appSetting(env.DB, 'site_favicon_url', '')) === mediaPublicUrl(request, row.r2_key)) {
+    if (String(await appSetting(env.DB, 'site_favicon_url', '')) === await mediaPublicUrl(request, row.r2_key, env)) {
       await env.DB.prepare(`UPDATE app_settings SET setting_value = '', updated_at = CURRENT_TIMESTAMP WHERE setting_key = 'site_favicon_url'`).run();
     }
     return json({ success: true, message: 'Media dihapus dari library.' });
@@ -3341,7 +3345,7 @@ async function handleApi(request, env, ctx) {
     const row = await env.DB.prepare('SELECT id, r2_key, title FROM media WHERE id = ?').bind(id).first();
     if (!row) return json({ success: false, error: 'Media tidak ditemukan.' }, 404);
     const body = await request.json().catch(() => ({}));
-    const url_ = body.clear === true ? '' : mediaPublicUrl(request, row.r2_key);
+    const url_ = body.clear === true ? '' : await mediaPublicUrl(request, row.r2_key, env);
     await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES ('site_favicon_url', ?, CURRENT_TIMESTAMP)
       ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`).bind(url_).run();
     return json({ success: true, site_icon: url_, message: url_ ? `Ikon situs diarahkan ke "${row.title || row.r2_key}".` : 'Ikon situs dikosongkan.' });
@@ -3359,7 +3363,7 @@ async function handleApi(request, env, ctx) {
     if (!row) return json({ success: false, error: 'Media tidak ditemukan.' }, 404);
     const series = await env.DB.prepare('SELECT slug, title FROM anime WHERE slug = ?').bind(slug).first();
     if (!series) return json({ success: false, error: 'Series tidak ditemukan.' }, 404);
-    const mediaUrl = mediaPublicUrl(request, row.r2_key);
+    const mediaUrl = await mediaPublicUrl(request, row.r2_key, env);
     // manual_metadata = 1 menandai gambar ini pilihan sendiri, supaya pengambilan
     // metadata berikutnya tidak menimpanya.
     await env.DB.prepare(`UPDATE anime SET poster_url = ?, manual_metadata = 1, metadata_status = 'ready', metadata_error = '', updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
@@ -3389,7 +3393,15 @@ async function handleApi(request, env, ctx) {
 // menghilangkan atau mengganti URL-nya kapan saja.
 // ---------------------------------------------------------------------------
 
-const MEDIA_PREFIX = 'media library/';
+// Berkas gambar ditaruh di dalam "Anime/media library/" — yaitu folder "media library"
+// di dalam akar yang ditampilkan aplikasi R2 Cloud Drive di VPS ("Anime/"). Dengan
+// begitu gambar yang diunggah dari sini langsung muncul di My Drive, dan sebaliknya
+// berkas yang diunggah lewat aplikasi itu terbaca di sini. Awalan lama tetap dibaca
+// supaya gambar yang sudah ada tidak hilang.
+const MEDIA_PREFIX_LAMA = 'media library/';
+const MEDIA_PREFIX = 'Anime/' + MEDIA_PREFIX_LAMA;
+// Alamat aplikasi drive: tautan gambar memakai domain ini, bukan domain animestream.
+const MEDIA_DRIVE_BASE = 'https://drive.animekuid.com/';
 const MEDIA_MAX_BYTES = 8 * 1024 * 1024;
 const MEDIA_MIME_EXT = {
   'image/jpeg': 'jpg',
@@ -3402,8 +3414,30 @@ const MEDIA_MIME_EXT = {
   'image/vnd.microsoft.icon': 'ico'
 };
 
-function mediaPublicUrl(request, r2Key) {
+function mediaBase64Url(teks) {
+  // base64url tanpa padding — sama dengan s3AutoB64Encode() di aplikasi VPS.
+  return btoa(unescape(encodeURIComponent(String(teks)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// Tautan berkas lewat aplikasi R2 Cloud Drive: bentuk URL dan tanda tangannya sama
+// dengan yang dibuat aplikasi itu (s3AutoAssetUrl), sehingga gambar disajikan dari
+// domain drive.animekuid.com. Rahasianya S3_PUBLIC_SECRET — nilai yang sama dengan
+// s3_public_secret di aplikasi VPS. Bila belum diisi, tautan jatuh ke jalur /media/
+// milik Worker ini supaya gambar tetap tampil.
+async function mediaTandaTanganDrive(r2Key, mode, env) {
+  const rahasia = String((env && env.S3_PUBLIC_SECRET) || '');
+  if (!rahasia) return '';
+  const pengode = new TextEncoder();
+  const kunci = await crypto.subtle.importKey('raw', pengode.encode(rahasia), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const tanda = await crypto.subtle.sign('HMAC', kunci, pengode.encode(`animeku-s3-auto-v1\n${mode}\n${r2Key}`));
+  const hex = [...new Uint8Array(tanda)].map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${MEDIA_DRIVE_BASE}?action=s3_asset&key=${encodeURIComponent(mediaBase64Url(r2Key))}&mode=${encodeURIComponent(mode)}&sig=${hex}`;
+}
+
+async function mediaPublicUrl(request, r2Key, env) {
   // Harus absolut: pengaturan favicon dan poster melewati safeHttpsUrl.
+  const lewatDrive = await mediaTandaTanganDrive(r2Key, 'inline', env);
+  if (lewatDrive) return lewatDrive;
   return `${new URL(request.url).origin}${mediaPublicPath(r2Key)}`;
 }
 
@@ -3433,12 +3467,40 @@ async function mediaFingerprint(bytes) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
+// Pemindahan sekali jalan: gambar yang dulu disimpan di "media library/" disalin ke
+// "Anime/media library/" supaya ikut tampil sebagai folder media library di aplikasi
+// R2 Cloud Drive. Penandanya di app_settings membuatnya hanya berjalan sekali; kalau
+// terhenti di tengah, penandanya belum ditulis sehingga percobaan berikutnya
+// melanjutkan (berkas yang sudah ada dilewati).
+async function pindahkanMediaLama(env) {
+  if (!env.MEDIA) return;
+  if (String(await appSetting(env.DB, 'media_prefix_dipindah', '')) === 'ya') return;
+  const daftar = await env.MEDIA.list({ prefix: MEDIA_PREFIX_LAMA, limit: 1000 });
+  let disalin = 0;
+  for (const obj of (daftar.objects || [])) {
+    if (String(obj.key).endsWith('/')) continue;
+    const tujuan = MEDIA_PREFIX + String(obj.key).slice(MEDIA_PREFIX_LAMA.length);
+    if (await env.MEDIA.head(tujuan)) continue;
+    const isi = await env.MEDIA.get(obj.key);
+    if (!isi) continue;
+    await env.MEDIA.put(tujuan, isi.body, { httpMetadata: isi.httpMetadata });
+    await env.DB.prepare('UPDATE media SET r2_key = ? WHERE r2_key = ?').bind(tujuan, obj.key).run();
+    disalin++;
+  }
+  await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+    VALUES ('media_prefix_dipindah', 'ya', CURRENT_TIMESTAMP)
+    ON CONFLICT(setting_key) DO UPDATE SET setting_value = 'ya', updated_at = CURRENT_TIMESTAMP`).run();
+  console.log('[media] gambar lama dipindahkan:', disalin);
+}
+
 async function serveMedia(request, env, url) {
   if (!env.MEDIA) return new Response('Media library belum dikonfigurasi.', { status: 503 });
   const nama = decodeURIComponent(url.pathname.replace(/^\/media\/+/, ''));
   const r2Key = MEDIA_PREFIX + nama;
   if (!nama || r2Key.includes('..')) return new Response('Not found', { status: 404 });
-  const object = await env.MEDIA.get(r2Key);
+  let object = await env.MEDIA.get(r2Key);
+  // Gambar yang diunggah sebelum folder dipindah masih dilayani dari awalan lama.
+  if (!object) object = await env.MEDIA.get(MEDIA_PREFIX_LAMA + nama);
   if (!object) return new Response('Not found', { status: 404 });
   const headers = new Headers();
   object.writeHttpMetadata(headers);
@@ -4368,6 +4430,8 @@ export default {
     // Pengingat masa aktif anggota; aman dipanggil tiap menit karena yang sudah
     // diingatkan ditandai di database.
     await kirimPengingatMasaAnggota(env).catch(error => console.error('[pengingat]', error?.message ?? error));
+    // Sekali jalan: gambar lama dipindah ke folder media library milik aplikasi drive.
+    await pindahkanMediaLama(env).catch(error => console.error('[media pindah]', error?.message ?? error));
     await processBackgroundSyncQueue(env, controller?.scheduledTime || Date.now());
   }
 };

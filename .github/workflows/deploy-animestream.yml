@@ -79,6 +79,7 @@ jobs:
           ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
+          S3_PUBLIC_SECRET: ${{ secrets.S3_PUBLIC_SECRET }}
         run: |
           set -uo pipefail
           # Kunci yang kosong tidak ikut dikirim, jadi menambah rahasia baru tidak
@@ -86,7 +87,7 @@ jobs:
           # dengan karakter khusus tidak merusak penafsiran shell.
           python3 - <<'PY' > /tmp/secret.json
           import json, os
-          kunci = ['ADMIN_USERNAME', 'ADMIN_PASSWORD', 'ADMIN_SESSION_SECRET']
+          kunci = ['ADMIN_USERNAME', 'ADMIN_PASSWORD', 'ADMIN_SESSION_SECRET', 'S3_PUBLIC_SECRET']
           data = {k: os.environ.get(k, '') for k in kunci}
           data = {k: v for k, v in data.items() if v}
           print(json.dumps(data) if data else 'KOSONG')
