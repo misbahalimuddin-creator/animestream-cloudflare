@@ -8,6 +8,7 @@
                 display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .topbar-brand { font-size: 15px; letter-spacing: .04em; color: #e6e9ef; text-decoration: none; white-space: nowrap; }
 .topbar-brand b { font-weight: 800; }
+.topbar-brand img { height: 26px; width: auto; display: block; }
 
 .topbar-aksi { display: flex; align-items: center; gap: 8px; }
 .topbar-member { padding: 8px 12px; border-radius: 9px; border: 1px solid #2b3342; background: #141922;
