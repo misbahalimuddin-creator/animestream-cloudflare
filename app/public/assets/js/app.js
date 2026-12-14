@@ -1,4 +1,27 @@
 (() => {
+
+  // --- Perkakas bahasa situs (Indonesia / English). Diubah lewat menu Translate. ---
+  var BAHASA = {"id": {"t_url_trailer_youtube_tidak_valid": "URL trailer YouTube tidak valid.", "t_esc_title_trailer": "<div class=\"trailer-preview-dialog\"><div class=\"trailer-preview-head\"><strong>${esc(title)} · Trailer</strong><button type=\"button\" class=\"trailer-preview-close\" data-trailer-close aria-label=\"Tutup trailer\" title=\"Tutup\">×</button></div><div class=\"trailer-preview-frame\"><iframe src=\"${esc(embedUrl)}\" title=\"Trailer ${esc(title)}\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></div></div>", "t_tempat_menonton_anime_dengan_pembaruan_epi": "Tempat menonton anime dengan pembaruan episode otomatis.", "t_halaman_tidak_ditemukan": "Halaman Tidak Ditemukan", "t_belum_ada_anime_untuk_dipilih": "Belum ada anime untuk dipilih.", "t_anime_belum_tersedia": "Anime belum tersedia.", "t_tutup_overlay_iklan": "Tutup overlay iklan", "t_putar_esc_title_video": "Putar ${esc(title || 'video')}", "t_cara_jadi_member": "Cara jadi member", "t_tanya_jawab": "Tanya jawab", "t_syarat_amp_ketentuan": "Syarat &amp; Ketentuan", "t_kebijakan_refund": "Kebijakan Refund", "t_kebijakan_privasi": "Kebijakan Privasi", "t_buka_halaman_profilmu": "Buka halaman profilmu", "t_memuat_data": "<div class=\"loading-panel\"><span class=\"spinner\"></span> Memuat data...</div>", "t_isbookmarked_slug_tersimpan_bookmark": "<button class=\"primary-button\" type=\"button\" data-bookmark=\"${esc(slug)}\">${isBookmarked(slug) ? '★ Tersimpan' : '☆ Bookmark'}</button>", "t_episode_lengkap": "Episode Lengkap", "t_belum_ada_data_anime_jalankan_sinkronisasi": "<div class=\"empty-state\"><strong>Belum ada data anime.</strong>Jalankan sinkronisasi R2 melalui halaman admin untuk mengisi database.</div>", "t_belum_ada_anime_di_database": "<div class=\"side-loading\">Belum ada anime di database.</div>", "t_slider_belum_memiliki_konten_tambahkan_sli": "<div class=\"empty-state\"><strong>Slider belum memiliki konten.</strong>Tambahkan slide dari menu Admin → Slider Beranda, atau sinkronkan anime agar Hot Series dapat menjadi konten otomatis.</div>", "t_": "<button type=\"button\" class=\"hero-slider-dot ${index === 0 ? 'active' : ''}\" data-hero-dot=\"${index}\" aria-label=\"Buka slide ${index + 1}\" aria-current=\"${index === 0 ? 'true' : 'false'}\"></button>", "t_dots_01_string_slides_length_padstart_2_0": "<button type=\"button\" class=\"hero-slider-arrow prev\" data-hero-prev aria-label=\"Slide sebelumnya\">‹</button><button type=\"button\" class=\"hero-slider-arrow next\" data-hero-next aria-label=\"Slide berikutnya\">›</button><div class=\"hero-slider-footer\"><div class=\"hero-slider-dots\">${dots}</div><span class=\"hero-slider-counter\"><b data-hero-current>01</b> / ${String(slides.length).padStart(2, '0')}</span></div>", "t_temukan_anime_dan_episode_terbaru": "Temukan anime dan episode terbaru.", "t_data_total_0_judul_ditemukan_subtitle": "${data.total || 0} judul ditemukan. ${subtitle}", "t_belum_diketahui": "Belum diketahui", "t_sinopsis_belum_ditemukan_kamu_dapat_mencob": "Sinopsis belum ditemukan. Kamu dapat mencoba pencarian ulang dari Admin Dashboard.", "t_pilih_season": "Pilih season", "t_episode_belum_tersedia": "<div class=\"empty-state\">Episode belum tersedia.</div>", "t_previouscontrol_semua_episode_nextcontrol": "<nav class=\"episode-navigation\" aria-label=\"Navigasi episode\">${previousControl}<a class=\"episode-nav-button episode-nav-all\" href=\"/anime/${encodeURIComponent(ep.anime_slug)}\" data-link><span aria-hidden=\"true\">▦</span> Semua Episode</a>${nextControl}</nav>", "t_belum_ada_batch_data_batch_akan_muncul_set": "<div class=\"empty-state\"><strong>Belum ada Batch.</strong>Data Batch akan muncul setelah sinkronisasi.</div>", "t_paket_batch_disinkronkan_dari_library_batc": "Paket batch disinkronkan dari Library Batch R2 Cloud Drive.", "t_daftar_paket_anime_batch_yang_tersedia_unt": "Daftar paket anime batch yang tersedia untuk diunduh.", "t_data_belum_dapat_dimuat_esc_error_message_": "<div class=\"empty-state\"><strong>Data belum dapat dimuat.</strong>${esc(error.message)}<p>Silakan coba lagi nanti atau hubungi administrator website.</p></div>", "t_anime_tidak_ditemukan_esc_error_message": "<div class=\"empty-state\"><strong>Anime tidak ditemukan.</strong>${esc(error.message)}</div>", "t_belum_ada_bookmark_buka_detail_anime_lalu_": "<div class=\"empty-state\"><strong>Belum ada bookmark.</strong>Buka detail anime lalu tekan tombol Bookmark.</div>", "t_halaman_yang_kamu_cari_tidak_tersedia_kemb": "<div class=\"empty-state\">Halaman yang kamu cari tidak tersedia. <a href=\"/\" data-link>Kembali ke Home</a></div>", "t_tersimpan": "★ Tersimpan", "t_anime_ditambahkan_ke_bookmark": "Anime ditambahkan ke bookmark.", "t_bookmark_dihapus": "Bookmark dihapus.", "t_tutup_iklan": "Tutup iklan", "t_episode_tidak_ditemukan": "Episode tidak ditemukan.", "t_tersedia_nonton": "Tersedia · Nonton ›", "t_judul_episode_kolom": "Judul Episode", "t_episode_kolom": "Episode", "t_status_kolom": "Status", "t_belum_episode_season": "Belum ada episode di season ini.", "t_bookmark_tinggal": "Daftar anime tersimpan pada browser ini.", "t_judul_anime": "judul anime", "t_member_area": "Member area"}, "en": {"t_url_trailer_youtube_tidak_valid": "Invalid YouTube trailer URL.", "t_esc_title_trailer": "<div class=\"trailer-preview-dialog\"><div class=\"trailer-preview-head\"><strong>${esc(title)} · Trailer</strong><button type=\"button\" class=\"trailer-preview-close\" data-trailer-close aria-label=\"Close trailer\" title=\"Close\">×</button></div><div class=\"trailer-preview-frame\"><iframe src=\"${esc(embedUrl)}\" title=\"Trailer ${esc(title)}\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></div></div>", "t_tempat_menonton_anime_dengan_pembaruan_epi": "Watch anime with automatic episode updates.", "t_halaman_tidak_ditemukan": "Page not found", "t_belum_ada_anime_untuk_dipilih": "No anime to choose from yet.", "t_anime_belum_tersedia": "Anime is not available yet.", "t_tutup_overlay_iklan": "Close ad overlay", "t_putar_esc_title_video": "Play ${esc(title || 'video')}", "t_cara_jadi_member": "How to become a member", "t_tanya_jawab": "Questions & answers", "t_syarat_amp_ketentuan": "Terms &amp; Conditions", "t_kebijakan_refund": "Refund Policy", "t_kebijakan_privasi": "Privacy Policy", "t_buka_halaman_profilmu": "Open your profile page", "t_memuat_data": "<div class=\"loading-panel\"><span class=\"spinner\"></span> Loading data...</div>", "t_isbookmarked_slug_tersimpan_bookmark": "<button class=\"primary-button\" type=\"button\" data-bookmark=\"${esc(slug)}\">${isBookmarked(slug) ? '★ Saved' : '☆ Bookmark'}</button>", "t_episode_lengkap": "Full episodes", "t_belum_ada_data_anime_jalankan_sinkronisasi": "<div class=\"empty-state\"><strong>No anime data yet.</strong>Run the R2 sync from the admin page to fill the database.</div>", "t_belum_ada_anime_di_database": "<div class=\"side-loading\">No anime in the database yet.</div>", "t_slider_belum_memiliki_konten_tambahkan_sli": "<div class=\"empty-state\"><strong>Slider belum memiliki konten.</strong>Add slides from the Admin → Home Slider menu, or sync anime so Hot Series fills in automatically.</div>", "t_": "<button type=\"button\" class=\"hero-slider-dot ${index === 0 ? 'active' : ''}\" data-hero-dot=\"${index}\" aria-label=\"Open slide ${index + 1}\" aria-current=\"${index === 0 ? 'true' : 'false'}\"></button>", "t_dots_01_string_slides_length_padstart_2_0": "<button type=\"button\" class=\"hero-slider-arrow prev\" data-hero-prev aria-label=\"Previous slide\">‹</button><button type=\"button\" class=\"hero-slider-arrow next\" data-hero-next aria-label=\"Slide berikutnya\">›</button><div class=\"hero-slider-footer\"><div class=\"hero-slider-dots\">${dots}</div><span class=\"hero-slider-counter\"><b data-hero-current>01</b> / ${String(slides.length).padStart(2, '0')}</span></div>", "t_temukan_anime_dan_episode_terbaru": "Find the latest anime and episodes.", "t_data_total_0_judul_ditemukan_subtitle": "${data.total || 0} titles found. ${subtitle}", "t_belum_diketahui": "Unknown", "t_sinopsis_belum_ditemukan_kamu_dapat_mencob": "Synopsis not found yet. You can try re-fetching it from the Admin Dashboard.", "t_pilih_season": "Select season", "t_episode_belum_tersedia": "<div class=\"empty-state\">Episodes not available yet.</div>", "t_previouscontrol_semua_episode_nextcontrol": "<nav class=\"episode-navigation\" aria-label=\"Episode navigation\">${previousControl}<a class=\"episode-nav-button episode-nav-all\" href=\"/anime/${encodeURIComponent(ep.anime_slug)}\" data-link><span aria-hidden=\"true\">▦</span> Semua Episode</a>${nextControl}</nav>", "t_belum_ada_batch_data_batch_akan_muncul_set": "<div class=\"empty-state\"><strong>No batches yet.</strong>Batch data appears after syncing.</div>", "t_paket_batch_disinkronkan_dari_library_batc": "Batch packages synced from the R2 Cloud Drive batch library.", "t_daftar_paket_anime_batch_yang_tersedia_unt": "Anime batch packages available to download.", "t_data_belum_dapat_dimuat_esc_error_message_": "<div class=\"empty-state\"><strong>Data could not be loaded.</strong>${esc(error.message)}<p>Please try again later or contact the site administrator.</p></div>", "t_anime_tidak_ditemukan_esc_error_message": "<div class=\"empty-state\"><strong>Anime not found.</strong>${esc(error.message)}</div>", "t_belum_ada_bookmark_buka_detail_anime_lalu_": "<div class=\"empty-state\"><strong>No bookmarks yet.</strong>Open an anime detail page and press the Bookmark button.</div>", "t_halaman_yang_kamu_cari_tidak_tersedia_kemb": "<div class=\"empty-state\">The page you are looking for is not available. <a href=\"/\" data-link>Back to Home</a></div>", "t_tersimpan": "★ Saved", "t_anime_ditambahkan_ke_bookmark": "Anime added to bookmarks.", "t_bookmark_dihapus": "Bookmark removed.", "t_tutup_iklan": "Close ad", "t_episode_tidak_ditemukan": "Episode not found.", "t_tersedia_nonton": "Available · Watch ›", "t_judul_episode_kolom": "Episode title", "t_episode_kolom": "Episode", "t_status_kolom": "Status", "t_belum_episode_season": "No episodes in this season yet.", "t_bookmark_tinggal": "Anime saved in this browser.", "t_judul_anime": "anime titles", "t_member_area": "Member Area"}};
+  var _kamus = null;
+  function bahasaAktif() {
+    try {
+      var v = localStorage.getItem('animestream-bahasa');
+      if (v !== 'en' && v !== 'id') v = (String(document.cookie).match(/animeku_bahasa=(id|en)/) || [])[1];
+      return v === 'en' ? 'en' : 'id';
+    } catch (e) { return 'id'; }
+  }
+  function t(kunci, bawaan) {
+    if (!_kamus) _kamus = BAHASA[bahasaAktif()] || BAHASA.id;
+    var nilai = _kamus[kunci];
+    if (nilai === undefined || nilai === null) return bawaan === undefined ? kunci : bawaan;
+    return nilai;
+  }
+  function gantiBahasa(pilih) {
+    try { localStorage.setItem('animestream-bahasa', pilih); } catch (e) {}
+    document.cookie = 'animeku_bahasa=' + pilih + '; path=/; max-age=31536000; samesite=lax';
+    location.reload();
+  }
+
   const FALLBACK_POSTER = '/assets/images/no-poster.png';
   const main = document.getElementById('main-content');
   const toast = document.getElementById('toast');
@@ -124,7 +147,7 @@
   }
   function openTrailerPreview(url, title) {
     const embedUrl = youtubeEmbedUrl(url);
-    if (!embedUrl) { toastMessage('URL trailer YouTube tidak valid.'); return; }
+    if (!embedUrl) { toastMessage(t('t_url_trailer_youtube_tidak_valid')); return; }
     closeTrailerPreview();
     const modal = document.createElement('div');
     modal.id = 'trailer-preview-modal';
@@ -132,7 +155,7 @@
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', `Trailer ${title}`);
-    modal.innerHTML = `<div class="trailer-preview-dialog"><div class="trailer-preview-head"><strong>${esc(title)} · Trailer</strong><button type="button" class="trailer-preview-close" data-trailer-close aria-label="Tutup trailer" title="Tutup">×</button></div><div class="trailer-preview-frame"><iframe src="${esc(embedUrl)}" title="Trailer ${esc(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></div>`;
+    modal.innerHTML = t('t_esc_title_trailer');
     modal.addEventListener('click', event => { if (event.target === modal || event.target.closest('[data-trailer-close]')) closeTrailerPreview(); });
     trailerEscapeHandler = event => { if (event.key === 'Escape') closeTrailerPreview(); };
     document.addEventListener('keydown', trailerEscapeHandler);
@@ -163,7 +186,7 @@
       else if (/\.ico(?:$|[?#])/i.test(faviconUrl)) favicon.type = 'image/x-icon';
       else favicon.removeAttribute('type');
     }
-    const description = String(data.site_description || 'Tempat menonton anime dengan pembaruan episode otomatis.');
+    const description = String(data.site_description || t('t_tempat_menonton_anime_dengan_pembaruan_epi'));
     const descriptionMeta = document.getElementById('site-description-meta') || document.querySelector('meta[name="description"]');
     if (descriptionMeta) descriptionMeta.setAttribute('content', description);
     const footerLogo = document.querySelector('.footer-logo');
@@ -184,7 +207,7 @@
   // Rute yang benar-benar ditangani aplikasi satu-halaman. Tautan menu ke
   // alamat lain (mis. /member, /faq, halaman kebijakan) harus dibuka sebagai
   // halaman penuh: kalau diberi data-link, aplikasi menanganinya sendiri dan
-  // menampilkan "Halaman Tidak Ditemukan" karena bukan rute miliknya.
+  // menampilkan t('t_halaman_tidak_ditemukan') karena bukan rute miliknya.
   const RUTE_APLIKASI = ['/', '/anime', '/movies', '/batch', '/bookmark'];
   function ruteAplikasi(path) {
     const bersih = String(path || '').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
@@ -197,16 +220,17 @@
     if (!holder || !Array.isArray(items)) return;
     holder.innerHTML = items.filter(item => item && item.enabled !== false && String(item.label || '').trim()).map(item => {
       const label = esc(item.label);
+      const ikon = ikonMenu(item);
       const action = item.action === 'surprise' ? 'surprise' : 'link';
       const href = action === 'surprise' ? '#surprise' : String(item.url || '/');
       const specialClass = action === 'surprise' ? ' class="surprise-link"' : '';
-      if (action === 'surprise') return `<a${specialClass} href="#surprise" data-menu-action="surprise">${label}</a>`;
+      if (action === 'surprise') return `<a${specialClass} href="#surprise" data-menu-action="surprise">${ikon}${label}</a>`;
       const isInternal = href.startsWith('/') && !href.startsWith('//');
       const newTab = item.open_new_tab === true;
       // Hanya rute aplikasi yang diberi data-link; sisanya dimuat sebagai halaman penuh.
       const linkAttrs = isInternal && !newTab && ruteAplikasi(href) ? ' data-link'
         : (newTab ? ' target="_blank" rel="noopener noreferrer"' : '');
-      return `<a${specialClass} href="${esc(href)}"${linkAttrs}>${label}</a>`;
+      return `<a${specialClass} href="${esc(href)}"${linkAttrs}>${ikon}${label}</a>`;
     }).join('');
     markNav(location.pathname);
   }
@@ -215,10 +239,10 @@
     try {
       const data = homeCache || await api('/api/home');
       const items = data.hot || [];
-      if (!items.length) return toastMessage('Belum ada anime untuk dipilih.');
+      if (!items.length) return toastMessage(t('t_belum_ada_anime_untuk_dipilih'));
       const choice = items[Math.floor(Math.random() * items.length)];
       navigate(`/anime/${encodeURIComponent(choice.slug)}`);
-    } catch { toastMessage('Anime belum tersedia.'); }
+    } catch { toastMessage(t('t_anime_belum_tersedia')); }
   }
 
   function applySiteStyle(data = {}) {
@@ -301,8 +325,8 @@
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'ad-close';
-      close.setAttribute('aria-label', 'Tutup iklan');
-      close.setAttribute('title', 'Tutup iklan');
+      close.setAttribute('aria-label', t('t_tutup_iklan'));
+      close.setAttribute('title', t('t_tutup_iklan'));
       close.setAttribute('data-close-ad', 'true');
       close.textContent = '×';
       close.addEventListener('click', event => {
@@ -330,7 +354,7 @@
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'ad-close-inline';
-        close.setAttribute('aria-label', 'Tutup overlay iklan');
+        close.setAttribute('aria-label', t('t_tutup_overlay_iklan'));
         close.textContent = '×';
         close.addEventListener('click', () => { node.hidden = true; });
         node.appendChild(close);
@@ -365,7 +389,7 @@
     const tujuan = jenis === 'youtube' ? yt : sumber;
     const sampul = urlSafe(poster) || '';
     return `<div class="lite-player${rasio ? ` is-${rasio}` : ''}" data-lite-player data-jenis="${jenis}" data-src="${esc(tujuan)}"${sampul ? ` data-poster="${esc(sampul)}"` : ''}>
-      <button class="lite-player-tombol" type="button" aria-label="Putar ${esc(title || 'video')}">
+      <button class="lite-player-tombol" type="button" aria-label=t('t_putar_esc_title_video')>
         ${sampul ? `<img class="lite-player-poster" src="${esc(sampul)}" alt="" loading="lazy"/>` : ''}
         <span class="lite-player-lapisan"></span>
         <span class="lite-player-putar" aria-hidden="true">▶</span>
@@ -397,11 +421,11 @@
   // Sengaja tanpa data-link: tautan dibuka sebagai halaman penuh, bukan rute SPA
   // (halaman-halaman ini berkas statis, kalau lewat rute SPA akan jadi 404).
   const MENU_INFO = [
-    ['/cara-jadi-member', 'Cara jadi member'],
-    ['/faq', 'Tanya jawab'],
-    ['/syarat-ketentuan', 'Syarat &amp; Ketentuan'],
-    ['/kebijakan-refund', 'Kebijakan Refund'],
-    ['/kebijakan-privasi', 'Kebijakan Privasi']
+    ['/cara-jadi-member', t('t_cara_jadi_member')],
+    ['/faq', t('t_tanya_jawab')],
+    ['/syarat-ketentuan', t('t_syarat_amp_ketentuan')],
+    ['/kebijakan-refund', t('t_kebijakan_refund')],
+    ['/kebijakan-privasi', t('t_kebijakan_privasi')]
   ];
 
   function mountInfoMenu() {
@@ -422,7 +446,7 @@
     if (!wadah.querySelector('a[href="/member"], a[href="/member/"]')) {
       const tautanMember = document.createElement('a');
       tautanMember.href = '/member';
-      tautanMember.textContent = 'Member area';
+      tautanMember.textContent = t('t_member_area');
       const jalurKini = location.pathname.replace(/\/$/, '') || '/';
       if (jalurKini === '/member' || jalurKini.startsWith('/user/')) {
         tautanMember.classList.add('active');
@@ -440,7 +464,7 @@
         const tautan = wadah.querySelector('a[href="/member"], a[href="/member/"]');
         if (tautan) {
           tautan.href = '/user/' + encodeURIComponent(me.username);
-          tautan.title = 'Buka halaman profilmu';
+          tautan.title = t('t_buka_halaman_profilmu');
         }
       })
       .catch(() => {});
@@ -472,6 +496,50 @@
     if (panel.querySelector('a.aktif')) { tombol.classList.add('aktif'); tombol.setAttribute('aria-current', 'page'); }
   }
 
+
+  // Ikon setiap menu: dari panel bila diisi, kalau tidak dari bawaan menurut alamat.
+  const IKON_MENU = { '/': '🏠', '/anime': '📺', '/movies': '🎬', '/bookmark': '🔖', '#surprise': '🎲', '/member': '👤' };
+  function ikonMenu(item) {
+    const kustom = String(item && item.icon || '').trim();
+    const nilai = kustom || IKON_MENU[String(item && item.url || '')] || '•';
+    return '<span class="nav-ico" aria-hidden="true">' + nilai + '</span>';
+  }
+
+  // Menu "Translate": pengalih bahasa seluruh tampilan situs (Indonesia / English).
+  function mountTranslateMenu() {
+    const wadah = document.querySelector('.nav-inner');
+    if (!wadah || wadah.querySelector('.translate-menu')) return;
+    const kini = bahasaAktif();
+    const kotak = document.createElement('div');
+    kotak.className = 'info-menu translate-menu';
+    kotak.innerHTML =
+      '<button class="info-menu-toggle" id="translate-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">' +
+      '<span class="nav-ico" aria-hidden="true">🌐</span>' + t('t_translate') + ' <span aria-hidden="true">▾</span></button>' +
+      '<div class="info-menu-panel" id="translate-menu-panel" role="menu" hidden>' +
+      '<a role="menuitem" href="#" data-bahasa="id"' + (kini === 'id' ? ' class="aktif"' : '') + '>🇮🇩 Bahasa Indonesia</a>' +
+      '<a role="menuitem" href="#" data-bahasa="en"' + (kini === 'en' ? ' class="aktif"' : '') + '>🇬🇧 English</a>' +
+      '</div>';
+    wadah.appendChild(kotak);
+    const tombol = kotak.querySelector('.info-menu-toggle');
+    const panel = kotak.querySelector('.info-menu-panel');
+    const atur = (buka) => {
+      panel.hidden = !buka;
+      tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
+      if (!buka) return;
+      const kotakTombol = tombol.getBoundingClientRect();
+      panel.style.top = Math.round(kotakTombol.bottom + 6) + 'px';
+      panel.style.right = Math.round(Math.max(8, window.innerWidth - kotakTombol.right)) + 'px';
+    };
+    tombol.addEventListener('click', (ev) => { ev.stopPropagation(); atur(panel.hidden); });
+    panel.addEventListener('click', (ev) => ev.stopPropagation());
+    panel.querySelectorAll('a[data-bahasa]').forEach((a) => {
+      a.addEventListener('click', (ev) => { ev.preventDefault(); gantiBahasa(a.getAttribute('data-bahasa')); });
+    });
+    document.addEventListener('click', () => atur(false));
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') atur(false); });
+    window.addEventListener('resize', () => atur(false));
+  }
+
   async function loadPublicSiteConfig() {
     try {
       const data = await api('/api/site-config');
@@ -482,6 +550,7 @@
       applySiteStyle(data);
       renderPublicNavigation(data.nav_menu || []);
       mountInfoMenu();
+      mountTranslateMenu();
       mountGlobalAds();
     } catch (error) { console.warn('[AnimeStream site config]', error?.message || error); }
   }
@@ -499,7 +568,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
   };
-  const showLoading = () => { main.innerHTML = '<div class="loading-panel"><span class="spinner"></span> Memuat data...</div>'; };
+  const showLoading = () => { main.innerHTML = t('t_memuat_data'); };
   const pageTitle = (title, subtitle = '') => `<div class="page-title"><h1>${esc(title)}</h1>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div>`;
   const section = (title, content, color = 'blue', link = '') => `<section class="section-box"><div class="section-heading ${color}"><span>${esc(title)}</span>${link ? `<a href="${esc(link)}" data-link>Lihat Semua</a>` : ''}</div><div class="section-body">${content}</div></section>`;
   const getBookmarks = () => {
@@ -508,7 +577,7 @@
   };
   const saveBookmarks = items => localStorage.setItem('animestream-bookmarks', JSON.stringify([...new Set(items)]));
   const isBookmarked = slug => getBookmarks().includes(slug);
-  const bookmarkButton = slug => `<button class="primary-button" type="button" data-bookmark="${esc(slug)}">${isBookmarked(slug) ? '★ Tersimpan' : '☆ Bookmark'}</button>`;
+  const bookmarkButton = slug => t('t_isbookmarked_slug_tersimpan_bookmark');
   const formatScore = score => score && Number(score) > 0 ? Number(score).toFixed(1) : 'N/A';
 
   function episodePermalink(item) {
@@ -533,19 +602,19 @@
     const subtitle = isEpisode ? (item.label || item.title || 'Episode') : (item.score ? `★ ${formatScore(item.score)}` : (item.status || 'Anime'));
     const complete = !isEpisode && /finished|complete|completed/i.test(String(item.status || ''));
     const statusLabel = !isEpisode ? (complete ? 'Complete' : 'Ongoing') : '';
-    const episodeLabel = !isEpisode ? (complete ? 'Episode Lengkap' : `${item.episode_count || 0} Episode`) : '';
+    const episodeLabel = !isEpisode ? (complete ? t('t_episode_lengkap') : `${item.episode_count || 0} Episode`) : '';
     return `<article class="anime-card"><a href="${target}" data-link aria-label="${esc(name)}"><div class="poster-wrap">${imageTag(item.poster_url, name)}${!isEpisode ? `<span class="series-rating">${item.score ? `★ ${esc(formatScore(item.score))}` : '★ N/A'}</span><span class="series-status ${complete ? 'complete' : 'ongoing'}">${statusLabel}</span><span class="series-episode-count">${episodeLabel}</span>` : `<span class="poster-tag">${tag}</span><span class="poster-episode">${esc(subtitle)}</span>`}</div></a><div class="anime-card-title"><a href="${target}" data-link>${esc(name)}</a></div></article>`;
   }
 
   function cards(items, mode = 'anime') {
-    if (!items?.length) return '<div class="empty-state"><strong>Belum ada data anime.</strong>Jalankan sinkronisasi R2 melalui halaman admin untuk mengisi database.</div>';
+    if (!items?.length) return t('t_belum_ada_data_anime_jalankan_sinkronisasi');
     return `<div class="card-grid">${items.map(item => card(item, mode)).join('')}</div>`;
   }
 
   function renderPopular(items) {
     const box = document.getElementById('popular-list');
     if (!box) return;
-    if (!items?.length) { box.innerHTML = '<div class="side-loading">Belum ada anime di database.</div>'; return; }
+    if (!items?.length) { box.innerHTML = t('t_belum_ada_anime_di_database'); return; }
     box.innerHTML = items.slice(0, 5).map((item, index) => `<a class="popular-item" href="/anime/${encodeURIComponent(item.slug)}" data-link><span class="popular-rank">${index + 1}</span>${imageTag(item.poster_url, item.title)}<span><strong>${esc(item.title)}</strong><small>${item.genres?.length ? esc(item.genres.slice(0, 3).join(', ')) : esc(item.status || 'Series')}<br>${item.episode_count || 0} episode</small></span></a>`).join('');
   }
 
@@ -574,7 +643,7 @@
   function renderHeroSlider(data) {
     if (data.home_slider_enabled === false) return '';
     const slides = heroSlidesFromHome(data);
-    if (!slides.length) return `<div class="empty-state"><strong>Slider belum memiliki konten.</strong>Tambahkan slide dari menu Admin → Slider Beranda, atau sinkronkan anime agar Hot Series dapat menjadi konten otomatis.</div>`;
+    if (!slides.length) return t('t_slider_belum_memiliki_konten_tambahkan_sli');
     const slideHtml = slides.map((item, index) => {
       const image = poster(item.image_url || item.poster_url);
       const cardImage = poster(item.poster_url || item.image_url);
@@ -589,10 +658,10 @@
         ${item.poster_url || item.image_url ? `<img class="hero-slide-poster" src="${esc(cardImage)}" alt="Poster ${esc(item.title)}" loading="${index === 0 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/assets/images/no-poster.png'">` : ''}
       </article>`;
     }).join('');
-    const dots = slides.map((_, index) => `<button type="button" class="hero-slider-dot ${index === 0 ? 'active' : ''}" data-hero-dot="${index}" aria-label="Buka slide ${index + 1}" aria-current="${index === 0 ? 'true' : 'false'}"></button>`).join('');
+    const dots = slides.map((_, index) => t('t_')).join('');
     return `<section class="hero-slider" data-hero-slider data-autoplay="${data.home_slider_autoplay !== false ? '1' : '0'}" data-interval="${Math.min(20, Math.max(3, Number(data.home_slider_interval) || 6))}" aria-roledescription="carousel" aria-label="Featured anime">
       <div class="hero-slider-stage">${slideHtml}</div>
-      ${slides.length > 1 ? `<button type="button" class="hero-slider-arrow prev" data-hero-prev aria-label="Slide sebelumnya">‹</button><button type="button" class="hero-slider-arrow next" data-hero-next aria-label="Slide berikutnya">›</button><div class="hero-slider-footer"><div class="hero-slider-dots">${dots}</div><span class="hero-slider-counter"><b data-hero-current>01</b> / ${String(slides.length).padStart(2, '0')}</span></div>` : ''}
+      ${slides.length > 1 ? t('t_dots_01_string_slides_length_padstart_2_0') : ''}
     </section>`;
   }
 
@@ -656,7 +725,7 @@
     renderInlineAds();
     mountGlobalAds();
     initHeroSlider();
-    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, data.site_description || publicSiteConfig.site_description || 'Temukan anime dan episode terbaru.', '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
+    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, data.site_description || publicSiteConfig.site_description || t('t_temukan_anime_dan_episode_terbaru'), '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
     markNav('/');
   }
 
@@ -673,8 +742,8 @@
   }
 
   function renderAnimeList(data, title, subtitle = '') {
-    main.innerHTML = pageTitle(title, `${data.total || 0} judul ditemukan. ${subtitle}`) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
-    setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} judul anime. ${subtitle}`);
+    main.innerHTML = pageTitle(title, t('t_data_total_0_judul_ditemukan_subtitle')) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
+    setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} ${t('t_judul_anime')} ${subtitle}`);
   }
 
   async function renderDetail(data) {
@@ -738,7 +807,7 @@
         const natural = left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' });
         return episodeOrder === 'asc' ? natural : -natural;
       });
-      const list = items.length ? `<div class="series-episode-table"><div class="series-episode-head"><span>Episode</span><span>Judul Episode</span><span>Status</span></div><ul class="episode-list">${items.map(ep => `<li><a href="/episode/${encodeURIComponent(episodePermalink(ep))}" data-link><span class="episode-num">${esc(ep.label || `Episode ${ep.number}`)}</span><span class="episode-name">${esc(anime.title)} ${esc(ep.label || '')}</span><span class="episode-date">Tersedia · Nonton ›</span></a></li>`).join('')}</ul></div>` : '<div class="empty-state">Belum ada episode di season ini.</div>';
+      const list = items.length ? `<div class="series-episode-table"><div class="series-episode-head"><span>${t('t_episode_kolom')}</span><span>${t('t_judul_episode_kolom')}</span><span>${t('t_status_kolom')}</span></div><ul class="episode-list">${items.map(ep => `<li><a href="/episode/${encodeURIComponent(episodePermalink(ep))}" data-link><span class="episode-num">${esc(ep.label || `Episode ${ep.number}`)}</span><span class="episode-name">${esc(anime.title)} ${esc(ep.label || '')}</span><span class="episode-date">${t('t_tersedia_nonton')}</span></a></li>`).join('')}</ul></div>` : '<div class="empty-state">' + t('t_belum_episode_season') + '</div>';
       return `<section class="season-panel ${season === firstSeason ? 'active' : ''}" data-season-panel="${esc(season)}"><div class="season-panel-heading"><strong>${esc(season)}</strong><span>${items.length} episode</span></div>${list}</section>`;
     }).join('');
     const backdrop = anime.cover_url || anime.poster_url || '';
@@ -752,9 +821,9 @@
             <h1>${esc(anime.title)}</h1>
             <div class="alt-title">${anime.year ? esc(anime.year) : 'Anime'}${anime.season ? ` · ${esc(anime.season)}` : ''}</div>
             <div class="detail-score">★ ${esc(formatScore(anime.score))}</div>
-            <div class="detail-meta"><span>Status: ${esc(anime.status || 'Belum diketahui')}</span><span>Type: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>Total Episode: ${episodes.length}</span>${imageSource}</div>
+            <div class="detail-meta"><span>Status: ${esc(anime.status || t('t_belum_diketahui'))}</span><span>Type: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>Total Episode: ${episodes.length}</span>${imageSource}</div>
             <div class="series-source-links">${anime.mal_id ? `<a href="https://myanimelist.net/anime/${encodeURIComponent(anime.mal_id)}" target="_blank" rel="noopener noreferrer">MAL</a>` : ''}${anime.anilist_id ? `<a href="https://anilist.co/anime/${encodeURIComponent(anime.anilist_id)}" target="_blank" rel="noopener noreferrer">AniList</a>` : ''}${anime.ann_id ? `<a href="https://www.animenewsnetwork.com/encyclopedia/anime.php?id=${encodeURIComponent(anime.ann_id)}" target="_blank" rel="noopener noreferrer">Full details at Anime News Network →</a>` : ''}</div>
-            <p class="synopsis">${esc(anime.synopsis || 'Sinopsis belum ditemukan. Kamu dapat mencoba pencarian ulang dari Admin Dashboard.')}</p>
+            <p class="synopsis">${esc(anime.synopsis || t('t_sinopsis_belum_ditemukan_kamu_dapat_mencob'))}</p>
             <div class="genre-pills">${(anime.genres || []).map(g => `<span>${esc(g)}</span>`).join('')}</div>
             <div class="series-action-row">${bookmarkButton(anime.slug)}${trailer ? `<button class="primary-button trailer-button" type="button" data-trailer-open="${esc(trailer)}" data-trailer-title="${esc(anime.title)}">▶ Lihat Trailer</button>` : ''}</div>
           </div>
@@ -763,8 +832,8 @@
       <section class="series-info-strip"><span><b>Series</b> ${esc(anime.title)}</span><span><b>Jumlah season</b> ${seasons.length}</span><span><b>Jumlah episode</b> ${episodes.length}</span><span><b>Metadata</b> ${esc(anime.metadata_status || 'pending')}</span></section>
     </div>
     <section class="section-box series-episodes-box"><div class="section-heading blue"><span>Daftar Episode ${esc(anime.title)}</span><span class="series-episode-total">${episodes.length} Episode</span></div>
-      <div class="season-tabs" role="tablist" aria-label="Pilih season">${seasonTabs}</div>
-      <div class="season-panels">${seasonPanels || '<div class="empty-state">Episode belum tersedia.</div>'}</div>
+      <div class="season-tabs" role="tablist" aria-label=t('t_pilih_season')>${seasonTabs}</div>
+      <div class="season-panels">${seasonPanels || t('t_episode_belum_tersedia')}</div>
     </section>
     ${batchSection}`;
     setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, anime.synopsis || `Informasi ${anime.title}, season, dan daftar episode.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: anime.synopsis || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
@@ -810,7 +879,7 @@
     const nextControl = next
       ? `<a class="episode-nav-button episode-nav-next" href="/episode/${encodeURIComponent(next.slug)}" data-link>Next ›</a>`
       : '<span class="episode-nav-button episode-nav-next is-disabled" aria-disabled="true">Next ›</span>';
-    return `<nav class="episode-navigation" aria-label="Navigasi episode">${previousControl}<a class="episode-nav-button episode-nav-all" href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link><span aria-hidden="true">▦</span> Semua Episode</a>${nextControl}</nav>`;
+    return t('t_previouscontrol_semua_episode_nextcontrol');
   }
 
   function renderWatch(data) {
@@ -824,9 +893,9 @@
   }
 
   function renderBatches(items) {
-    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div><a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a></div>`).join('')}</div>` : '<div class="empty-state"><strong>Belum ada Batch.</strong>Data Batch akan muncul setelah sinkronisasi.</div>';
-    main.innerHTML = pageTitle('Anime Batch', 'Paket batch disinkronkan dari Library Batch R2 Cloud Drive.') + rows;
-    setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, 'Daftar paket anime batch yang tersedia untuk diunduh.');
+    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div><a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a></div>`).join('')}</div>` : t('t_belum_ada_batch_data_batch_akan_muncul_set');
+    main.innerHTML = pageTitle('Anime Batch', t('t_paket_batch_disinkronkan_dari_library_batc')) + rows;
+    setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, t('t_daftar_paket_anime_batch_yang_tersedia_unt'));
     markNav('/batch');
   }
 
@@ -840,7 +909,7 @@
   async function loadHome() {
     showLoading();
     try { renderHome(await api('/api/home')); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Data belum dapat dimuat.</strong>${esc(error.message)}<p>Silakan coba lagi nanti atau hubungi administrator website.</p></div>`; }
+    catch (error) { main.innerHTML = t('t_data_belum_dapat_dimuat_esc_error_message_'); }
   }
 
   async function loadAnime(type = 'tv', query = '') {
@@ -857,7 +926,7 @@
   async function loadAnimeDetail(slug) {
     showLoading();
     try { renderDetail(await api(`/api/anime/${encodeURIComponent(slug)}`)); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Anime tidak ditemukan.</strong>${esc(error.message)}</div>`; }
+    catch (error) { main.innerHTML = t('t_anime_tidak_ditemukan_esc_error_message'); }
   }
 
   async function loadWatch(id, legacyPath = false) {
@@ -866,13 +935,13 @@
       const data = await api(`/api/watch/${encodeURIComponent(id)}`);
       if (legacyPath && data.episode?.slug) history.replaceState({}, '', `/episode/${encodeURIComponent(data.episode.slug)}`);
       renderWatch(data);
-    } catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode tidak ditemukan.</strong>${esc(error.message)}</div>`; }
+    } catch (error) { main.innerHTML = `<div class="empty-state"><strong>${t('t_episode_tidak_ditemukan')}</strong>${esc(error.message)}</div>`; }
   }
 
   async function loadEpisodeSlug(slug) {
     showLoading();
     try { renderWatch(await api(`/api/episode/${encodeURIComponent(slug)}`)); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode tidak ditemukan.</strong>${esc(error.message)}</div>`; }
+    catch (error) { main.innerHTML = `<div class="empty-state"><strong>${t('t_episode_tidak_ditemukan')}</strong>${esc(error.message)}</div>`; }
   }
 
   async function loadBatches() {
@@ -889,12 +958,12 @@
 
   async function loadBookmarks() {
     const slugs = getBookmarks();
-    if (!slugs.length) { main.innerHTML = pageTitle('Bookmark', 'Daftar anime tersimpan pada browser ini.') + '<div class="empty-state"><strong>Belum ada bookmark.</strong>Buka detail anime lalu tekan tombol Bookmark.</div>'; markNav('/bookmark'); return; }
+    if (!slugs.length) { main.innerHTML = pageTitle('Bookmark', t('t_bookmark_tinggal')) + t('t_belum_ada_bookmark_buka_detail_anime_lalu_'); markNav('/bookmark'); return; }
     showLoading();
     try {
       const result = await api('/api/anime?limit=60');
       const selected = result.items.filter(item => slugs.includes(item.slug));
-      main.innerHTML = pageTitle('Bookmark', 'Daftar anime tersimpan pada browser ini.') + `<div class="section-box"><div class="section-body">${cards(selected)}</div></div>`;
+      main.innerHTML = pageTitle('Bookmark', t('t_bookmark_tinggal')) + `<div class="section-box"><div class="section-body">${cards(selected)}</div></div>`;
       markNav('/bookmark');
     } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
   }
@@ -929,7 +998,7 @@
     else if (path.startsWith('/episode/')) await loadEpisodeSlug(path.slice('/episode/'.length));
     else if (path.startsWith('/watch/')) await loadWatch(path.slice('/watch/'.length), true);
     else if (path.startsWith('/batch/')) await loadBatch(path.slice('/batch/'.length));
-    else { main.innerHTML = pageTitle('Halaman Tidak Ditemukan') + '<div class="empty-state">Halaman yang kamu cari tidak tersedia. <a href="/" data-link>Kembali ke Home</a></div>'; }
+    else { main.innerHTML = pageTitle(t('t_halaman_tidak_ditemukan')) + t('t_halaman_yang_kamu_cari_tidak_tersedia_kemb'); }
   }
 
   function markNav(path = location.pathname) {
@@ -982,8 +1051,8 @@
       const current = getBookmarks();
       if (current.includes(slug)) saveBookmarks(current.filter(item => item !== slug));
       else saveBookmarks([...current, slug]);
-      bookmark.textContent = isBookmarked(slug) ? '★ Tersimpan' : '☆ Bookmark';
-      toastMessage(isBookmarked(slug) ? 'Anime ditambahkan ke bookmark.' : 'Bookmark dihapus.');
+      bookmark.textContent = isBookmarked(slug) ? t('t_tersimpan') : '☆ Bookmark';
+      toastMessage(isBookmarked(slug) ? t('t_anime_ditambahkan_ke_bookmark') : t('t_bookmark_dihapus'));
     }
     const seasonTab = event.target.closest('[data-season-tab]');
     if (seasonTab) {

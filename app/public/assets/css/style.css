@@ -400,3 +400,7 @@ img,video,iframe,canvas,svg{max-width:100%}
 .info-menu-panel a:hover{background:var(--panel-soft)}
 .info-menu-panel a.aktif{background:var(--blue,#3b82f6);color:#fff;font-weight:700}
 @media(max-width:760px){.info-menu-toggle{padding:7px 9px}.info-menu-panel{min-width:190px}}
+
+/* Ikon setiap menu di bar navigasi (diisi dari panel; ada bawaan menurut alamat) */
+.nav-inner a .nav-ico, .nav-inner .info-menu-toggle .nav-ico{margin-right:5px;font-size:14px;line-height:1}
+.nav-inner .nav-ico{display:inline-block;vertical-align:-1px}

@@ -240,11 +240,11 @@ function normalizeAdsSettings(value) {
 
 
 const DEFAULT_PUBLIC_NAVIGATION = [
-  { label: 'Home', url: '/', action: 'link', enabled: true, open_new_tab: false },
-  { label: 'Anime Lists', url: '/anime', action: 'link', enabled: true, open_new_tab: false },
-  { label: 'Movies', url: '/movies', action: 'link', enabled: true, open_new_tab: false },
-  { label: 'Bookmark', url: '/bookmark', action: 'link', enabled: true, open_new_tab: false },
-  { label: 'Surprise Me!', url: '#surprise', action: 'surprise', enabled: true, open_new_tab: false }
+  { label: 'Home', url: '/', action: 'link', enabled: true, open_new_tab: false, icon: '🏠' },
+  { label: 'Anime Lists', url: '/anime', action: 'link', enabled: true, open_new_tab: false, icon: '📺' },
+  { label: 'Movies', url: '/movies', action: 'link', enabled: true, open_new_tab: false, icon: '🎬' },
+  { label: 'Bookmark', url: '/bookmark', action: 'link', enabled: true, open_new_tab: false, icon: '🔖' },
+  { label: 'Surprise Me!', url: '#surprise', action: 'surprise', enabled: true, open_new_tab: false, icon: '🎲' }
 ];
 
 function normalizePublicMenuUrl(value) {
@@ -272,7 +272,8 @@ function normalizePublicNavigation(value) {
       url,
       action,
       enabled: item?.enabled !== false,
-      open_new_tab: item?.open_new_tab === true && action !== 'surprise'
+      open_new_tab: item?.open_new_tab === true && action !== 'surprise',
+      icon: text(item?.icon, 8)
     };
   }).filter(Boolean);
 }
