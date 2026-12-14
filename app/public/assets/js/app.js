@@ -417,6 +417,20 @@
       '<div class="info-menu-panel" id="info-menu-panel" role="menu" hidden>' +
       MENU_INFO.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('') +
       '</div>';
+    // "Member area" dijamin ada di baris ini, tepat sebelum menu Info — walau
+    // item itu belum ditambahkan lewat panel. Bila sudah ada, tidak digandakan.
+    if (!wadah.querySelector('a[href="/member"], a[href="/member/"]')) {
+      const tautanMember = document.createElement('a');
+      tautanMember.href = '/member';
+      tautanMember.textContent = 'Member area';
+      const jalurKini = location.pathname.replace(/\/$/, '') || '/';
+      if (jalurKini === '/member' || jalurKini.startsWith('/user/')) {
+        tautanMember.classList.add('active');
+        tautanMember.setAttribute('aria-current', 'page');
+      }
+      wadah.appendChild(tautanMember);
+    }
+
     wadah.appendChild(kotak);
 
     const tombol = kotak.querySelector('.info-menu-toggle');
