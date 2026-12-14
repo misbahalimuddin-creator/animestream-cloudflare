@@ -403,4 +403,5 @@ img,video,iframe,canvas,svg{max-width:100%}
 
 /* Ikon setiap menu di bar navigasi (diisi dari panel; ada bawaan menurut alamat) */
 .nav-inner a .nav-ico, .nav-inner .info-menu-toggle .nav-ico{margin-right:5px;font-size:14px;line-height:1}
-.nav-inner .nav-ico{display:inline-block;vertical-align:-1px}
+.nav-inner .nav-ico{display:inline-flex;align-items:center;vertical-align:-3px}
+.nav-inner .nav-ico svg{width:15px;height:15px;display:block}
