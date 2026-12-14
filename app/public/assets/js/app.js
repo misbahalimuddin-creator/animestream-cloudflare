@@ -405,7 +405,10 @@
   ];
 
   function mountInfoMenu() {
-    const wadah = document.querySelector('.header-actions');
+    // Menu Info duduk SEBARIS dengan menu navigasi (Home, Anime Lists, Movies,
+    // Bookmark, Member area), tepat setelah item terakhir. Dipanggil sesudah
+    // renderPublicNavigation karena fungsi itu menulis ulang isi .nav-inner.
+    const wadah = document.querySelector('.nav-inner');
     if (!wadah || wadah.querySelector('.info-menu')) return;
     const kotak = document.createElement('div');
     kotak.className = 'info-menu';
@@ -414,17 +417,7 @@
       '<div class="info-menu-panel" id="info-menu-panel" role="menu" hidden>' +
       MENU_INFO.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('') +
       '</div>';
-    wadah.insertBefore(kotak, wadah.firstChild);
-
-    // "Member area" diletakkan tepat di samping menu Info, jadi keduanya
-    // berdampingan di header. Tanpa data-link: halaman penuh, bukan rute SPA.
-    if (!wadah.querySelector('.header-member')) {
-      const tautanMember = document.createElement('a');
-      tautanMember.className = 'header-member';
-      tautanMember.href = '/member';
-      tautanMember.textContent = 'Member area';
-      kotak.insertAdjacentElement('beforebegin', tautanMember);
-    }
+    wadah.appendChild(kotak);
 
     const tombol = kotak.querySelector('.info-menu-toggle');
     const panel = kotak.querySelector('.info-menu-panel');
@@ -447,6 +440,8 @@
     panel.querySelectorAll('a').forEach((a) => {
       if (a.getAttribute('href') === jalur) { a.classList.add('aktif'); a.setAttribute('aria-current', 'page'); }
     });
+    // Tombol "Info" ikut ditandai ketika sedang berada di salah satu halamannya.
+    if (panel.querySelector('a.aktif')) { tombol.classList.add('aktif'); tombol.setAttribute('aria-current', 'page'); }
   }
 
   async function loadPublicSiteConfig() {
