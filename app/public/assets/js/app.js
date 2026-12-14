@@ -181,6 +181,17 @@
     if (footerYear) footerYear.textContent = String(new Date().getFullYear());
   }
 
+  // Rute yang benar-benar ditangani aplikasi satu-halaman. Tautan menu ke
+  // alamat lain (mis. /member, /faq, halaman kebijakan) harus dibuka sebagai
+  // halaman penuh: kalau diberi data-link, aplikasi menanganinya sendiri dan
+  // menampilkan "Halaman Tidak Ditemukan" karena bukan rute miliknya.
+  const RUTE_APLIKASI = ['/', '/anime', '/movies', '/batch', '/bookmark'];
+  function ruteAplikasi(path) {
+    const bersih = String(path || '').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+    if (RUTE_APLIKASI.includes(bersih)) return true;
+    return ['/anime/', '/episode/', '/watch/', '/batch/'].some(awal => bersih.startsWith(awal));
+  }
+
   function renderPublicNavigation(items) {
     const holder = document.querySelector('.nav-inner');
     if (!holder || !Array.isArray(items)) return;
@@ -192,7 +203,9 @@
       if (action === 'surprise') return `<a${specialClass} href="#surprise" data-menu-action="surprise">${label}</a>`;
       const isInternal = href.startsWith('/') && !href.startsWith('//');
       const newTab = item.open_new_tab === true;
-      const linkAttrs = isInternal && !newTab ? ' data-link' : (newTab ? ' target="_blank" rel="noopener noreferrer"' : '');
+      // Hanya rute aplikasi yang diberi data-link; sisanya dimuat sebagai halaman penuh.
+      const linkAttrs = isInternal && !newTab && ruteAplikasi(href) ? ' data-link'
+        : (newTab ? ' target="_blank" rel="noopener noreferrer"' : '');
       return `<a${specialClass} href="${esc(href)}"${linkAttrs}>${label}</a>`;
     }).join('');
     markNav(location.pathname);
@@ -402,6 +415,16 @@
       MENU_INFO.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('') +
       '</div>';
     wadah.insertBefore(kotak, wadah.firstChild);
+
+    // "Member area" diletakkan tepat di samping menu Info, jadi keduanya
+    // berdampingan di header. Tanpa data-link: halaman penuh, bukan rute SPA.
+    if (!wadah.querySelector('.header-member')) {
+      const tautanMember = document.createElement('a');
+      tautanMember.className = 'header-member';
+      tautanMember.href = '/member';
+      tautanMember.textContent = 'Member area';
+      kotak.insertAdjacentElement('beforebegin', tautanMember);
+    }
 
     const tombol = kotak.querySelector('.info-menu-toggle');
     const panel = kotak.querySelector('.info-menu-panel');
