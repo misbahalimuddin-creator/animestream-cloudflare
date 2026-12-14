@@ -805,7 +805,7 @@ function mapJikanCompatibleResult(item, sourceLabel) {
   return {
     source: sourceLabel, id: String(item.mal_id ?? ''), malId: String(item.mal_id ?? ''),
     mediaType: String(item.type || '').toLowerCase() === 'movie' ? 'movie' : 'tv',
-    synopsis: cleanDescription(item.synopsis, 6000), synopsis_id: cleanDescription(item.synopsis_id, 6000), poster, cover: poster, trailerUrl,
+    synopsis: cleanDescription(item.synopsis, 6000), poster, cover: poster, trailerUrl,
     score: metadataScore(item.score), status: text(item.status, 60),
     year: Number(item.year || item.aired?.prop?.from?.year) || null,
     season: text(item.season, 30),
@@ -1657,6 +1657,7 @@ function mapAnime(row) {
     title: row.title,
     media_type: row.media_type,
     synopsis: row.synopsis || '',
+    synopsis_id: row.synopsis_id || '',
     poster_url: row.poster_url || '',
     cover_url: row.cover_url || '',
     score: row.score === null ? null : Number(row.score),
