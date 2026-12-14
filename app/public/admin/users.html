@@ -46,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.54</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.55</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -95,6 +95,7 @@
                 <button class="button secondary" id="tombol-cari" type="button">Cari</button>
               </div>
               <div class="pengguna-list" id="daftar"><p class="muted">Memuat…</p></div>
+              <div id="pengguna-pesan" class="message" aria-live="polite"></div>
             </div>
 
             <div class="admin-card">
@@ -303,6 +304,24 @@
       } else { var t = document.createElement('textarea'); t.value = teks; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (err) {} document.body.removeChild(t); selesai(); }
     });
 
+    // Pembatalan paket oleh pengelola: status anggota dicabut saat itu juga,
+    // tanpa menunggu kode aksesnya dinonaktifkan.
+    $('daftar').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-batalkan]');
+      if (!t) return;
+      var nama = t.getAttribute('data-batalkan');
+      var catatan = prompt('Batalkan paket akun "' + nama + '"?\n\nSisa masa aktifnya dihapus dan iklan tampil lagi untuk akun itu.\n\nAlasan pembatalan (opsional, dicatat pada akun):', '');
+      if (catatan === null) return;
+      t.disabled = true; tulis($('pengguna-pesan'), 'Membatalkan paket…');
+      minta('/api/admin/membership/batalkan', { method: 'POST', body: JSON.stringify({ username: nama, catatan: catatan }) })
+        .then(function (d) {
+          tulis($('pengguna-pesan'), d.message || 'Paket dibatalkan.', 'success');
+          muatPengguna($('cari') ? $('cari').value.trim() : '');
+          muatKode();
+        })
+        .catch(function (err) { tulis($('pengguna-pesan'), err.message, 'error'); t.disabled = false; });
+    });
+
     $('kode-tabel').addEventListener('click', function (e) {
       var t = e.target.closest('[data-revoke]');
       if (!t) return;
@@ -335,6 +354,8 @@
               + '<small>Daftar ' + tanggal(u.created_at) + ' · Terakhir masuk ' + (u.last_login_at ? tanggal(u.last_login_at) : 'belum pernah') + (u.member_until ? ' · Anggota sampai ' + tanggal(u.member_until) : '') + '</small>'
               + '</div>'
               + '<a class="button secondary" href="/user/' + encodeURIComponent(u.username) + '" target="_blank" rel="noopener" style="padding:6px 10px;font-size:11px">Lihat</a>'
+              // Tombol pembatalan hanya muncul untuk akun yang memang berstatus anggota.
+              + (u.member ? '<button class="button secondary" type="button" data-batalkan="' + esc(u.username) + '" style="padding:6px 10px;font-size:11px">Batalkan paket</button>' : '')
               + '</div>';
           }).join('');
         })

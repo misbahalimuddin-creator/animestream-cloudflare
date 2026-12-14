@@ -2355,6 +2355,33 @@ async function handleApi(request, env, ctx) {
     });
   }
 
+  // Membatalkan paket seorang anggota dari panel: statusnya dicabut seketika dan
+  // iklan tampil lagi untuk akun itu. Berbeda dari menonaktifkan kode akses —
+  // yang memotong masa aktif sebanyak bulan kode itu — pembatalan di sini
+  // menghapus sisa masa aktif sekaligus, karena memang dikehendaki pengelola.
+  if (path === '/api/admin/membership/batalkan' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const nama = text(body.username || '', 40);
+    const catatan = text(body.catatan || '', 120);
+    if (!nama) return json({ success: false, error: 'Sebutkan nama pengguna yang paketnya dibatalkan.' }, 400);
+    const pengguna = await env.DB.prepare('SELECT id, username, member_until, member_plan FROM users WHERE username = ? COLLATE NOCASE')
+      .bind(nama).first();
+    if (!pengguna) return json({ success: false, error: 'Akun itu tidak ditemukan.' }, 404);
+    const sebelumnya = pengguna.member_until || '';
+    const masihAnggota = Boolean(sebelumnya && new Date(sebelumnya).getTime() > Date.now());
+    await env.DB.prepare(`UPDATE users SET member_until = NULL, member_plan = '', member_harga = 0,
+        member_months = 0, member_reminder_at = NULL, member_note = ? WHERE id = ?`)
+      .bind(text(`dibatalkan pengelola${catatan ? ': ' + catatan : ''}`, 80), pengguna.id).run();
+    return json({
+      success: true, username: pengguna.username, sebelumnya, sudah_anggota: masihAnggota,
+      message: masihAnggota
+        ? `Paket akun ${pengguna.username} dibatalkan. Sisa masa aktifnya dihapus dan statusnya kembali pengunjung biasa.`
+        : `Akun ${pengguna.username} memang belum berstatus anggota. Catatannya sudah diperbarui.`
+    });
+  }
+
   // ---- Panel: pengaturan email & notifikasi ----
   if (path === '/api/admin/email' && method === 'GET') {
     const unauthorized = await requireAdmin(request, env);
