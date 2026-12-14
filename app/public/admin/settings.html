@@ -12,7 +12,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav active" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.63</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.69</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengaturan</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
@@ -24,20 +24,6 @@
 <form class="admin-card settings-form" id="general-settings-form">
 <label>Nama Website<input id="site-name" maxlength="80" value="AnimeStream"/></label>
 <label class="wide">Deskripsi Website<input id="site-description" maxlength="320" value="Tempat menonton anime dengan pembaruan episode otomatis."/></label>
-<div class="settings-subheading"><h3>Terjemahan Sinopsis</h3><p>Pilih provider utama dan gunakan provider kedua sebagai cadangan otomatis bila provider utama gagal.</p></div>
-<div class="check-row"><label><input checked="" id="translate-synopsis-enabled" type="checkbox"/> Terjemahkan sinopsis otomatis ke kedua bahasa (Inggris &amp; Indonesia)</label></div>
-<label>Provider Terjemahan Utama<select id="translation-primary-provider"><option value="cloudflare_ai">Cloudflare Workers AI · GLM-4.7-Flash</option><option value="google_translate">Google Cloud Translation · Basic v2</option></select></label>
-<div class="check-row"><label><input checked="" id="translation-fallback-enabled" type="checkbox"/> Gunakan provider kedua secara otomatis jika provider utama gagal</label></div>
-<p class="form-note">Jika Cloudflare AI dipilih sebagai utama, Google Translation menjadi cadangan. Jika Google dipilih sebagai utama, Cloudflare AI menjadi cadangan. Sinopsis asli tetap disimpan dan tidak diganti ketika kedua provider gagal.</p>
-<p class="form-note" id="translation-provider-status">Memeriksa konfigurasi provider terjemahan…</p>
-<p class="form-note">Google memerlukan Secret <code>GOOGLE_TRANSLATE_API_KEY</code> pada Worker Production dan Cloud Translation API aktif di Google Cloud. Workers AI menggunakan binding <code>AI</code> yang sudah ada. Secret Google tidak boleh dimasukkan ke GitHub atau file wrangler.toml.</p>
-<button class="button secondary" id="test-translation-providers" type="button">Uji Kedua Provider</button><div class="message" id="translation-test-message"></div>
-<label>Teks Logo Header/Footer<input id="site-logo-text" maxlength="80" value="AnimeStream"/></label>
-<label class="wide">URL Logo Gambar (opsional)<input id="site-logo-url" placeholder="https://domainkamu.com/logo.png" type="url"/></label>
-<p class="form-note">Kosongkan URL logo untuk menggunakan logo teks. Logo harus berupa URL HTTPS yang dapat diakses publik.</p>
-<label class="wide">URL Ikon Website / Favicon<input id="site-favicon-url" placeholder="https://domainkamu.com/favicon.png" type="url"/></label>
-<div class="favicon-preview-row"><span>Pratinjau ikon tab:</span><img alt="Pratinjau favicon" id="favicon-preview" src="/assets/images/favicon.svg"/></div>
-<p class="form-note">Gunakan ikon persegi PNG, SVG, atau ICO yang dapat diakses melalui HTTPS. Kosongkan untuk memakai favicon bawaan AnimeStream.</p>
 <div class="settings-subheading"><h3>SEO & Google Search Console</h3><p>Atur alamat canonical, verifikasi kepemilikan Google Search Console, dan pengindeksan mesin pencari.</p></div>
 <label class="wide">Canonical Website URL<input id="site-canonical-url" type="url" placeholder="https://domainkamu.com"/></label>
 <p class="form-note">Kosongkan jika ingin memakai domain aktif yang sedang dibuka. Gunakan domain utama HTTPS, tanpa path halaman.</p>

@@ -425,16 +425,6 @@
     setValue('google-site-verification', s.google_site_verification || '');
     setChecked('seo-index-enabled', s.seo_index_enabled !== false);
     setChecked('auto-sync-enabled', s.auto_sync_enabled !== false);
-    setChecked('translate-synopsis-enabled', s.translate_synopsis_enabled !== false);
-    setValue('translation-primary-provider', s.translation_primary_provider || 'cloudflare_ai');
-    setChecked('translation-fallback-enabled', s.translation_fallback_enabled !== false);
-    const translationProviderStatus = $('translation-provider-status');
-    if (translationProviderStatus) {
-      const aiStatus = s.ai_translation_available ? 'Cloudflare Workers AI: siap' : 'Cloudflare Workers AI: belum terhubung';
-      const googleStatus = s.google_translate_configured ? 'Google Cloud Translation: Secret tersedia' : 'Google Cloud Translation: perlu Secret GOOGLE_TRANSLATE_API_KEY';
-      const primaryLabel = s.translation_primary_provider === 'google_translate' ? 'Google Cloud Translation' : 'Cloudflare Workers AI';
-      translationProviderStatus.textContent = `${aiStatus} · ${googleStatus} · Utama: ${primaryLabel} · Cadangan: ${s.translation_fallback_enabled ? 'aktif' : 'nonaktif'}`;
-    }
     setChecked('home-slider-enabled', s.home_slider_enabled !== false);
     setChecked('home-slider-autoplay', s.home_slider_autoplay !== false);
     setValue('home-slider-interval', s.home_slider_interval || 6);
@@ -729,70 +719,11 @@
       const data = await call('/api/admin/metadata-diagnostics');
       const counts = (data.by_status || []).map(item => `<span><b>${esc(item.metadata_status || 'unknown')}</b> ${num(item.n)}</span>`).join(' · ');
       const samples = (data.samples || []).map(item => `<li><strong>${esc(item.title)}</strong><small>${esc(item.metadata_status)} · ${esc(item.metadata_error || 'Belum ada detail error')}</small></li>`).join('');
-      const translationCounts = (data.synopsis_translation?.by_status || []).map(item => `${esc(item.status)}: ${num(item.n)}`).join(' · ');
-      const translationStatus = document.getElementById('synopsis-translation-status');
-      if (translationStatus) {
-        const ai = data.synopsis_translation?.ai_available ? 'Workers AI siap' : 'Workers AI belum aktif';
-        const google = data.synopsis_translation?.google_available ? 'Google siap' : 'Google belum dikonfigurasi';
-        const providerCounts = (data.synopsis_translation?.by_provider || []).map(item => `${esc(item.provider || 'provider tidak tercatat')}: ${num(item.n)}`).join(' · ');
-        translationStatus.textContent = `${ai} · ${google} · Provider utama: ${data.synopsis_translation?.primary_provider || 'cloudflare_ai'} · Cadangan: ${data.synopsis_translation?.fallback_enabled ? 'aktif' : 'nonaktif'} · Antrean sinopsis: ${num(data.synopsis_translation?.pending)} · ${translationCounts || 'Belum ada data terjemahan'}${providerCounts ? ` · Hasil per provider: ${providerCounts}` : ''}`;
-      }
       holder.innerHTML = `<p class="form-note">Poster belum tersedia: <strong>${num(data.missing_posters)}</strong>. Status metadata: ${counts || 'belum ada data'}.</p>${samples ? `<ul class="metadata-error-list">${samples}</ul>` : ''}`;
     } catch (error) { holder.innerHTML = `<p class="message error">${esc(error.message)}</p>`; }
   }
 
-  async function translateExistingSynopses(retryFailed = false) {
-    const button = retryFailed ? $('retry-synopsis-translation-button') : $('translate-synopsis-button');
-    const holder = $('synopsis-translation-message');
-    if (button) button.disabled = true;
-    const retryButton = $('retry-synopsis-translation-button');
-    const translateButton = $('translate-synopsis-button');
-    if (retryButton) retryButton.disabled = true;
-    if (translateButton) translateButton.disabled = true;
-    let processedTotal = 0;
-    let translatedTotal = 0;
-    let failedTotal = 0;
-    let retryFirst = retryFailed;
-    try {
-      for (let requestIndex = 0; requestIndex < 100; requestIndex++) {
-        const result = await call('/api/admin/translate-synopses', {
-          method: 'POST',
-          body: JSON.stringify({ limit: 3, retry_failed: retryFirst })
-        });
-        retryFirst = false;
-        processedTotal += Number(result.processed || 0);
-        translatedTotal += Number(result.translated || 0);
-        failedTotal += Number(result.failed || 0);
-        if (holder) message(holder, `Progres terjemahan: ${num(processedTotal)} sinopsis diproses · ${num(translatedTotal)} diterjemahkan · ${num(failedTotal)} gagal · sisa ${num(result.remaining)}.`, '');
-        if (!result.has_more || Number(result.processed || 0) === 0) break;
-      }
-      if (holder) message(holder, `Selesai. ${num(translatedTotal)} sinopsis diterjemahkan, ${num(failedTotal)} gagal.`, failedTotal ? 'error' : 'success');
-      await loadDiagnostics();
-    } catch (error) {
-      if (holder) message(holder, error.message, 'error');
-    } finally {
-      if (retryButton) retryButton.disabled = false;
-      if (translateButton) translateButton.disabled = false;
-    }
-  }
 
-  async function testTranslationProviders() {
-    const button = $('test-translation-providers');
-    const holder = $('translation-test-message');
-    if (button) button.disabled = true;
-    if (holder) message(holder, 'Sedang menguji Cloudflare Workers AI dan Google Cloud Translation…', '');
-    try {
-      const result = await call('/api/admin/test-translation', { method: 'POST', body: JSON.stringify({}) });
-      const lines = (result.results || []).map(item => {
-        const label = item.provider === 'google_translate' ? 'Google Cloud Translation' : 'Cloudflare Workers AI';
-        const state = item.success ? `Berhasil · ${num(item.latency_ms)} ms` : `Gagal · ${item.message || 'Tidak ada detail error'}`;
-        return `${label}: ${state}`;
-      });
-      if (holder) message(holder, `${lines.join(' | ')}. ${result.note || ''}`, result.results?.every(item => item.success) ? 'success' : (result.results?.some(item => item.success) ? '' : 'error'));
-      await loadSettings();
-    } catch (error) { if (holder) message(holder, error.message, 'error'); }
-    finally { if (button) button.disabled = false; }
-  }
 
   async function loadProviderHealth() {
     const holder = document.getElementById('provider-health-table');
@@ -940,9 +871,6 @@
   on('general-settings-form', 'submit', saveSettings);
   on('metadata-test-form', 'submit', testMetadata);
   on('provider-health-refresh', 'click', loadProviderHealth);
-  on('translate-synopsis-button', 'click', () => translateExistingSynopses(false));
-  on('retry-synopsis-translation-button', 'click', () => translateExistingSynopses(true));
-  on('test-translation-providers', 'click', testTranslationProviders);
   on('logs-refresh', 'click', loadLogs);
   on('retry-button', 'click', async () => {
     const button = $('retry-button'); if (button) button.disabled = true;
