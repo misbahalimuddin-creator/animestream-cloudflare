@@ -55,6 +55,55 @@
     })
     .catch(function () {});
 
+  // --- pengalih bahasa (menu Translate), sejajar dengan menu Info ---
+  function bacaBahasa() {
+    try {
+      var v = localStorage.getItem('animestream-bahasa');
+      if (v !== 'en' && v !== 'id') v = (String(document.cookie).match(/animeku_bahasa=(id|en)/) || [])[1];
+      return v === 'en' ? 'en' : 'id';
+    } catch (e) { return 'id'; }
+  }
+  function gantiBahasa(pilih) {
+    try { localStorage.setItem('animestream-bahasa', pilih); } catch (e) {}
+    document.cookie = 'animeku_bahasa=' + pilih + '; path=/; max-age=31536000; samesite=lax';
+    location.reload();
+  }
+  function pasangMenuTranslate() {
+    var info = document.querySelector('.info-menu');
+    var wadah = info ? info.parentNode : null;
+    if (!wadah || wadah.querySelector('.translate-menu')) return;
+    var kotak = document.createElement('div');
+    kotak.className = 'info-menu translate-menu';
+    var kini = bacaBahasa();
+    kotak.innerHTML =
+      '<button class="info-menu-toggle" id="translate-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">' +
+      '<span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.5 2.4 14.7 0 17.2-2.4-2.5-2.4-14.7 0-17.2z"/></svg></span>Translate <span aria-hidden="true">▾</span></button>' +
+      '<div class="info-menu-panel" role="menu" hidden>' +
+      '<a role="menuitem" href="#" data-bahasa="id"' + (kini === 'id' ? ' class="aktif"' : '') + '>\u{1F1EE}\u{1F1E9} Bahasa Indonesia</a>' +
+      '<a role="menuitem" href="#" data-bahasa="en"' + (kini === 'en' ? ' class="aktif"' : '') + '>\u{1F1EC}\u{1F1E7} English</a>' +
+      '</div>';
+    wadah.appendChild(kotak);
+    var tombol = kotak.querySelector('.info-menu-toggle');
+    var panel = kotak.querySelector('.info-menu-panel');
+    var atur = function (buka) {
+      panel.hidden = !buka;
+      tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
+      if (!buka) return;
+      var kt = tombol.getBoundingClientRect();
+      panel.style.top = Math.round(kt.bottom + 6) + 'px';
+      panel.style.right = Math.round(Math.max(8, window.innerWidth - kt.right)) + 'px';
+    };
+    tombol.addEventListener('click', function (ev) { ev.stopPropagation(); atur(panel.hidden); });
+    panel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    panel.querySelectorAll('a[data-bahasa]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); gantiBahasa(a.getAttribute('data-bahasa')); });
+    });
+    document.addEventListener('click', function () { atur(false); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') atur(false); });
+    window.addEventListener('resize', function () { atur(false); });
+  }
+  pasangMenuTranslate();
+
   // --- menu Info ---
   var kotak = document.querySelector('.info-menu');
   if (!kotak) return;
@@ -65,6 +114,10 @@
   var atur = function (buka) {
     panel.hidden = !buka;
     tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
+    if (!buka) return;
+    var kt = tombol.getBoundingClientRect();
+    panel.style.top = Math.round(kt.bottom + 6) + 'px';
+    panel.style.right = Math.round(Math.max(8, window.innerWidth - kt.right)) + 'px';
   };
 
   tombol.addEventListener('click', function (ev) { ev.stopPropagation(); atur(panel.hidden); });

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319">
+  <title>Privacy Policy · AnimeStream</title>
+  <meta name="description" content="What data is collected, for what purpose, and how users can control it.">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.54">
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="topbar"><div class="wrap">
+    <b class="topbar-brand">ANIME<b>STREAM</b></b>
+    <a href="/">‹ Back to site</a>
+  </div></header>
+  <main class="wrap">
+
+    <span class="eyebrow">DOCUMENT</span>
+    <h1>Privacy Policy</h1>
+    <p class="lead">We collect minimal data. This page explains what data is stored, for what purpose, and how you can control it.</p>
+
+    <div class="kartu">
+      <h2>1. Data We Collect</h2>
+      <table class="tabel">
+        <tr><th>Data type</th><th>Purpose</th></tr>
+        <tr><td>Username</td><td>Your account identity on this site.</td></tr>
+        <tr><td>Password</td><td>Stored as a hash (PBKDF2), never in plain text, and unreadable by anyone including us.</td></tr>
+        <tr><td>Email address (optional)</td><td>For account notifications only, e.g. when your membership is active. Not required.</td></tr>
+        <tr><td>Google account data (if you sign in with Google)</td><td>Only the name, email address, and profile picture provided by Google, to create or link your account.</td></tr>
+        <tr><td>Last login time</td><td>Shows account activity and maintains security.</td></tr>
+        <tr><td>Bookmarks</td><td>Stored in your own browser, not on our servers.</td></tr>
+      </table>
+      <p><b>We do not store</b> credit or debit card data, banking credentials, or identity documents in any form. Membership payments are conducted directly between parties, so financial data never passes through this site.</p>
+
+      <h2>2. Legal Basis and Purpose of Processing</h2>
+      <p>Data is used solely to operate the service: creating and securing accounts, activating memberships, sending notifications you request, and protecting the site from abuse. We do not sell user data to third parties and do not use it for targeted advertising.</p>
+
+      <h2>3. Cookies and Local Storage</h2>
+      <p>We use cookies to maintain your login session, and browser local storage to remember display preferences and bookmarks. Session cookies are HttpOnly and cannot be read by page scripts.</p>
+
+      <h2>4. Storage and Security</h2>
+      <p>Data is stored with our infrastructure provider, with access limited to the operator. Passwords are hashed with PBKDF2-SHA256, and login sessions use signed tokens that expire automatically.</p>
+
+      <h2>5. Your Rights Over Your Data</h2>
+      <ul>
+        <li>View and update your display name and email directly from your profile page.</li>
+        <li>Request deletion of your account and its data through the official contact below.</li>
+        <li>Unsubscribe from email notifications at any time.</li>
+      </ul>
+
+      <h2>6. Data Retention</h2>
+      <p>Account data is stored while your account is active. After a deletion request is verified, account data is removed from our systems, except for transaction records that must be retained for administrative and tax purposes.</p>
+
+      <h2>7. Policy Changes</h2>
+      <p>This policy may be updated at any time. The latest version is always available on this page along with its revision date.</p>
+
+      <h2>8. Contact</h2>
+      <p>Operator: <span data-info-usaha="nama"></span>. Email: <span data-info-usaha="email"></span>. Address: <span data-info-usaha="alamat"></span>.</p>
+      <p class="catatan">Last updated: <span id="diperbarui">—</span></p>
+    </div>
+
+    <div class="nav-bawah">
+      <a href="/cara-jadi-member">How to become a member</a>
+      <a href="/faq">FAQ</a>
+      <a href="/syarat-ketentuan">Terms &amp; Conditions</a>
+      <a href="/kebijakan-refund">Refund Policy</a>
+      <a href="/kebijakan-privasi">Privacy Policy</a>
+    </div>
+  </main>
+  <script>
+  (function () {
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">not yet set by operator</span>'; }
+    fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var u = d.usaha || {};
+      document.querySelectorAll('[data-info-usaha]').forEach(function (el) {
+        el.innerHTML = isi(u[el.getAttribute('data-info-usaha')]);
+      });
+      var el = document.getElementById('diperbarui');
+      if (el && d.diperbarui) el.textContent = d.diperbarui;
+    }).catch(function () {});
+  })();
+  </script>
+  <script src="/assets/js/topbar.js?v=1.65" defer></script>
+</body>
+</html>

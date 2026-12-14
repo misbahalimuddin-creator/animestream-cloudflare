@@ -33,3 +33,19 @@
   .topbar-brand { font-size: 14px; }
   .topbar-member, .info-menu-toggle { padding: 7px 10px; font-size: 12.5px; }
 }
+
+/* Menu Info dan menu Translate (pengalih bahasa) di header halaman mandiri */
+.topbar-inner .info-menu, .topbar-inner .translate-menu { position: relative; display: inline-flex; }
+.topbar-inner .info-menu-toggle { display: inline-flex; align-items: center; gap: 5px; background: transparent;
+  border: 1px solid rgba(255,255,255,.18); color: inherit; border-radius: 7px; padding: 7px 10px;
+  font: inherit; font-size: 12.5px; cursor: pointer; }
+.topbar-inner .info-menu-toggle:hover { border-color: #58a6ff; }
+.topbar-inner .info-menu-toggle[aria-expanded="true"], .topbar-inner .info-menu-toggle.aktif { border-color: #58a6ff; color: #58a6ff; }
+.topbar-inner .info-menu-panel { position: fixed; z-index: 90; min-width: 205px; background: #141922;
+  border: 1px solid #2b3342; border-radius: 10px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+.topbar-inner .info-menu-panel a { display: block; padding: 9px 12px; border-radius: 7px; color: #e8edf6;
+  text-decoration: none; font-size: 13px; }
+.topbar-inner .info-menu-panel a:hover { background: #1b2230; }
+.topbar-inner .info-menu-panel a.aktif { background: #58a6ff; color: #07111f; font-weight: 700; }
+.topbar-inner .nav-ico { display: inline-flex; align-items: center; margin-right: 5px; }
+.topbar-inner .nav-ico svg { width: 15px; height: 15px; display: block; }

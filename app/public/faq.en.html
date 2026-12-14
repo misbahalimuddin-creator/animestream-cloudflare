@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319">
+  <title>FAQ · AnimeStream</title>
+  <meta name="description" content="Frequently asked questions about the service, payments, membership, and user data.">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.54">
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="topbar"><div class="wrap">
+    <b class="topbar-brand">ANIME<b>STREAM</b></b>
+    <a href="/">‹ Back to site</a>
+  </div></header>
+  <main class="wrap">
+
+    <span class="eyebrow">HELP</span>
+    <h1>Frequently Asked Questions</h1>
+    <p class="lead">Short answers to the most frequently asked questions. If you can't find what you're looking for, contact us at the bottom of the page.</p>
+
+    <div class="kartu">
+      <h2>1. What services does this site provide?</h2>
+      <p>This site is an anime information catalog and viewer: a list of titles, release schedules, synopses, and links to official streaming sources and files provided by the admin. Visitors can browse the catalog, save bookmarks, and create an account to manage their profile.</p>
+      <p>We also offer a paid membership that removes ads. Membership is an add-on to the service, not a purchase of content.</p>
+
+      <h2>2. Is this service legal?</h2>
+      <p>This site is operated as a registered business and conducts its activities in accordance with applicable regulations in Indonesia. We do not provide content for which we have not obtained the rights or permission to stream, and we respect the intellectual property rights of others.</p>
+      <p>The full identity of the admin is at the bottom of this page.</p>
+
+      <h2>3. How do I order or use the service?</h2>
+      <p>To use the free service: browse the catalog, select a title, then follow the available links. For paid membership, the steps are fully explained on the <a href="/cara-jadi-member">How to Become a Member</a> page — choose a duration, pay via one of the available payment methods, send the proof, then activate the access code on your account page.</p>
+
+      <h2>4. How is customer data protected?</h2>
+      <p>We only store data necessary to operate the service: your username, email address if you provide it, and a hashed password (we never store the original password and cannot read it). We do not store any card or bank account data, as payments are made directly between parties, not through this site.</p>
+      <p>Details are in the <a href="/kebijakan-privasi">Privacy Policy</a>.</p>
+
+      <h2>5. What payment methods are available?</h2>
+      <p>Membership payments are made manually: bank transfer, QRIS, or digital wallet, as listed on the <a href="/cara-jadi-member">How to Become a Member</a> page. Once the payment proof is confirmed, you receive an access code to activate member status on your account.</p>
+
+      <h2>6. Are prices all-inclusive?</h2>
+      <p>Yes. The listed price is the amount you pay, in Rupiah, with no hidden fees. There is no registration fee, no automatic renewal, and no charges you didn't request.</p>
+
+      <h2>7. What if my access code doesn't work?</h2>
+      <p>Make sure you enter the code while logged into your account, via the <a href="/member">account</a> page. Each code can only be used once. If it still fails, contact the admin with your payment proof and account name — we'll check and send a replacement code.</p>
+
+      <h2>8. Can I request a refund?</h2>
+      <p>Yes, subject to the terms and time limits described in the <a href="/kebijakan-refund">Refund Policy</a>.</p>
+
+      <h2>9. How do I contact the admin?</h2>
+      <p>Managed by <span data-info-usaha="nama"></span>, address <span data-info-usaha="alamat"></span>. Email: <span data-info-usaha="email"></span>. Phone or WhatsApp: <span data-info-usaha="telepon"></span>.</p>
+      <p class="catatan">Last updated: <span id="diperbarui">—</span></p>
+    </div>
+
+    <div class="nav-bawah">
+      <a href="/cara-jadi-member">How to Become a Member</a>
+      <a href="/faq">FAQ</a>
+      <a href="/syarat-ketentuan">Terms &amp; Conditions</a>
+      <a href="/kebijakan-refund">Refund Policy</a>
+      <a href="/kebijakan-privasi">Privacy Policy</a>
+    </div>
+  </main>
+  <script>
+  (function () {
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">not yet set by the admin</span>'; }
+    fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      var u = d.usaha || {};
+      document.querySelectorAll('[data-info-usaha]').forEach(function (el) {
+        var k = el.getAttribute('data-info-usaha');
+        el.innerHTML = isi(u[k]);
+      });
+      var el = document.getElementById('diperbarui');
+      if (el && d.diperbarui) el.textContent = d.diperbarui;
+    }).catch(function () {});
+  })();
+  </script>
+  <script src="/assets/js/topbar.js?v=1.65" defer></script>
+</body>
+</html>

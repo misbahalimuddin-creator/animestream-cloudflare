@@ -4401,6 +4401,28 @@ export default {
     }
     if (url.pathname === '/sitemap.xml' && request.method === 'GET') return buildSitemap(request, env);
     if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
+    // Halaman memilih bahasa: Bahasa Indonesia (bawaan) atau Inggris bila pengunjung
+    // memilihnya di menu Translate. Berkas Inggris bernama sama dengan akhiran .en.html.
+    const bahasaInggris = /(?:^|;\s*)animeku_bahasa=en\b/.test(request.headers.get('Cookie') || '');
+    const sajikanHalaman = async (berkas) => {
+      const kirim = async (jalur) => {
+        const balasan = await env.ASSETS.fetch(new Request(new URL(jalur, url.origin), request));
+        if (!balasan.ok) return balasan;
+        const kepala = new Headers(balasan.headers);
+        kepala.delete('content-encoding');
+        kepala.delete('content-length');
+        kepala.delete('etag');
+        kepala.set('Vary', 'Cookie');
+        kepala.set('Cache-Control', 'private, max-age=0, must-revalidate');
+        return new Response(balasan.body, { status: balasan.status, statusText: balasan.statusText, headers: kepala });
+      };
+      if (bahasaInggris) {
+        const inggris = await kirim(berkas.replace(/\.html$/, '.en.html'));
+        if (inggris.ok) return inggris;
+      }
+      return kirim(berkas);
+    };
+
     // Halaman informasi & dokumen legal (dipakai juga saat verifikasi pembayaran).
     const HALAMAN_INFO = {
       '/cara-jadi-member': '/cara-jadi-member.html',
@@ -4412,15 +4434,15 @@ export default {
     const jalurBersih = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
     const berkasInfo = HALAMAN_INFO[jalurBersih];
     if (berkasInfo && request.method === 'GET') {
-      return env.ASSETS.fetch(new Request(new URL(berkasInfo, url.origin), request));
+      return sajikanHalaman(berkasInfo);
     }
     // Halaman publik untuk memasukkan kode akses anggota.
     if ((url.pathname === '/member' || url.pathname === '/member/') && request.method === 'GET') {
-      return env.ASSETS.fetch(new Request(new URL('/member.html', url.origin), request));
+      return sajikanHalaman('/member.html');
     }
     // Halaman profil publik per nama pengguna: /user/<username>
     if (url.pathname.startsWith('/user/') && request.method === 'GET') {
-      return env.ASSETS.fetch(new Request(new URL('/user.html', url.origin), request));
+      return sajikanHalaman('/user.html');
     }
 
     const adminRoutes = {
