@@ -3493,6 +3493,34 @@ async function pindahkanMediaLama(env) {
   console.log('[media] gambar lama dipindahkan:', disalin);
 }
 
+// Setelah rahasia penanda tangan (S3_PUBLIC_SECRET) tersedia, alamat gambar yang
+// sudah tersimpan di basis data dialihkan ke domain aplikasi drive supaya seragam
+// dengan yang baru. Berjalan sekali, ditandai di app_settings; selama rahasianya
+// belum ada, fungsi ini tidak melakukan apa pun.
+async function alihkanTautanMedia(env) {
+  if (!String(env.S3_PUBLIC_SECRET || '')) return;
+  if (String(await appSetting(env.DB, 'media_tautan_dialihkan', '')) === 'ya') return;
+  const asal = String(await appSetting(env.DB, 'media_base_url', '')) || String(env.MEDIA_BASE_URL || '');
+  if (!asal) return;
+  const rows = await env.DB.prepare('SELECT id, r2_key FROM media').all();
+  let diubah = 0;
+  for (const row of (rows.results || [])) {
+    const baru = await mediaPublicUrl({ url: asal }, row.r2_key, env);
+    if (!baru || baru.indexOf('drive.animekuid.com') === -1) continue;
+    // Jalur publik sebuah berkas sama saja sebelum maupun sesudah folder dipindah
+    // (nama folder dilepas saat membentuk jalur), jadi alamat lama bisa dicocokkan.
+    const lama = asal.replace(/\/$/, '') + mediaPublicPath(row.r2_key);
+    const a = await env.DB.prepare('UPDATE anime SET poster_url = ? WHERE poster_url = ?').bind(baru, lama).run();
+    const b = await env.DB.prepare(`UPDATE app_settings SET setting_value = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE setting_key = 'site_favicon_url' AND setting_value = ?`).bind(baru, lama).run();
+    diubah += Number(a.meta?.changes || 0) + Number(b.meta?.changes || 0);
+  }
+  await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+    VALUES ('media_tautan_dialihkan', 'ya', CURRENT_TIMESTAMP)
+    ON CONFLICT(setting_key) DO UPDATE SET setting_value = 'ya', updated_at = CURRENT_TIMESTAMP`).run();
+  console.log('[media] tautan dialihkan ke domain drive:', diubah);
+}
+
 async function serveMedia(request, env, url) {
   if (!env.MEDIA) return new Response('Media library belum dikonfigurasi.', { status: 503 });
   const nama = decodeURIComponent(url.pathname.replace(/^\/media\/+/, ''));
@@ -4432,6 +4460,8 @@ export default {
     await kirimPengingatMasaAnggota(env).catch(error => console.error('[pengingat]', error?.message ?? error));
     // Sekali jalan: gambar lama dipindah ke folder media library milik aplikasi drive.
     await pindahkanMediaLama(env).catch(error => console.error('[media pindah]', error?.message ?? error));
+    // Setelah rahasianya ada: alamat gambar lama dialihkan ke domain drive.
+    await alihkanTautanMedia(env).catch(error => console.error('[media tautan]', error?.message ?? error));
     await processBackgroundSyncQueue(env, controller?.scheduledTime || Date.now());
   }
 };
