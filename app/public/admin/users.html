@@ -46,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.55</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.56</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -58,7 +58,7 @@
             <div class="admin-card">
               <div class="provider-health-heading"><div>
                 <h2>Kode akses anggota (bebas iklan)</h2>
-                <p>Buat kode di sini, lalu kirimkan ke pendukung setelah pembayarannya masuk. Satu kode hanya bisa dipakai <b>sekali</b>, dan berlaku selama jumlah bulan yang kamu pilih sejak kode itu dipakai. <b>Kode hanya ditampilkan sekali</b> — salin dulu sebelum meninggalkan halaman ini.</p>
+                <p>Buat kode di sini, lalu kirimkan ke pendukung setelah pembayarannya masuk — atau isi alamat emailnya supaya kodenya terkirim otomatis. Satu kode hanya bisa dipakai <b>sekali</b>, dan berlaku selama jumlah bulan yang kamu pilih sejak kode itu dipakai. <b>Kode hanya ditampilkan sekali</b> — salin dulu sebelum meninggalkan halaman ini.</p>
               </div></div>
 
               <div class="feature-list" id="stat-kode"><span>Memuat…</span></div>
@@ -67,6 +67,7 @@
                 <div><label for="kode-label">Keterangan (mis. nama pembeli)</label><input type="text" id="kode-label" maxlength="80" placeholder="transfer 12 Des"/></div>
                 <div><label for="kode-bulan">Berlaku (bulan)</label><input type="text" id="kode-bulan" inputmode="numeric" value="1"/></div>
                 <div><label for="kode-jumlah">Jumlah kode</label><input type="text" id="kode-jumlah" inputmode="numeric" value="1"/></div>
+                <div><label for="kode-email">Kirim kode ke email (opsional)</label><input type="email" id="kode-email" placeholder="pembeli@contoh.id"/></div>
               </div>
               <div class="ads-form-actions" style="margin-top:14px">
                 <button class="button primary" id="kode-buat" type="button">Buat kode akses</button>
@@ -282,7 +283,9 @@
       minta('/api/admin/membership', { method: 'POST', body: JSON.stringify({
         label: $('kode-label').value.trim(),
         bulan: Number($('kode-bulan').value || 1),
-        jumlah: Number($('kode-jumlah').value || 1)
+        jumlah: Number($('kode-jumlah').value || 1),
+        // Bila diisi, kodenya langsung dikirim ke alamat ini.
+        email: $('kode-email').value.trim()
       }) })
         .then(function (d) {
           kodeBaru = d.codes || [];
@@ -290,6 +293,7 @@
           $('kode-daftar').textContent = kodeBaru.join('     ');
           tulis($('kode-pesan'), d.message || 'Kode dibuat.', 'success');
           $('kode-label').value = '';
+          $('kode-email').value = '';
           muatKode();
         })
         .catch(function (e) { tulis($('kode-pesan'), e.message, 'error'); })

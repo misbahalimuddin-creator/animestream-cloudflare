@@ -2153,8 +2153,15 @@ async function handleApi(request, env, ctx) {
       }
       if (!hasil.sudah) {
         jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
-          email: hasil.email || '', username: hasil.username, sampai: hasil.sampai, label: 'paypal'
+          email: hasil.email || '', username: hasil.username, sampai: hasil.sampai, label: 'paypal',
+          kode: hasil.kode || '', bulan: hasil.bulan || 0
         }).catch(() => {}));
+        if (hasil.kode) {
+          jalankanLatar(ctx, kirimNotifikasi(env, 'kode', {
+            email: hasil.email || '', codes: [hasil.kode], bulan: hasil.bulan || 1,
+            catatan: `Terima kasih, pembayaranmu sudah diterima. Akunmu aktif sampai ${String(hasil.sampai).slice(0, 10)}.`
+          }).catch(() => {}));
+        }
       }
       return kembaliKe('sukses', hasil.username);
     } catch (error) {
@@ -2189,7 +2196,24 @@ async function handleApi(request, env, ctx) {
       if (!hasil.ok) console.error('[paypal webhook]', hasil.pesan);
       else if (!hasil.sudah) {
         jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
-          email: hasil.email || '', username: hasil.username, sampai: hasil.sampai, label: 'paypal'
+          email: hasil.email || '', username: hasil.username, sampai: hasil.sampai, label: 'paypal',
+          kode: hasil.kode || '', bulan: hasil.bulan || 0
+        }).catch(() => {}));
+        if (hasil.kode) {
+          jalankanLatar(ctx, kirimNotifikasi(env, 'kode', {
+            email: hasil.email || '', codes: [hasil.kode], bulan: hasil.bulan || 1,
+            catatan: `Terima kasih, pembayaranmu sudah diterima. Akunmu aktif sampai ${String(hasil.sampai).slice(0, 10)}.`
+          }).catch(() => {}));
+        }
+      }
+    }
+    if ((jenis === 'PAYMENT.CAPTURE.REFUNDED' || jenis === 'PAYMENT.CAPTURE.REVERSED') && sumber?.id) {
+      const hasil = await kembalikanPembayaranPaypal(env, String(sumber.id));
+      if (!hasil.ok) console.error('[paypal refund]', hasil.pesan);
+      else if (!hasil.sudah) {
+        jalankanLatar(ctx, kirimNotifikasi(env, 'anggota-refund', {
+          email: hasil.email || '', username: hasil.username, paket: hasil.paket,
+          jumlah: hasil.jumlah, sisa: Boolean(hasil.sisa)
         }).catch(() => {}));
       }
     }
@@ -2366,7 +2390,7 @@ async function handleApi(request, env, ctx) {
     const nama = text(body.username || '', 40);
     const catatan = text(body.catatan || '', 120);
     if (!nama) return json({ success: false, error: 'Sebutkan nama pengguna yang paketnya dibatalkan.' }, 400);
-    const pengguna = await env.DB.prepare('SELECT id, username, member_until, member_plan FROM users WHERE username = ? COLLATE NOCASE')
+    const pengguna = await env.DB.prepare('SELECT id, username, email, member_until, member_plan FROM users WHERE username = ? COLLATE NOCASE')
       .bind(nama).first();
     if (!pengguna) return json({ success: false, error: 'Akun itu tidak ditemukan.' }, 404);
     const sebelumnya = pengguna.member_until || '';
@@ -2374,6 +2398,10 @@ async function handleApi(request, env, ctx) {
     await env.DB.prepare(`UPDATE users SET member_until = NULL, member_plan = '', member_harga = 0,
         member_months = 0, member_reminder_at = NULL, member_note = ? WHERE id = ?`)
       .bind(text(`dibatalkan pengelola${catatan ? ': ' + catatan : ''}`, 80), pengguna.id).run();
+    // Beri tahu pemilik akun bahwa paketnya dibatalkan (bila emailnya terisi).
+    jalankanLatar(ctx, kirimNotifikasi(env, 'anggota-batal', {
+      email: pengguna.email || '', username: pengguna.username, catatan
+    }).catch(() => {}));
     return json({
       success: true, username: pengguna.username, sebelumnya, sudah_anggota: masihAnggota,
       message: masihAnggota
@@ -2580,6 +2608,8 @@ async function handleApi(request, env, ctx) {
     const jumlah = Math.max(1, Math.min(25, Number(body.jumlah || 1)));
     const bulan = Math.max(1, Math.min(60, Number(body.bulan || 1)));
     const label = text(body.label || '', 80);
+    const email = text(body.email || '', 120);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ success: false, error: 'Alamat email tujuan tidak sah.' }, 400);
     const kadaluarsa = new Date(Date.now() + bulan * 30 * 86400000).toISOString();
     const dibuat = [];
     for (let i = 0; i < jumlah; i++) {
@@ -2589,9 +2619,20 @@ async function handleApi(request, env, ctx) {
         VALUES (?, ?, ?, ?, 1, ?)`).bind(await memberCodeHash(kode), hint, label, bulan, kadaluarsa).run();
       dibuat.push(kode);
     }
+    // Kode bisa langsung dikirim ke alamat pembeli; hasilnya dilaporkan apa adanya
+    // supaya pengelola tahu kapan harus menyalin manual.
+    let kabarEmail = '';
+    if (email) {
+      const hasil = await kirimNotifikasi(env, 'kode', {
+        email, codes: dibuat, bulan, catatan: label ? `Keterangan: ${label}` : ''
+      });
+      kabarEmail = (hasil && hasil.ok)
+        ? ` Kodenya sudah dikirim ke ${email}.`
+        : ` Email belum terkirim${hasil && hasil.pesan ? `: ${hasil.pesan}` : ''} — salin manual di bawah.`;
+    }
     return json({
-      success: true, codes: dibuat, bulan, expires_at: kadaluarsa,
-      message: `${dibuat.length} kode dibuat (berlaku ${bulan} bulan bila dipakai). Salin sekarang — kode hanya ditampilkan sekali ini.`
+      success: true, codes: dibuat, bulan, expires_at: kadaluarsa, email_terkirim: Boolean(email && kabarEmail.includes('sudah dikirim')),
+      message: `${dibuat.length} kode dibuat (berlaku ${bulan} bulan bila dipakai).${kabarEmail || ' Salin sekarang — kode hanya ditampilkan sekali ini.'}`
     });
   }
 
@@ -3874,10 +3915,26 @@ async function lunasiPembayaranPaypal(env, orderId, ringkas) {
     harga: paket ? paket.harga : 0,
     catatan: 'paypal'
   });
+  // Kode akses ikut dibuat untuk pembayaran ini, lalu dikirim ke email pembeli.
+  // Berguna supaya keanggotaan bisa dipakai di perangkat lain tanpa masuk akun.
+  let kode = '';
+  try {
+    kode = buatKodeAnggota();
+    await env.DB.prepare(`INSERT INTO membership_codes (code_hash, code_hint, label, months, active, expires_at)
+      VALUES (?, ?, ?, ?, 1, ?)`)
+      .bind(await memberCodeHash(kode), kode.slice(-4),
+        text(`paypal ${baris.username}`, 80), Math.max(1, Number(baris.bulan || 1)),
+        new Date(Date.now() + 365 * 86400000).toISOString()).run();
+  } catch (error) {
+    console.error('[paypal kode]', error?.message || error);
+    kode = '';
+  }
   await env.DB.prepare(`UPDATE paypal_payments SET status = 'dibayar', capture_id = ?, pembeli_email = ?,
       sampai = ?, dibayar = CURRENT_TIMESTAMP WHERE id = ? AND status <> 'dibayar'`)
     .bind(ringkas.capture_id || null, ringkas.email || '', sampai, baris.id).run();
-  return { ok: true, sudah: false, sampai, username: pengguna.username, email: pengguna.email || '', pengguna };
+  return { ok: true, sudah: false, sampai, kode, bulan: Math.max(1, Number(baris.bulan || 1)),
+           paket: baris.plan_nama || '', jumlah: `${baris.mata_uang || 'USD'} ${Number(baris.jumlah || 0).toFixed(2)}`,
+           username: pengguna.username, email: pengguna.email || '', pengguna };
 }
 
 // ---- Kurs dolar AS → rupiah ----
@@ -3934,6 +3991,29 @@ function hargaUsdPaket(paket, kurs) {
   if (!(rupiah > 0) || !(kurs > 0)) return { usd: 0, sumber: '' };
   const bulat = Math.max(1, Math.ceil((rupiah / kurs) * 2) / 2);
   return { usd: Math.round(bulat * 100) / 100, sumber: 'kurs' };
+}
+
+// Pengembalian dana: masa anggota yang berasal dari pembayaran itu dicabut,
+// memakai pemotongan yang sama seperti penonaktifan kode akses — jadi masa
+// aktif yang datang dari sumber lain tetap dihitung.
+async function kembalikanPembayaranPaypal(env, captureId) {
+  const baris = await env.DB.prepare('SELECT * FROM paypal_payments WHERE capture_id = ?').bind(captureId).first();
+  if (!baris) return { ok: false, pesan: 'Pembayaran itu tidak tercatat.' };
+  if (baris.status === 'dikembalikan') return { ok: true, sudah: true };
+  const pengguna = await env.DB.prepare('SELECT id, username, email, member_until FROM users WHERE id = ?')
+    .bind(baris.user_id).first();
+  let sisa = null;
+  if (pengguna) {
+    sisa = potongMasaAnggota(pengguna.member_until, baris.bulan);
+    await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
+      .bind(sisa, text(`dana dikembalikan: ${baris.plan_nama || 'paypal'}`, 80), pengguna.id).run();
+  }
+  await env.DB.prepare(`UPDATE paypal_payments SET status = 'dikembalikan' WHERE id = ?`).bind(baris.id).run();
+  return {
+    ok: true, sudah: false, sisa, paket: baris.plan_nama || '',
+    username: pengguna?.username || baris.username, email: pengguna?.email || '',
+    jumlah: `${baris.mata_uang || 'USD'} ${Number(baris.jumlah || 0).toFixed(2)}`
+  };
 }
 
 async function verifikasiWebhookPaypal(cfg, request, peristiwa) {
@@ -4157,6 +4237,43 @@ async function kirimNotifikasi(env, jenis, data) {
            sampai ${escHtml(String(data.sampai || '').slice(0, 10))}. Kode yang dipakai: ${escHtml(data.label || 'tanpa keterangan')}.`,
           'Pemberitahuan untuk pengelola situs.') });
     }
+  }
+
+  // Kirim kode akses ke alamat pembeli. Dipakai saat pengelola membuat kode di
+  // panel dan saat pembayaran PayPal berhasil — pada kasus kedua kode itu
+  // berguna untuk memakai keanggotaan di perangkat lain tanpa masuk akun.
+  if (jenis === 'kode' && data.email && Array.isArray(data.codes) && data.codes.length) {
+    const daftarKode = data.codes.map(k => `<b style="font-size:16px;letter-spacing:.06em">${escHtml(k)}</b>`).join('<br/>');
+    return kirimEmail(env, {
+      to: data.email,
+      subject: data.codes.length > 1 ? `${data.codes.length} kode akses keanggotaan Animeku ID` : 'Kode akses keanggotaan Animeku ID',
+      html: kerangkaEmail('Kode aksesmu',
+        `${data.catatan ? escHtml(data.catatan) + '<br/><br/>' : ''}
+         Kode akses (berlaku <b>${escHtml(String(data.bulan || 1))} bulan</b> sejak ditukar, satu kali pakai):<br/><br/>
+         ${daftarKode}<br/><br/>
+         Cara pakai: masuk ke akunmu di
+         <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a>,
+         lalu masukkan kodenya pada bagian kode akses. Status bebas iklan langsung aktif.<br/><br/>
+         Simpan email ini — kode hanya bisa dipakai sekali.`)
+    });
+  }
+
+  // Keanggotaan dibatalkan atau dikembalikan oleh pengelola.
+  if ((jenis === 'anggota-batal' || jenis === 'anggota-refund') && data.email && cfg.notif_anggota) {
+    const refund = jenis === 'anggota-refund';
+    await kirimEmail(env, {
+      to: data.email,
+      subject: refund ? 'Pembayaranmu dikembalikan — keanggotaan dicabut' : 'Keanggotaanmu dibatalkan',
+      html: kerangkaEmail(refund ? 'Pembayaran dikembalikan' : 'Keanggotaan dibatalkan',
+        refund
+          ? `Pembayaran sebesar <b>${escHtml(data.jumlah || '-')}</b> untuk paket <b>${escHtml(data.paket || '-')}</b> sudah dikembalikan.
+             Masa keanggotaan yang berasal dari pembayaran itu ikut dicabut dari akun <b>${escHtml(data.username)}</b>.
+             ${data.sisa ? 'Masa aktif yang masih tersisa dari sumber lain tetap berlaku.' : 'Akunmu kembali menjadi pengunjung biasa.'}`
+          : `Paket pada akun <b>${escHtml(data.username)}</b> dibatalkan oleh pengelola.
+             ${data.catatan ? 'Alasan: ' + escHtml(data.catatan) + '.' : ''}
+             Iklan akan tampil lagi untuk akunmu.`,
+        'Pemberitahuan dari Animeku ID.')
+    });
   }
 
   if (jenis === 'anggota-perangkat' && cfg.notif_admin && cfg.admin_email) {
