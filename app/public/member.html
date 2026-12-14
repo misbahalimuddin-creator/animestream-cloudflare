@@ -163,6 +163,16 @@
         .then(function (r) { return r.json(); }).then(tampilkanAkun).catch(function () {});
     }
 
+    // Sesudah berhasil masuk, pengguna langsung diarahkan ke halaman profilnya
+    // sendiri. Bila nama pengguna tidak ikut di balasan, ditanyakan ke server.
+    function keProfil(username) {
+      if (username) { location.href = '/user/' + encodeURIComponent(username); return; }
+      fetch('/api/user/me', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (me) { if (me && me.username) location.href = '/user/' + encodeURIComponent(me.username); })
+        .catch(function () {});
+    }
+
     $('tab-masuk').addEventListener('click', function () {
       $('form-masuk').hidden = false; $('form-daftar').hidden = true;
       $('tab-masuk').classList.add('aktif'); $('tab-daftar').classList.remove('aktif'); tulis('');
@@ -176,7 +186,7 @@
       e.preventDefault();
       var b = $('tombol-masuk'); b.disabled = true; tulis('Memeriksa…');
       jsonKirim('/api/user/login', { username: $('masuk-username').value.trim(), password: $('masuk-sandi').value })
-        .then(function (d) { tulis(d.message || 'Berhasil masuk.', 'ok'); $('masuk-sandi').value = ''; return muat(); })
+        .then(function (d) { tulis(d.message || 'Berhasil masuk.', 'ok'); $('masuk-sandi').value = ''; keProfil(d.username); })
         .catch(function (err) { tulis(err.message, 'galat'); })
         .then(function () { b.disabled = false; });
     });
@@ -189,7 +199,7 @@
         password: $('daftar-sandi').value,
         email: $('daftar-email').value.trim()
       })
-        .then(function (d) { tulis(d.message || 'Akun dibuat.', 'ok'); $('daftar-sandi').value = ''; return muat(); })
+        .then(function (d) { tulis(d.message || 'Akun dibuat.', 'ok'); $('daftar-sandi').value = ''; keProfil(d.username); })
         .catch(function (err) { tulis(err.message, 'galat'); })
         .then(function () { b.disabled = false; });
     });
@@ -216,7 +226,8 @@
     // Pesan dari proses masuk lewat Google.
     var q = new URLSearchParams(location.search);
     if (q.get('galat')) tulis(q.get('galat'), 'galat');
-    if (q.get('masuk') === 'google') tulis('Berhasil masuk dengan akun Google.', 'ok');
+    // Masuk lewat Google: langsung ke halaman profil juga, tanpa singgah di sini.
+    if (q.get('masuk') === 'google') { tulis('Berhasil masuk dengan akun Google.', 'ok'); keProfil(''); }
 
     muat();
   })();
