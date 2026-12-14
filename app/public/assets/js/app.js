@@ -124,7 +124,7 @@
   }
   function openTrailerPreview(url, title) {
     const embedUrl = youtubeEmbedUrl(url);
-    if (!embedUrl) { toastMessage('Invalid YouTube trailer URL.'); return; }
+    if (!embedUrl) { toastMessage('URL trailer YouTube tidak valid.'); return; }
     closeTrailerPreview();
     const modal = document.createElement('div');
     modal.id = 'trailer-preview-modal';
@@ -132,7 +132,7 @@
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', `Trailer ${title}`);
-    modal.innerHTML = `<div class="trailer-preview-dialog"><div class="trailer-preview-head"><strong>${esc(title)} · Trailer</strong><button type="button" class="trailer-preview-close" data-trailer-close aria-label="Close trailer" title="Close">×</button></div><div class="trailer-preview-frame"><iframe src="${esc(embedUrl)}" title="Trailer ${esc(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></div>`;
+    modal.innerHTML = `<div class="trailer-preview-dialog"><div class="trailer-preview-head"><strong>${esc(title)} · Trailer</strong><button type="button" class="trailer-preview-close" data-trailer-close aria-label="Tutup trailer" title="Tutup">×</button></div><div class="trailer-preview-frame"><iframe src="${esc(embedUrl)}" title="Trailer ${esc(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></div>`;
     modal.addEventListener('click', event => { if (event.target === modal || event.target.closest('[data-trailer-close]')) closeTrailerPreview(); });
     trailerEscapeHandler = event => { if (event.key === 'Escape') closeTrailerPreview(); };
     document.addEventListener('keydown', trailerEscapeHandler);
@@ -163,7 +163,7 @@
       else if (/\.ico(?:$|[?#])/i.test(faviconUrl)) favicon.type = 'image/x-icon';
       else favicon.removeAttribute('type');
     }
-    const description = String(data.site_description || 'Watch anime with automatic episode updates.');
+    const description = String(data.site_description || 'Tempat menonton anime dengan pembaruan episode otomatis.');
     const descriptionMeta = document.getElementById('site-description-meta') || document.querySelector('meta[name="description"]');
     if (descriptionMeta) descriptionMeta.setAttribute('content', description);
     const footerLogo = document.querySelector('.footer-logo');
@@ -184,7 +184,7 @@
   // Rute yang benar-benar ditangani aplikasi satu-halaman. Tautan menu ke
   // alamat lain (mis. /member, /faq, halaman kebijakan) harus dibuka sebagai
   // halaman penuh: kalau diberi data-link, aplikasi menanganinya sendiri dan
-  // menampilkan "Page not found" karena bukan rute miliknya.
+  // menampilkan "Halaman Tidak Ditemukan" karena bukan rute miliknya.
   const RUTE_APLIKASI = ['/', '/anime', '/movies', '/batch', '/bookmark'];
   function ruteAplikasi(path) {
     const bersih = String(path || '').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
@@ -215,10 +215,10 @@
     try {
       const data = homeCache || await api('/api/home');
       const items = data.hot || [];
-      if (!items.length) return toastMessage('No anime to choose from yet.');
+      if (!items.length) return toastMessage('Belum ada anime untuk dipilih.');
       const choice = items[Math.floor(Math.random() * items.length)];
       navigate(`/anime/${encodeURIComponent(choice.slug)}`);
-    } catch { toastMessage('Anime is not available yet.'); }
+    } catch { toastMessage('Anime belum tersedia.'); }
   }
 
   function applySiteStyle(data = {}) {
@@ -301,8 +301,8 @@
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'ad-close';
-      close.setAttribute('aria-label', 'Close ad');
-      close.setAttribute('title', 'Close ad');
+      close.setAttribute('aria-label', 'Tutup iklan');
+      close.setAttribute('title', 'Tutup iklan');
       close.setAttribute('data-close-ad', 'true');
       close.textContent = '×';
       close.addEventListener('click', event => {
@@ -330,7 +330,7 @@
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'ad-close-inline';
-        close.setAttribute('aria-label', 'Close ad overlay');
+        close.setAttribute('aria-label', 'Tutup overlay iklan');
         close.textContent = '×';
         close.addEventListener('click', () => { node.hidden = true; });
         node.appendChild(close);
@@ -365,7 +365,7 @@
     const tujuan = jenis === 'youtube' ? yt : sumber;
     const sampul = urlSafe(poster) || '';
     return `<div class="lite-player${rasio ? ` is-${rasio}` : ''}" data-lite-player data-jenis="${jenis}" data-src="${esc(tujuan)}"${sampul ? ` data-poster="${esc(sampul)}"` : ''}>
-      <button class="lite-player-tombol" type="button" aria-label="Play ${esc(title || 'video')}">
+      <button class="lite-player-tombol" type="button" aria-label="Putar ${esc(title || 'video')}">
         ${sampul ? `<img class="lite-player-poster" src="${esc(sampul)}" alt="" loading="lazy"/>` : ''}
         <span class="lite-player-lapisan"></span>
         <span class="lite-player-putar" aria-hidden="true">▶</span>
@@ -397,11 +397,11 @@
   // Sengaja tanpa data-link: tautan dibuka sebagai halaman penuh, bukan rute SPA
   // (halaman-halaman ini berkas statis, kalau lewat rute SPA akan jadi 404).
   const MENU_INFO = [
-    ['/cara-jadi-member', 'How to become a member'],
-    ['/faq', 'Questions & answers'],
-    ['/syarat-ketentuan', 'Terms &amp; Conditions'],
-    ['/kebijakan-refund', 'Refund Policy'],
-    ['/kebijakan-privasi', 'Privacy Policy']
+    ['/cara-jadi-member', 'Cara jadi member'],
+    ['/faq', 'Tanya jawab'],
+    ['/syarat-ketentuan', 'Syarat &amp; Ketentuan'],
+    ['/kebijakan-refund', 'Kebijakan Refund'],
+    ['/kebijakan-privasi', 'Kebijakan Privasi']
   ];
 
   function mountInfoMenu() {
@@ -440,7 +440,7 @@
         const tautan = wadah.querySelector('a[href="/member"], a[href="/member/"]');
         if (tautan) {
           tautan.href = '/user/' + encodeURIComponent(me.username);
-          tautan.title = 'Open your profile page';
+          tautan.title = 'Buka halaman profilmu';
         }
       })
       .catch(() => {});
@@ -499,7 +499,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
   };
-  const showLoading = () => { main.innerHTML = '<div class="loading-panel"><span class="spinner"></span> Loading data...</div>'; };
+  const showLoading = () => { main.innerHTML = '<div class="loading-panel"><span class="spinner"></span> Memuat data...</div>'; };
   const pageTitle = (title, subtitle = '') => `<div class="page-title"><h1>${esc(title)}</h1>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div>`;
   const section = (title, content, color = 'blue', link = '') => `<section class="section-box"><div class="section-heading ${color}"><span>${esc(title)}</span>${link ? `<a href="${esc(link)}" data-link>Lihat Semua</a>` : ''}</div><div class="section-body">${content}</div></section>`;
   const getBookmarks = () => {
@@ -508,7 +508,7 @@
   };
   const saveBookmarks = items => localStorage.setItem('animestream-bookmarks', JSON.stringify([...new Set(items)]));
   const isBookmarked = slug => getBookmarks().includes(slug);
-  const bookmarkButton = slug => `<button class="primary-button" type="button" data-bookmark="${esc(slug)}">${isBookmarked(slug) ? '★ Saved' : '☆ Bookmark'}</button>`;
+  const bookmarkButton = slug => `<button class="primary-button" type="button" data-bookmark="${esc(slug)}">${isBookmarked(slug) ? '★ Tersimpan' : '☆ Bookmark'}</button>`;
   const formatScore = score => score && Number(score) > 0 ? Number(score).toFixed(1) : 'N/A';
 
   function episodePermalink(item) {
@@ -533,19 +533,19 @@
     const subtitle = isEpisode ? (item.label || item.title || 'Episode') : (item.score ? `★ ${formatScore(item.score)}` : (item.status || 'Anime'));
     const complete = !isEpisode && /finished|complete|completed/i.test(String(item.status || ''));
     const statusLabel = !isEpisode ? (complete ? 'Complete' : 'Ongoing') : '';
-    const episodeLabel = !isEpisode ? (complete ? 'Full episodes' : `${item.episode_count || 0} Episode`) : '';
+    const episodeLabel = !isEpisode ? (complete ? 'Episode Lengkap' : `${item.episode_count || 0} Episode`) : '';
     return `<article class="anime-card"><a href="${target}" data-link aria-label="${esc(name)}"><div class="poster-wrap">${imageTag(item.poster_url, name)}${!isEpisode ? `<span class="series-rating">${item.score ? `★ ${esc(formatScore(item.score))}` : '★ N/A'}</span><span class="series-status ${complete ? 'complete' : 'ongoing'}">${statusLabel}</span><span class="series-episode-count">${episodeLabel}</span>` : `<span class="poster-tag">${tag}</span><span class="poster-episode">${esc(subtitle)}</span>`}</div></a><div class="anime-card-title"><a href="${target}" data-link>${esc(name)}</a></div></article>`;
   }
 
   function cards(items, mode = 'anime') {
-    if (!items?.length) return '<div class="empty-state"><strong>No anime data yet.</strong>Run the R2 sync from the admin page to fill the database.</div>';
+    if (!items?.length) return '<div class="empty-state"><strong>Belum ada data anime.</strong>Jalankan sinkronisasi R2 melalui halaman admin untuk mengisi database.</div>';
     return `<div class="card-grid">${items.map(item => card(item, mode)).join('')}</div>`;
   }
 
   function renderPopular(items) {
     const box = document.getElementById('popular-list');
     if (!box) return;
-    if (!items?.length) { box.innerHTML = '<div class="side-loading">No anime in the database yet.</div>'; return; }
+    if (!items?.length) { box.innerHTML = '<div class="side-loading">Belum ada anime di database.</div>'; return; }
     box.innerHTML = items.slice(0, 5).map((item, index) => `<a class="popular-item" href="/anime/${encodeURIComponent(item.slug)}" data-link><span class="popular-rank">${index + 1}</span>${imageTag(item.poster_url, item.title)}<span><strong>${esc(item.title)}</strong><small>${item.genres?.length ? esc(item.genres.slice(0, 3).join(', ')) : esc(item.status || 'Series')}<br>${item.episode_count || 0} episode</small></span></a>`).join('');
   }
 
@@ -553,7 +553,7 @@
     const select = document.getElementById('filter-genre');
     const cloud = document.getElementById('genre-cloud');
     if (select) select.innerHTML = '<option value="">Genre: All</option>' + (genres || []).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
-    if (cloud) cloud.innerHTML = genres?.length ? genres.slice(0, 24).map(g => `<a href="/?genre=${encodeURIComponent(g)}" data-genre="${esc(g)}">${esc(g)}</a>`).join('') : '<span class="muted">Genre metadata appears after syncing.</span>';
+    if (cloud) cloud.innerHTML = genres?.length ? genres.slice(0, 24).map(g => `<a href="/?genre=${encodeURIComponent(g)}" data-genre="${esc(g)}">${esc(g)}</a>`).join('') : '<span class="muted">Metadata genre akan muncul setelah sinkronisasi.</span>';
   }
 
   function heroSlidesFromHome(data) {
@@ -574,7 +574,7 @@
   function renderHeroSlider(data) {
     if (data.home_slider_enabled === false) return '';
     const slides = heroSlidesFromHome(data);
-    if (!slides.length) return `<div class="empty-state"><strong>Slider belum memiliki konten.</strong>Add slides from the Admin → Home Slider menu, or sync anime so Hot Series fills in automatically.</div>`;
+    if (!slides.length) return `<div class="empty-state"><strong>Slider belum memiliki konten.</strong>Tambahkan slide dari menu Admin → Slider Beranda, atau sinkronkan anime agar Hot Series dapat menjadi konten otomatis.</div>`;
     const slideHtml = slides.map((item, index) => {
       const image = poster(item.image_url || item.poster_url);
       const cardImage = poster(item.poster_url || item.image_url);
@@ -589,10 +589,10 @@
         ${item.poster_url || item.image_url ? `<img class="hero-slide-poster" src="${esc(cardImage)}" alt="Poster ${esc(item.title)}" loading="${index === 0 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/assets/images/no-poster.png'">` : ''}
       </article>`;
     }).join('');
-    const dots = slides.map((_, index) => `<button type="button" class="hero-slider-dot ${index === 0 ? 'active' : ''}" data-hero-dot="${index}" aria-label="Open slide ${index + 1}" aria-current="${index === 0 ? 'true' : 'false'}"></button>`).join('');
+    const dots = slides.map((_, index) => `<button type="button" class="hero-slider-dot ${index === 0 ? 'active' : ''}" data-hero-dot="${index}" aria-label="Buka slide ${index + 1}" aria-current="${index === 0 ? 'true' : 'false'}"></button>`).join('');
     return `<section class="hero-slider" data-hero-slider data-autoplay="${data.home_slider_autoplay !== false ? '1' : '0'}" data-interval="${Math.min(20, Math.max(3, Number(data.home_slider_interval) || 6))}" aria-roledescription="carousel" aria-label="Featured anime">
       <div class="hero-slider-stage">${slideHtml}</div>
-      ${slides.length > 1 ? `<button type="button" class="hero-slider-arrow prev" data-hero-prev aria-label="Previous slide">‹</button><button type="button" class="hero-slider-arrow next" data-hero-next aria-label="Slide berikutnya">›</button><div class="hero-slider-footer"><div class="hero-slider-dots">${dots}</div><span class="hero-slider-counter"><b data-hero-current>01</b> / ${String(slides.length).padStart(2, '0')}</span></div>` : ''}
+      ${slides.length > 1 ? `<button type="button" class="hero-slider-arrow prev" data-hero-prev aria-label="Slide sebelumnya">‹</button><button type="button" class="hero-slider-arrow next" data-hero-next aria-label="Slide berikutnya">›</button><div class="hero-slider-footer"><div class="hero-slider-dots">${dots}</div><span class="hero-slider-counter"><b data-hero-current>01</b> / ${String(slides.length).padStart(2, '0')}</span></div>` : ''}
     </section>`;
   }
 
@@ -656,7 +656,7 @@
     renderInlineAds();
     mountGlobalAds();
     initHeroSlider();
-    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, data.site_description || publicSiteConfig.site_description || 'Find the latest anime and episodes.', '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
+    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, data.site_description || publicSiteConfig.site_description || 'Temukan anime dan episode terbaru.', '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
     markNav('/');
   }
 
@@ -673,7 +673,7 @@
   }
 
   function renderAnimeList(data, title, subtitle = '') {
-    main.innerHTML = pageTitle(title, `${data.total || 0} titles found. ${subtitle}`) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
+    main.innerHTML = pageTitle(title, `${data.total || 0} judul ditemukan. ${subtitle}`) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
     setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} judul anime. ${subtitle}`);
   }
 
@@ -738,7 +738,7 @@
         const natural = left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' });
         return episodeOrder === 'asc' ? natural : -natural;
       });
-      const list = items.length ? `<div class="series-episode-table"><div class="series-episode-head"><span>Episode</span><span>Episode title</span><span>Status</span></div><ul class="episode-list">${items.map(ep => `<li><a href="/episode/${encodeURIComponent(episodePermalink(ep))}" data-link><span class="episode-num">${esc(ep.label || `Episode ${ep.number}`)}</span><span class="episode-name">${esc(anime.title)} ${esc(ep.label || '')}</span><span class="episode-date">Available · Watch ›</span></a></li>`).join('')}</ul></div>` : '<div class="empty-state">No episodes in this season yet.</div>';
+      const list = items.length ? `<div class="series-episode-table"><div class="series-episode-head"><span>Episode</span><span>Judul Episode</span><span>Status</span></div><ul class="episode-list">${items.map(ep => `<li><a href="/episode/${encodeURIComponent(episodePermalink(ep))}" data-link><span class="episode-num">${esc(ep.label || `Episode ${ep.number}`)}</span><span class="episode-name">${esc(anime.title)} ${esc(ep.label || '')}</span><span class="episode-date">Tersedia · Nonton ›</span></a></li>`).join('')}</ul></div>` : '<div class="empty-state">Belum ada episode di season ini.</div>';
       return `<section class="season-panel ${season === firstSeason ? 'active' : ''}" data-season-panel="${esc(season)}"><div class="season-panel-heading"><strong>${esc(season)}</strong><span>${items.length} episode</span></div>${list}</section>`;
     }).join('');
     const backdrop = anime.cover_url || anime.poster_url || '';
@@ -752,9 +752,9 @@
             <h1>${esc(anime.title)}</h1>
             <div class="alt-title">${anime.year ? esc(anime.year) : 'Anime'}${anime.season ? ` · ${esc(anime.season)}` : ''}</div>
             <div class="detail-score">★ ${esc(formatScore(anime.score))}</div>
-            <div class="detail-meta"><span>Status: ${esc(anime.status || 'Unknown')}</span><span>Type: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>Total Episode: ${episodes.length}</span>${imageSource}</div>
+            <div class="detail-meta"><span>Status: ${esc(anime.status || 'Belum diketahui')}</span><span>Type: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>Total Episode: ${episodes.length}</span>${imageSource}</div>
             <div class="series-source-links">${anime.mal_id ? `<a href="https://myanimelist.net/anime/${encodeURIComponent(anime.mal_id)}" target="_blank" rel="noopener noreferrer">MAL</a>` : ''}${anime.anilist_id ? `<a href="https://anilist.co/anime/${encodeURIComponent(anime.anilist_id)}" target="_blank" rel="noopener noreferrer">AniList</a>` : ''}${anime.ann_id ? `<a href="https://www.animenewsnetwork.com/encyclopedia/anime.php?id=${encodeURIComponent(anime.ann_id)}" target="_blank" rel="noopener noreferrer">Full details at Anime News Network →</a>` : ''}</div>
-            <p class="synopsis">${esc(anime.synopsis || 'Synopsis not found yet. You can try re-fetching it from the Admin Dashboard.')}</p>
+            <p class="synopsis">${esc(anime.synopsis || 'Sinopsis belum ditemukan. Kamu dapat mencoba pencarian ulang dari Admin Dashboard.')}</p>
             <div class="genre-pills">${(anime.genres || []).map(g => `<span>${esc(g)}</span>`).join('')}</div>
             <div class="series-action-row">${bookmarkButton(anime.slug)}${trailer ? `<button class="primary-button trailer-button" type="button" data-trailer-open="${esc(trailer)}" data-trailer-title="${esc(anime.title)}">▶ Lihat Trailer</button>` : ''}</div>
           </div>
@@ -762,9 +762,9 @@
       </section>
       <section class="series-info-strip"><span><b>Series</b> ${esc(anime.title)}</span><span><b>Jumlah season</b> ${seasons.length}</span><span><b>Jumlah episode</b> ${episodes.length}</span><span><b>Metadata</b> ${esc(anime.metadata_status || 'pending')}</span></section>
     </div>
-    <section class="section-box series-episodes-box"><div class="section-heading blue"><span>Episode list — ${esc(anime.title)}</span><span class="series-episode-total">${episodes.length} Episode</span></div>
-      <div class="season-tabs" role="tablist" aria-label="Select season">${seasonTabs}</div>
-      <div class="season-panels">${seasonPanels || '<div class="empty-state">Episodes not available yet.</div>'}</div>
+    <section class="section-box series-episodes-box"><div class="section-heading blue"><span>Daftar Episode ${esc(anime.title)}</span><span class="series-episode-total">${episodes.length} Episode</span></div>
+      <div class="season-tabs" role="tablist" aria-label="Pilih season">${seasonTabs}</div>
+      <div class="season-panels">${seasonPanels || '<div class="empty-state">Episode belum tersedia.</div>'}</div>
     </section>
     ${batchSection}`;
     setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, anime.synopsis || `Informasi ${anime.title}, season, dan daftar episode.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: anime.synopsis || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
@@ -810,7 +810,7 @@
     const nextControl = next
       ? `<a class="episode-nav-button episode-nav-next" href="/episode/${encodeURIComponent(next.slug)}" data-link>Next ›</a>`
       : '<span class="episode-nav-button episode-nav-next is-disabled" aria-disabled="true">Next ›</span>';
-    return `<nav class="episode-navigation" aria-label="Episode navigation">${previousControl}<a class="episode-nav-button episode-nav-all" href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link><span aria-hidden="true">▦</span> Semua Episode</a>${nextControl}</nav>`;
+    return `<nav class="episode-navigation" aria-label="Navigasi episode">${previousControl}<a class="episode-nav-button episode-nav-all" href="/anime/${encodeURIComponent(ep.anime_slug)}" data-link><span aria-hidden="true">▦</span> Semua Episode</a>${nextControl}</nav>`;
   }
 
   function renderWatch(data) {
@@ -824,9 +824,9 @@
   }
 
   function renderBatches(items) {
-    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div><a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a></div>`).join('')}</div>` : '<div class="empty-state"><strong>No batches yet.</strong>Batch data appears after syncing.</div>';
-    main.innerHTML = pageTitle('Anime Batch', 'Batch packages synced from the R2 Cloud Drive batch library.') + rows;
-    setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, 'Anime batch packages available to download.');
+    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div><a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a></div>`).join('')}</div>` : '<div class="empty-state"><strong>Belum ada Batch.</strong>Data Batch akan muncul setelah sinkronisasi.</div>';
+    main.innerHTML = pageTitle('Anime Batch', 'Paket batch disinkronkan dari Library Batch R2 Cloud Drive.') + rows;
+    setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, 'Daftar paket anime batch yang tersedia untuk diunduh.');
     markNav('/batch');
   }
 
@@ -840,7 +840,7 @@
   async function loadHome() {
     showLoading();
     try { renderHome(await api('/api/home')); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Data could not be loaded.</strong>${esc(error.message)}<p>Please try again later or contact the site administrator.</p></div>`; }
+    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Data belum dapat dimuat.</strong>${esc(error.message)}<p>Silakan coba lagi nanti atau hubungi administrator website.</p></div>`; }
   }
 
   async function loadAnime(type = 'tv', query = '') {
@@ -857,7 +857,7 @@
   async function loadAnimeDetail(slug) {
     showLoading();
     try { renderDetail(await api(`/api/anime/${encodeURIComponent(slug)}`)); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Anime not found.</strong>${esc(error.message)}</div>`; }
+    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Anime tidak ditemukan.</strong>${esc(error.message)}</div>`; }
   }
 
   async function loadWatch(id, legacyPath = false) {
@@ -866,13 +866,13 @@
       const data = await api(`/api/watch/${encodeURIComponent(id)}`);
       if (legacyPath && data.episode?.slug) history.replaceState({}, '', `/episode/${encodeURIComponent(data.episode.slug)}`);
       renderWatch(data);
-    } catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode not found.</strong>${esc(error.message)}</div>`; }
+    } catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode tidak ditemukan.</strong>${esc(error.message)}</div>`; }
   }
 
   async function loadEpisodeSlug(slug) {
     showLoading();
     try { renderWatch(await api(`/api/episode/${encodeURIComponent(slug)}`)); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode not found.</strong>${esc(error.message)}</div>`; }
+    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Episode tidak ditemukan.</strong>${esc(error.message)}</div>`; }
   }
 
   async function loadBatches() {
@@ -889,12 +889,12 @@
 
   async function loadBookmarks() {
     const slugs = getBookmarks();
-    if (!slugs.length) { main.innerHTML = pageTitle('Bookmark', 'Anime saved in this browser.') + '<div class="empty-state"><strong>No bookmarks yet.</strong>Open an anime detail page and press the Bookmark button.</div>'; markNav('/bookmark'); return; }
+    if (!slugs.length) { main.innerHTML = pageTitle('Bookmark', 'Daftar anime tersimpan pada browser ini.') + '<div class="empty-state"><strong>Belum ada bookmark.</strong>Buka detail anime lalu tekan tombol Bookmark.</div>'; markNav('/bookmark'); return; }
     showLoading();
     try {
       const result = await api('/api/anime?limit=60');
       const selected = result.items.filter(item => slugs.includes(item.slug));
-      main.innerHTML = pageTitle('Bookmark', 'Anime saved in this browser.') + `<div class="section-box"><div class="section-body">${cards(selected)}</div></div>`;
+      main.innerHTML = pageTitle('Bookmark', 'Daftar anime tersimpan pada browser ini.') + `<div class="section-box"><div class="section-body">${cards(selected)}</div></div>`;
       markNav('/bookmark');
     } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
   }
@@ -929,7 +929,7 @@
     else if (path.startsWith('/episode/')) await loadEpisodeSlug(path.slice('/episode/'.length));
     else if (path.startsWith('/watch/')) await loadWatch(path.slice('/watch/'.length), true);
     else if (path.startsWith('/batch/')) await loadBatch(path.slice('/batch/'.length));
-    else { main.innerHTML = pageTitle('Page not found') + '<div class="empty-state">The page you are looking for is not available. <a href="/" data-link>Back to Home</a></div>'; }
+    else { main.innerHTML = pageTitle('Halaman Tidak Ditemukan') + '<div class="empty-state">Halaman yang kamu cari tidak tersedia. <a href="/" data-link>Kembali ke Home</a></div>'; }
   }
 
   function markNav(path = location.pathname) {
@@ -982,8 +982,8 @@
       const current = getBookmarks();
       if (current.includes(slug)) saveBookmarks(current.filter(item => item !== slug));
       else saveBookmarks([...current, slug]);
-      bookmark.textContent = isBookmarked(slug) ? '★ Saved' : '☆ Bookmark';
-      toastMessage(isBookmarked(slug) ? 'Anime added to bookmarks.' : 'Bookmark removed.');
+      bookmark.textContent = isBookmarked(slug) ? '★ Tersimpan' : '☆ Bookmark';
+      toastMessage(isBookmarked(slug) ? 'Anime ditambahkan ke bookmark.' : 'Bookmark dihapus.');
     }
     const seasonTab = event.target.closest('[data-season-tab]');
     if (seasonTab) {

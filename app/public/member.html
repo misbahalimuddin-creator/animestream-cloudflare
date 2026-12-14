@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,nofollow">
-  <title>Account &amp; Membership · AnimeStream</title>
+  <title>Akun &amp; Member · AnimeStream</title>
   <link rel="stylesheet" href="/assets/css/topbar.css?v=1.45">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
@@ -53,21 +53,21 @@
 </head>
 <body>
 
-  <!-- Header shared with the other standalone pages: site brand, Member area
-       link, and the Info menu beside it. -->
+  <!-- Header bersama dengan halaman lain: merek situs, tautan Member area,
+       dan menu Info tepat di sampingnya. -->
   <header class="topbar">
     <div class="topbar-inner">
       <a class="topbar-brand" href="/">ANIME<b>STREAM</b></a>
       <nav class="topbar-aksi">
-        <a class="topbar-member" href="/member">Member Area</a>
+        <a class="topbar-member" href="/member">Member area</a>
         <div class="info-menu">
           <button class="info-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">Info &#9662;</button>
           <div class="info-menu-panel" role="menu" hidden>
-            <a role="menuitem" href="/cara-jadi-member">How to become a member</a>
-            <a role="menuitem" href="/faq">Questions &amp; answers</a>
-            <a role="menuitem" href="/syarat-ketentuan">Terms &amp; Conditions</a>
-            <a role="menuitem" href="/kebijakan-refund">Refund Policy</a>
-            <a role="menuitem" href="/kebijakan-privasi">Privacy Policy</a>
+            <a role="menuitem" href="/cara-jadi-member">Cara jadi member</a>
+            <a role="menuitem" href="/faq">Tanya jawab</a>
+            <a role="menuitem" href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+            <a role="menuitem" href="/kebijakan-refund">Kebijakan Refund</a>
+            <a role="menuitem" href="/kebijakan-privasi">Kebijakan Privasi</a>
           </div>
         </div>
       </nav>
@@ -75,54 +75,54 @@
   </header>
 
   <main class="kartu">
-    <div class="eyebrow">ACCOUNT</div>
-    <h1 id="judul">Sign in or Register</h1>
+    <div class="eyebrow">AKUN</div>
+    <h1 id="judul">Masuk atau Daftar</h1>
 
-    <!-- Signed in -->
+    <!-- Sudah masuk -->
     <section id="blok-akun" hidden>
       <div class="kotak" id="ringkas-akun"></div>
-      <a class="tombol" id="tautan-profil" href="/user/">My profile page</a>
+      <a class="tombol" id="tautan-profil" href="/user/">Halaman profil saya</a>
       <hr class="pisah"/>
-      <h2>Access code</h2>
-      <p id="ket-kode">Have an access code from a purchase? Enter it here.</p>
+      <h2>Kode akses</h2>
+      <p id="ket-kode">Punya kode akses dari pembelian? Masukkan di sini.</p>
       <input class="kode" id="kode" type="text" inputmode="text" autocomplete="off"
              autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"/>
-      <button id="tombol-kode" type="button">Redeem access code</button>
-      <button class="kedua" id="tombol-keluar" type="button">Sign out</button>
+      <button id="tombol-kode" type="button">Pakai kode akses</button>
+      <button class="kedua" id="tombol-keluar" type="button">Keluar dari akun</button>
     </section>
 
-    <!-- Not signed in -->
+    <!-- Belum masuk -->
     <section id="blok-tamu">
       <div class="tab">
-        <button id="tab-masuk" class="aktif" type="button">Sign in</button>
-        <button id="tab-daftar" type="button">Register</button>
+        <button id="tab-masuk" class="aktif" type="button">Masuk</button>
+        <button id="tab-daftar" type="button">Daftar</button>
       </div>
 
       <form id="form-masuk">
-        <label for="masuk-username">Username</label>
+        <label for="masuk-username">Nama pengguna</label>
         <input id="masuk-username" autocomplete="username" maxlength="24"/>
-        <label for="masuk-sandi">Password</label>
+        <label for="masuk-sandi">Kata sandi</label>
         <input id="masuk-sandi" type="password" autocomplete="current-password"/>
-        <button type="submit" id="tombol-masuk">Sign in</button>
+        <button type="submit" id="tombol-masuk">Masuk</button>
       </form>
 
       <form id="form-daftar" hidden>
-        <label for="daftar-username">Username (3–24 characters: letters, numbers, underscore)</label>
+        <label for="daftar-username">Nama pengguna (3–24 karakter, huruf/angka/garis bawah)</label>
         <input id="daftar-username" autocomplete="username" maxlength="24"/>
-        <label for="daftar-sandi">Password (at least 8 characters)</label>
+        <label for="daftar-sandi">Kata sandi (minimal 8 karakter)</label>
         <input id="daftar-sandi" type="password" autocomplete="new-password"/>
-        <label for="daftar-email">Email (optional)</label>
+        <label for="daftar-email">Email (opsional)</label>
         <input id="daftar-email" type="email" autocomplete="email" maxlength="120"/>
-        <button type="submit" id="tombol-daftar">Create account</button>
+        <button type="submit" id="tombol-daftar">Buat akun</button>
       </form>
 
-      <div class="pemisah">or</div>
-      <a class="google" href="/api/auth/google/start"><span>G</span> Sign in with Google</a>
+      <div class="pemisah">atau</div>
+      <a class="google" href="/api/auth/google/start"><span>G</span> Masuk dengan akun Google</a>
     </section>
 
     <div class="pesan" id="pesan" aria-live="polite"></div>
 
-    <p class="catatan">Ad-free status follows your account. Sign in first, then enter your access code on this page. · <a href="/">Back to site</a></p>
+    <p class="catatan">Status bebas iklan mengikuti akunmu. Masuk dulu, lalu masukkan kode akses di halaman ini. · <a href="/">Kembali ke situs</a></p>
   </main>
 
   <script>
@@ -146,26 +146,26 @@
       var masuk = me && me.masuk;
       $('blok-akun').hidden = !masuk;
       $('blok-tamu').hidden = !!masuk;
-      $('judul').textContent = masuk ? ('Account: ' + me.username) : 'Sign in or Register';
+      $('judul').textContent = masuk ? ('Akun: ' + me.username) : 'Masuk atau Daftar';
       if (!masuk) return;
       $('tautan-profil').href = '/user/' + encodeURIComponent(me.username);
-      var sampai = me.member_until ? new Date(me.member_until).toLocaleDateString('en-GB') : '';
-      $('ringkas-akun').innerHTML = '<b>Hello, ' + me.username + '.</b><br/>'
+      var sampai = me.member_until ? new Date(me.member_until).toLocaleDateString('id-ID') : '';
+      $('ringkas-akun').innerHTML = '<b>Halo, ' + me.username + '.</b><br/>'
         + (me.member
-            ? 'Status: <b>member</b> — ads are not shown' + (sampai ? ' until ' + sampai : '')
-            : 'Status: regular visitor — ads are still shown.')
-        + '<br/><span style="color:#a9b2c1">To become a member, redeem an access code below while signed in.</span>';
+            ? 'Status: <b>anggota</b> — iklan tidak ditampilkan' + (sampai ? ' sampai ' + sampai : '')
+            : 'Status: pengunjung biasa — iklan masih tampil.')
+        + '<br/><span style="color:#a9b2c1">Untuk jadi anggota, tukarkan kode akses di bawah saat kamu sudah masuk.</span>';
       $('ket-kode').textContent = me.member
-        ? 'You are a member. A new code can be used to extend your membership.'
-        : 'Enter your access code here — it applies to THIS account, not just this device.';
+        ? 'Sudah anggota. Kode baru bisa dipakai untuk memperpanjang masa berlaku akunmu.'
+        : 'Masukkan kode akses di sini — statusnya menempel pada AKUN ini, bukan hanya perangkat.';
     }
     function muat() {
       return fetch('/api/user/me', { credentials: 'same-origin', cache: 'no-store' })
         .then(function (r) { return r.json(); }).then(tampilkanAkun).catch(function () {});
     }
 
-    // After a successful sign-in the visitor goes straight to their own profile
-    // page; if the username is missing from the reply, the server is asked.
+    // Sesudah berhasil masuk, pengguna langsung diarahkan ke halaman profilnya
+    // sendiri. Bila nama pengguna tidak ikut di balasan, ditanyakan ke server.
     function keProfil(username) {
       if (username) { location.href = '/user/' + encodeURIComponent(username); return; }
       fetch('/api/user/me', { credentials: 'same-origin', cache: 'no-store' })
@@ -185,29 +185,29 @@
 
     $('form-masuk').addEventListener('submit', function (e) {
       e.preventDefault();
-      var b = $('tombol-masuk'); b.disabled = true; tulis('Checking…');
+      var b = $('tombol-masuk'); b.disabled = true; tulis('Memeriksa…');
       jsonKirim('/api/user/login', { username: $('masuk-username').value.trim(), password: $('masuk-sandi').value })
-        .then(function (d) { tulis(d.message || 'Signed in.', 'ok'); $('masuk-sandi').value = ''; keProfil(d.username); })
+        .then(function (d) { tulis(d.message || 'Berhasil masuk.', 'ok'); $('masuk-sandi').value = ''; keProfil(d.username); })
         .catch(function (err) { tulis(err.message, 'galat'); })
         .then(function () { b.disabled = false; });
     });
 
     $('form-daftar').addEventListener('submit', function (e) {
       e.preventDefault();
-      var b = $('tombol-daftar'); b.disabled = true; tulis('Creating account…');
+      var b = $('tombol-daftar'); b.disabled = true; tulis('Membuat akun…');
       jsonKirim('/api/user/register', {
         username: $('daftar-username').value.trim(),
         password: $('daftar-sandi').value,
         email: $('daftar-email').value.trim()
       })
-        .then(function (d) { tulis(d.message || 'Account created.', 'ok'); $('daftar-sandi').value = ''; keProfil(d.username); })
+        .then(function (d) { tulis(d.message || 'Akun dibuat.', 'ok'); $('daftar-sandi').value = ''; keProfil(d.username); })
         .catch(function (err) { tulis(err.message, 'galat'); })
         .then(function () { b.disabled = false; });
     });
 
     $('tombol-keluar').addEventListener('click', function () {
       fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' })
-        .then(function () { tulis('Signed out.', ''); return muat(); });
+        .then(function () { tulis('Sudah keluar dari akun.', ''); return muat(); });
     });
 
     $('kode').addEventListener('input', function () {
@@ -216,24 +216,24 @@
     });
     $('tombol-kode').addEventListener('click', function () {
       var nilai = $('kode').value.trim();
-      if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) { tulis('The code is too short. Check it again.', 'galat'); return; }
-      var b = $('tombol-kode'); b.disabled = true; tulis('Checking the code…');
+      if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) { tulis('Kode terlalu pendek. Periksa kembali.', 'galat'); return; }
+      var b = $('tombol-kode'); b.disabled = true; tulis('Memeriksa kode…');
       jsonKirim('/api/member/redeem', { code: nilai })
-        .then(function (d) { tulis(d.message || 'Done.', 'ok'); $('kode').value = ''; return muat(); })
+        .then(function (d) { tulis(d.message || 'Berhasil.', 'ok'); $('kode').value = ''; return muat(); })
         .catch(function (err) { tulis(err.message, 'galat'); })
         .then(function () { b.disabled = false; });
     });
 
-    // Messages from the Google sign-in flow.
+    // Pesan dari proses masuk lewat Google.
     var q = new URLSearchParams(location.search);
     if (q.get('galat')) tulis(q.get('galat'), 'galat');
-    // Google sign-in: straight to the profile page too, without stopping here.
-    if (q.get('masuk') === 'google') { tulis('Signed in with Google.', 'ok'); keProfil(''); }
-    // PayPal payment result messages (carried by the return flow).
+    // Masuk lewat Google: langsung ke halaman profil juga, tanpa singgah di sini.
+    if (q.get('masuk') === 'google') { tulis('Berhasil masuk dengan akun Google.', 'ok'); keProfil(''); }
+    // Pesan hasil pembayaran PayPal (dibawa dari alur kembali).
     var bayar = q.get('bayar');
-    if (bayar === 'sukses') tulis('PayPal payment received. Your membership has been extended.', 'ok');
-    else if (bayar === 'gagal') tulis('The PayPal payment did not go through. Nothing was charged — please try again.', 'galat');
-    else if (bayar === 'menunggu') tulis('The PayPal payment is not finished yet. If you have paid, wait a moment and reload this page.', '');
+    if (bayar === 'sukses') tulis('Pembayaran PayPal diterima. Masa aktif keanggotaanmu sudah ditambahkan.', 'ok');
+    else if (bayar === 'gagal') tulis('Pembayaran PayPal belum berhasil. Belum ada yang ditagihkan — silakan coba lagi.', 'galat');
+    else if (bayar === 'menunggu') tulis('Pembayaran PayPal belum selesai. Kalau sudah kamu bayar, tunggu sebentar lalu muat ulang halaman ini.', '');
 
     muat();
   })();
