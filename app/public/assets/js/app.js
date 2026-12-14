@@ -7,7 +7,8 @@
     try {
       var v = localStorage.getItem('animestream-bahasa');
       if (v !== 'en' && v !== 'id') v = (String(document.cookie).match(/animeku_bahasa=(id|en)/) || [])[1];
-      return v === 'en' ? 'en' : 'id';
+      // Bahasa bawaan situs: Inggris. Indonesia hanya bila pengunjung memilihnya.
+      return v === 'id' ? 'id' : 'en';
     } catch (e) { return 'id'; }
   }
   function t(kunci, bawaan) {

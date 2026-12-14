@@ -4406,7 +4406,9 @@ export default {
     if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
     // Halaman memilih bahasa: Bahasa Indonesia (bawaan) atau Inggris bila pengunjung
     // memilihnya di menu Translate. Berkas Inggris bernama sama dengan akhiran .en.html.
-    const bahasaInggris = /(?:^|;\s*)animeku_bahasa=en\b/.test(request.headers.get('Cookie') || '');
+    // Bahasa bawaan situs: Inggris (.en.html). Berkas Indonesia dipakai hanya bila
+    // pengunjung memilih "Bahasa Indonesia" di menu Translate.
+    const pilihIndonesia = /(?:^|;\s*)animeku_bahasa=id\b/.test(request.headers.get('Cookie') || '');
     const sajikanHalaman = async (berkas) => {
       const kirim = async (jalur) => {
         const balasan = await env.ASSETS.fetch(new Request(new URL(jalur, url.origin), request));
@@ -4419,10 +4421,12 @@ export default {
         kepala.set('Cache-Control', 'private, max-age=0, must-revalidate');
         return new Response(balasan.body, { status: balasan.status, statusText: balasan.statusText, headers: kepala });
       };
-      if (bahasaInggris) {
-        const inggris = await kirim(berkas.replace(/\.html$/, '.en.html'));
-        if (inggris.ok) return inggris;
+      if (pilihIndonesia) {
+        const indonesia = await kirim(berkas);
+        if (indonesia.ok) return indonesia;
       }
+      const inggris = await kirim(berkas.replace(/\.html$/, '.en.html'));
+      if (inggris.ok) return inggris;
       return kirim(berkas);
     };
 
