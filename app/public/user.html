@@ -256,6 +256,12 @@
         .catch(function () { tulis('Gagal menghubungi server.', 'galat'); })
         .then(function () { b.disabled = false; });
     });
+
+    // Pesan hasil pembayaran PayPal: halaman ini tempat pendaratannya.
+    var bayar = new URLSearchParams(location.search).get('bayar');
+    if (bayar === 'sukses') tulis('Pembayaran PayPal berhasil. Masa aktif keanggotaanmu sudah ditambahkan — lihat rinciannya di atas.', 'ok');
+    else if (bayar === 'gagal') tulis('Pembayaran PayPal belum berhasil. Belum ada yang ditagihkan.', 'galat');
+    else if (bayar === 'menunggu') tulis('Pembayaran PayPal belum selesai. Tunggu sebentar, lalu muat ulang halaman ini.', '');
   })();
   </script>
   <script src="/assets/js/topbar.js?v=1.45" defer></script>

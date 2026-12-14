@@ -1905,20 +1905,13 @@ async function handleApi(request, env, ctx) {
       // anggota orang yang tepat. Kode sudah diklaim di atas, jadi ini aman.
       await env.DB.prepare('UPDATE membership_codes SET used_by = ?, used_by_username = ? WHERE id = ?')
         .bind(pengguna.id, pengguna.username, baris.id).run();
-      // Masa aktif ditambahkan ke sisa yang masih berjalan, bukan menimpa atau
-      // mengambil yang terjauh. Dengan begitu menukar kode sebelum masa aktif
-      // habis benar-benar memperpanjang, dan waktu tersisa tidak hangus.
-      const mulai = penggunaAnggota(pengguna) ? new Date(pengguna.member_until).getTime() : Date.now();
-      const sampai = new Date(Math.max(mulai, Date.now()) + masaMs).toISOString();
-      const daftarPaket = await bacaDaftarPaket(env);
       const bulanKode = Math.max(1, Number(baris.months || 1));
-      const paket = daftarPaket.find(p => Number(p.bulan || 0) === bulanKode) || null;
-      // Penanda pengingat dikosongkan lagi supaya masa aktif yang baru
-      // memperoleh pengingatnya sendiri saat tinggal 7 hari.
-      await env.DB.prepare(`UPDATE users SET member_until = ?, member_note = ?,
-          member_plan = ?, member_harga = ?, member_months = ?, member_reminder_at = NULL WHERE id = ?`)
-        .bind(sampai, text(baris.label || 'kode akses', 80),
-          paket ? paket.nama : (bulanKode + ' Bulan'), paket ? paket.harga : 0, bulanKode, pengguna.id).run();
+      const paket = (await bacaDaftarPaket(env)).find(p => Number(p.bulan || 0) === bulanKode) || null;
+      const sampai = await tambahMasaAnggota(env, pengguna, bulanKode, {
+        plan: paket ? paket.nama : (bulanKode + ' Bulan'),
+        harga: paket ? paket.harga : 0,
+        catatan: baris.label || 'kode akses'
+      });
       jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
         email: pengguna.email || '', username: pengguna.username, sampai, label: baris.label || ''
       }).catch(() => {}));
@@ -2063,6 +2056,133 @@ async function handleApi(request, env, ctx) {
       headers: { ...JSON_HEADERS, 'set-cookie': 'animeku_member=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' }
     });
   }
+
+  // ---- PayPal: pembayaran keanggotaan otomatis ----
+  if (path === '/api/paypal/config' && method === 'GET') {
+    const cfg = await bacaPengaturanPaypal(env);
+    const paket = (await bacaDaftarPaket(env))
+      .filter(p => Number(p.usd || 0) > 0)
+      .map(p => ({ nama: p.nama, bulan: Number(p.bulan || 0), usd: Number(p.usd) }));
+    const pengguna = await bacaPengguna(request, env);
+    return new Response(JSON.stringify({
+      success: true,
+      siap: paypalSiap(cfg) && paket.length > 0,
+      mata_uang: cfg.mata_uang,
+      paket,
+      masuk: Boolean(pengguna),
+      username: pengguna ? pengguna.username : ''
+    }), { status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' } });
+  }
+
+  if (path === '/api/paypal/order' && method === 'POST') {
+    const cfg = await bacaPengaturanPaypal(env);
+    if (!paypalSiap(cfg)) return json({ success: false, error: 'Pembayaran PayPal belum diaktifkan pengelola.' }, 503);
+    const pengguna = await bacaPengguna(request, env);
+    if (!pengguna) return json({ success: false, error: 'Masuk ke akunmu dulu, lalu ulangi pembayarannya.' }, 401);
+    const body = await request.json().catch(() => ({}));
+    const bulan = Math.max(1, Math.round(Number(body.bulan || 0)));
+    const paket = (await bacaDaftarPaket(env))
+      .find(p => Number(p.bulan || 0) === bulan && Number(p.usd || 0) > 0) || null;
+    if (!paket) return json({ success: false, error: 'Paket itu belum punya harga PayPal. Hubungi pengelola.' }, 400);
+    const asal = new URL(request.url).origin;
+    let pesanan;
+    try {
+      pesanan = await paypalFetch(cfg, '/v2/checkout/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          intent: 'CAPTURE',
+          purchase_units: [{
+            reference_id: String(bulan),
+            custom_id: String(pengguna.id),
+            description: `Keanggotaan ${paket.nama} - Animeku ID`.slice(0, 127),
+            amount: { currency_code: cfg.mata_uang, value: Number(paket.usd).toFixed(2) }
+          }],
+          application_context: {
+            brand_name: 'Animeku ID',
+            user_action: 'PAY_NOW',
+            return_url: `${asal}/api/paypal/kembali`,
+            cancel_url: `${asal}/api/paypal/batal`
+          }
+        })
+      });
+    } catch (error) {
+      console.error('[paypal order]', error?.message || error);
+      return json({ success: false, error: `PayPal menolak pembuatan pesanan: ${error.message}` }, 502);
+    }
+    const setuju = tautanSetujuiPaypal(pesanan);
+    if (!pesanan?.id || !setuju) return json({ success: false, error: 'PayPal tidak mengembalikan tautan pembayaran.' }, 502);
+    await env.DB.prepare(`INSERT INTO paypal_payments
+        (order_id, user_id, username, plan_nama, bulan, jumlah, mata_uang, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'dibuat')`)
+      .bind(pesanan.id, pengguna.id, pengguna.username, paket.nama, bulan, Number(paket.usd), cfg.mata_uang).run();
+    return json({
+      success: true, order_id: pesanan.id, ke: setuju, paket: paket.nama,
+      jumlah: Number(paket.usd), mata_uang: cfg.mata_uang
+    });
+  }
+
+  // Pembeli kembali dari PayPal: tangkap pembayarannya, lalu aktifkan keanggotaan.
+  if (path === '/api/paypal/kembali' && method === 'GET') {
+    const cfg = await bacaPengaturanPaypal(env);
+    const asal = new URL(request.url).origin;
+    const orderId = new URL(request.url).searchParams.get('token') || '';
+    const kembaliKe = (kata, nama) => Response.redirect(
+      `${asal}${nama ? `/user/${encodeURIComponent(nama)}` : '/member'}?bayar=${kata}`, 302);
+    if (!paypalSiap(cfg) || !orderId) return kembaliKe('gagal');
+    try {
+      const ringkas = ringkasPembayaranPaypal(await paypalFetch(cfg, `/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, { method: 'POST', body: '{}' }));
+      if (!ringkas.lunas) return kembaliKe('menunggu');
+      const hasil = await lunasiPembayaranPaypal(env, orderId, ringkas);
+      if (!hasil.ok) {
+        console.error('[paypal kembali]', hasil.pesan);
+        return kembaliKe('gagal', hasil.username);
+      }
+      if (!hasil.sudah) {
+        jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
+          email: hasil.email || '', username: hasil.username, sampai: hasil.sampai, label: 'paypal'
+        }).catch(() => {}));
+      }
+      return kembaliKe('sukses', hasil.username);
+    } catch (error) {
+      console.error('[paypal kembali]', error?.message || error);
+      return kembaliKe('gagal');
+    }
+  }
+
+  if (path === '/api/paypal/batal' && method === 'GET') {
+    const asal = new URL(request.url).origin;
+    return Response.redirect(`${asal}/cara-jadi-member?bayar=batal`, 302);
+  }
+
+  // Webhook PayPal: sumber kebenaran kalau pembeli menutup peramban sebelum kembali.
+  if (path === '/api/paypal/webhook' && method === 'POST') {
+    const cfg = await bacaPengaturanPaypal(env);
+    if (!paypalSiap(cfg) || !cfg.webhook_id) return json({ success: false, error: 'Webhook PayPal belum diatur.' }, 503);
+    let peristiwa = {};
+    try { peristiwa = JSON.parse(await request.text()); } catch { return json({ success: false, error: 'Badan permintaan bukan JSON.' }, 400); }
+    let sah = false;
+    try { sah = await verifikasiWebhookPaypal(cfg, request, peristiwa); }
+    catch (error) { console.error('[paypal webhook verifikasi]', error?.message || error); }
+    if (!sah) return json({ success: false, error: 'Tanda tangan webhook tidak sah.' }, 401);
+
+    const jenis = String(peristiwa.event_type || '');
+    const sumber = peristiwa.resource || {};
+    const orderId = String(sumber?.supplementary_data?.related_ids?.order_id || '');
+    if (jenis === 'PAYMENT.CAPTURE.COMPLETED' && orderId) {
+      const ringkas = { lunas: true, capture_id: String(sumber?.id || ''), jumlah: Number(sumber?.amount?.value || 0),
+        mata_uang: String(sumber?.amount?.currency_code || ''), email: String(sumber?.payer?.email_address || '') };
+      const hasil = await lunasiPembayaranPaypal(env, orderId, ringkas);
+      if (!hasil.ok) console.error('[paypal webhook]', hasil.pesan);
+      else if (!hasil.sudah) {
+        jalankanLatar(ctx, kirimNotifikasi(env, 'anggota', {
+          email: hasil.email || '', username: hasil.username, sampai: hasil.sampai, label: 'paypal'
+        }).catch(() => {}));
+      }
+    }
+    // Peristiwa lain tetap dijawab 200 supaya PayPal tidak mengirim ulang.
+    return json({ success: true });
+  }
+
 
   // ---- Masuk lewat Google ----
   if (path === '/api/auth/google/start' && method === 'GET') {
@@ -2294,6 +2414,73 @@ async function handleApi(request, env, ctx) {
         'Email uji dari panel admin Animeku ID.')
     }, true);
     return json({ success: hasil.ok, message: hasil.pesan, ...(hasil.ok ? {} : { error: hasil.pesan }) });
+  }
+
+  // ---- Panel: pengaturan PayPal ----
+  if (path === '/api/admin/paypal' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const cfg = await bacaPengaturanPaypal(env);
+    const jumlah = await env.DB.prepare('SELECT COUNT(*) AS n FROM paypal_payments').first();
+    const terakhir = await env.DB.prepare(`SELECT username, plan_nama, jumlah, mata_uang, status, dibuat
+        FROM paypal_payments ORDER BY id DESC LIMIT 5`).all();
+    return json({
+      success: true, aktif: cfg.aktif, lingkungan: cfg.lingkungan, client_id: cfg.client_id,
+      mata_uang: cfg.mata_uang, webhook_id: cfg.webhook_id,
+      client_secret_terisi: Boolean(cfg.client_secret),
+      kredensial_siap: kredensialPaypalAda(cfg),
+      webhook_siap: Boolean(cfg.webhook_id),
+      alamat_webhook: `${new URL(request.url).origin}/api/paypal/webhook`,
+      jumlah_pembayaran: Number(jumlah?.n || 0),
+      terakhir: (terakhir.results || []).map(b => ({
+        username: b.username, paket: b.plan_nama, jumlah: Number(b.jumlah || 0),
+        mata_uang: b.mata_uang, status: b.status, dibuat: b.dibuat
+      }))
+    });
+  }
+
+  if (path === '/api/admin/paypal' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const lama = await bacaPengaturanPaypal(env);
+    // Rahasia hanya ditimpa bila kolomnya diisi, supaya menyimpan pengaturan
+    // lain tidak menghapus Client Secret yang sudah ada. Rahasia tidak pernah
+    // dikirim balik ke panel.
+    const rahasia = String(body.client_secret || '').trim() || lama.client_secret;
+    const mataUang = String(body.mata_uang || '').trim().toUpperCase();
+    const nilai = {
+      aktif: body.aktif === true,
+      lingkungan: body.lingkungan === 'live' ? 'live' : 'sandbox',
+      client_id: text(body.client_id || '', 200) || lama.client_id,
+      client_secret: rahasia,
+      webhook_id: text(body.webhook_id || '', 200) || lama.webhook_id,
+      mata_uang: /^[A-Z]{3}$/.test(mataUang) ? mataUang : lama.mata_uang
+    };
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+      VALUES ('paypal_settings_json', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+      .bind(JSON.stringify(nilai)).run();
+    return json({
+      success: true, message: 'Pengaturan PayPal disimpan.',
+      client_secret_terisi: Boolean(rahasia), kredensial_siap: kredensialPaypalAda(nilai)
+    });
+  }
+
+  if (path === '/api/admin/paypal/uji' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const cfg = await bacaPengaturanPaypal(env);
+    if (!kredensialPaypalAda(cfg)) return json({ success: false, error: 'Isi Client ID dan Client Secret dahulu.' }, 400);
+    try {
+      await tokenPaypal(cfg);
+      return json({
+        success: true,
+        message: `Kredensial diterima PayPal (${cfg.lingkungan === 'live' ? 'mode asli' : 'mode uji'}).`
+      });
+    } catch (error) {
+      return json({ success: false, error: error.message });
+    }
   }
 
   // ---- Panel: kelola kode akses ----
@@ -3321,6 +3508,22 @@ function penggunaAnggota(user) {
   return Boolean(user && user.member_until && new Date(user.member_until).getTime() > Date.now());
 }
 
+// Menambah masa keanggotaan sebuah akun. Dipakai penukaran kode akses DAN
+// pembayaran PayPal, supaya aturannya sama di kedua jalur: masa aktif baru
+// ditambahkan ke sisa yang masih berjalan, jadi waktu tersisa tidak hangus.
+// Penanda pengingat dikosongkan agar masa aktif berikutnya mendapat pengingat
+// 7 hari sendiri.
+async function tambahMasaAnggota(env, pengguna, bulan, { plan = '', harga = 0, catatan = '' } = {}) {
+  const bulanAman = Math.max(1, Math.round(Number(bulan || 1)));
+  const mulai = penggunaAnggota(pengguna) ? new Date(pengguna.member_until).getTime() : Date.now();
+  const sampai = new Date(Math.max(mulai, Date.now()) + bulanAman * 30 * 86400000).toISOString();
+  await env.DB.prepare(`UPDATE users SET member_until = ?, member_note = ?,
+      member_plan = ?, member_harga = ?, member_months = ?, member_reminder_at = NULL WHERE id = ?`)
+    .bind(sampai, text(catatan || 'perpanjangan', 80), plan || `${bulanAman} Bulan`,
+      Math.max(0, Math.round(Number(harga || 0))), bulanAman, pengguna.id).run();
+  return sampai;
+}
+
 async function cookiePengguna(env, id, expMs) {
   const dasar = `${Number(id)}.${Number(expMs)}`;
   return `${dasar}.${await memberHmac(env, `user:${dasar}`)}`;
@@ -3432,11 +3635,13 @@ function potongMasaAnggota(memberUntil, bulan) {
   return sisa > Date.now() ? new Date(sisa).toISOString() : null;
 }
 
+// harga = rupiah (pembayaran manual & tampilan); usd = harga PayPal, karena
+// PayPal tidak menerima rupiah sehingga nominalnya harus dalam dolar.
 const PAKET_BAWAAN = [
-  { nama: '1 Bulan',  harga: 15000, bulan: 1 },
-  { nama: '3 Bulan',  harga: 40000, bulan: 3 },
-  { nama: '6 Bulan',  harga: 75000, bulan: 6 },
-  { nama: '12 Bulan', harga: 140000, bulan: 12 }
+  { nama: '1 Bulan',  harga: 15000,  bulan: 1,  usd: 1 },
+  { nama: '3 Bulan',  harga: 40000,  bulan: 3,  usd: 3 },
+  { nama: '6 Bulan',  harga: 75000,  bulan: 6,  usd: 5 },
+  { nama: '12 Bulan', harga: 140000, bulan: 12, usd: 9 }
 ];
 
 function rapikanPaket(data) {
@@ -3447,7 +3652,9 @@ function rapikanPaket(data) {
       nama: text(p.nama || '', 40),
       harga: Math.max(0, Math.round(Number(p.harga || 0))),
       bulan: Math.max(0, Math.round(Number(p.bulan || 0))),
-      hari: Math.max(0, Math.round(Number(p.hari || 0)))
+      hari: Math.max(0, Math.round(Number(p.hari || 0))),
+      // Harga PayPal dalam dolar; 0 berarti paket ini belum dijual lewat PayPal.
+      usd: Math.max(0, Math.round(Number(p.usd || 0) * 100) / 100)
     }))
     .filter(p => p.nama && p.harga > 0)
     .slice(0, 8);
@@ -3501,6 +3708,132 @@ function jalankanLatar(ctx, janji) {
 
 function escHtml(teks) {
   return String(teks ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---- PayPal: pembayaran keanggotaan otomatis ----
+// PayPal tidak menerima rupiah, jadi nominal pesanan memakai mata uang lain
+// (biasanya dolar) yang diambil dari kolom usd tiap paket.
+
+async function bacaPengaturanPaypal(env) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind('paypal_settings_json').first();
+  let data = {};
+  try { data = JSON.parse(baris?.setting_value || '{}') || {}; } catch { data = {}; }
+  const mataUang = String(data.mata_uang || 'USD').toUpperCase();
+  return {
+    aktif: data.aktif === true,
+    lingkungan: data.lingkungan === 'live' ? 'live' : 'sandbox',
+    client_id: String(data.client_id || ''),
+    client_secret: String(data.client_secret || ''),
+    webhook_id: String(data.webhook_id || ''),
+    mata_uang: /^[A-Z]{3}$/.test(mataUang) ? mataUang : 'USD'
+  };
+}
+
+function alamatApiPaypal(cfg) {
+  return cfg.lingkungan === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+}
+
+function kredensialPaypalAda(cfg) {
+  return Boolean(cfg.client_id && cfg.client_secret);
+}
+
+// Siap menerima pembeli: diaktifkan pengelola DAN kredensialnya terisi.
+function paypalSiap(cfg) {
+  return cfg.aktif === true && kredensialPaypalAda(cfg);
+}
+
+async function tokenPaypal(cfg) {
+  const resp = await fetch(`${alamatApiPaypal(cfg)}/v1/oauth2/token`, {
+    method: 'POST',
+    headers: {
+      authorization: `Basic ${btoa(`${cfg.client_id}:${cfg.client_secret}`)}`,
+      'content-type': 'application/x-www-form-urlencoded'
+    },
+    body: 'grant_type=client_credentials'
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || `PayPal menolak kredensial (${resp.status}).`);
+  }
+  return data.access_token;
+}
+
+async function paypalFetch(cfg, jalur, opsi = {}) {
+  const token = await tokenPaypal(cfg);
+  const resp = await fetch(`${alamatApiPaypal(cfg)}${jalur}`, {
+    ...opsi,
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(opsi.headers || {}) }
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const pesan = (data && data.details && data.details[0] && data.details[0].description) || data.message
+      || `Permintaan PayPal gagal (${resp.status}).`;
+    const galat = new Error(pesan);
+    galat.status = resp.status;
+    throw galat;
+  }
+  return data;
+}
+
+function tautanSetujuiPaypal(pesanan) {
+  const tautan = Array.isArray(pesanan?.links) ? pesanan.links : [];
+  const pilih = tautan.find(l => l.rel === 'approve') || tautan.find(l => l.rel === 'payer-action') || null;
+  return pilih ? String(pilih.href || '') : '';
+}
+
+// Keterangan pembayaran dari jawaban PayPal (pesanan atau peristiwa webhook).
+function ringkasPembayaranPaypal(sumber) {
+  const unit = Array.isArray(sumber?.purchase_units) ? sumber.purchase_units[0] : null;
+  const tangkap = unit?.payments?.captures?.[0] || (sumber?.id && sumber?.amount ? sumber : null);
+  const statusPesanan = String(sumber?.status || tangkap?.status || '').toUpperCase();
+  return {
+    lunas: statusPesanan === 'COMPLETED',
+    capture_id: String(tangkap?.id || ''),
+    jumlah: Number(tangkap?.amount?.value || unit?.amount?.value || 0),
+    mata_uang: String(tangkap?.amount?.currency_code || unit?.amount?.currency_code || 'USD'),
+    email: String(sumber?.payer?.email_address || tangkap?.payer?.email_address || '')
+  };
+}
+
+// Menandai pembayaran lunas dan menambah masa anggota. Dipanggil dari dua jalur
+// (kembali dari PayPal dan webhook), jadi harus tahan dipanggil berulang:
+// baris yang sudah berstatus 'dibayar' tidak diproses lagi.
+async function lunasiPembayaranPaypal(env, orderId, ringkas) {
+  const baris = await env.DB.prepare('SELECT * FROM paypal_payments WHERE order_id = ?').bind(orderId).first();
+  if (!baris) return { ok: false, pesan: 'Pembayaran tidak dikenal.' };
+  if (baris.status === 'dibayar') return { ok: true, sudah: true, sampai: baris.sampai, username: baris.username };
+  const pengguna = await env.DB.prepare('SELECT id, username, email, member_until FROM users WHERE id = ?')
+    .bind(baris.user_id).first();
+  if (!pengguna) return { ok: false, pesan: 'Akun pembeli tidak ditemukan.' };
+  const paket = (await bacaDaftarPaket(env)).find(p => Number(p.bulan || 0) === Number(baris.bulan || 0)) || null;
+  const sampai = await tambahMasaAnggota(env, pengguna, baris.bulan, {
+    plan: baris.plan_nama || (paket ? paket.nama : ''),
+    harga: paket ? paket.harga : 0,
+    catatan: 'paypal'
+  });
+  await env.DB.prepare(`UPDATE paypal_payments SET status = 'dibayar', capture_id = ?, pembeli_email = ?,
+      sampai = ?, dibayar = CURRENT_TIMESTAMP WHERE id = ? AND status <> 'dibayar'`)
+    .bind(ringkas.capture_id || null, ringkas.email || '', sampai, baris.id).run();
+  return { ok: true, sudah: false, sampai, username: pengguna.username, email: pengguna.email || '', pengguna };
+}
+
+async function verifikasiWebhookPaypal(cfg, request, peristiwa) {
+  const h = request.headers;
+  if (!h.get('paypal-transmission-id') || !h.get('paypal-transmission-sig')) return false;
+  const balasan = await paypalFetch(cfg, '/v1/notifications/verify-webhook-signature', {
+    method: 'POST',
+    body: JSON.stringify({
+      auth_algo: h.get('paypal-auth-algo') || '',
+      cert_url: h.get('paypal-cert-url') || '',
+      transmission_id: h.get('paypal-transmission-id') || '',
+      transmission_sig: h.get('paypal-transmission-sig') || '',
+      transmission_time: h.get('paypal-transmission-time') || '',
+      webhook_id: cfg.webhook_id,
+      webhook_event: peristiwa
+    })
+  });
+  return String(balasan?.verification_status || '').toUpperCase() === 'SUCCESS';
 }
 
 async function bacaPengaturanEmail(env) {

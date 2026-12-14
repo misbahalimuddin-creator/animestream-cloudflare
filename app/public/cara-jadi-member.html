@@ -50,6 +50,15 @@
       </div>
       <p class="petunjuk" id="petunjuk-pilih">Pilih paket di langkah 1 untuk melihat nominalnya.</p>
 
+      <!-- Jalur otomatis: status anggota aktif sendiri setelah pembayaran masuk. -->
+      <div id="paypal-kotak" hidden style="margin-top:16px;padding-top:14px;border-top:1px solid var(--garis)">
+        <h3 style="margin-top:0">Bayar otomatis lewat PayPal</h3>
+        <p class="petunjuk">Pakai jalur ini kalau kamu punya akun PayPal. Status anggota aktif <b>sendiri</b> begitu pembayaran masuk — tanpa mengirim bukti dan tanpa menunggu pengelola.</p>
+        <p class="petunjuk" id="paypal-untuk"></p>
+        <button class="salin" id="paypal-bayar" type="button" style="max-width:280px;margin:0">Bayar dengan PayPal</button>
+        <p class="catatan" id="paypal-pesan"></p>
+      </div>
+
       <h3 style="margin-top:18px">Cara pembayaran yang tersedia</h3>
       <div class="bayar-grid" id="bayar-grid"><p class="catatan">Memuat cara pembayaran…</p></div>
 
@@ -91,6 +100,8 @@
   (function () {
     var $ = function (id) { return document.getElementById(id); };
     var paket = [], cara = [], usaha = {}, dipilih = -1;
+    // Keadaan jalur PayPal: apakah siap dipakai, dan apakah pengunjung sudah masuk.
+    var paypal = { siap: false, masuk: false };
 
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function rupiah(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
@@ -128,6 +139,7 @@
           + '<span class="nama">' + esc(p.nama) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
+          + (Number(p.usd || 0) > 0 ? '<span class="perbulan">PayPal: US$' + Number(p.usd).toFixed(2) + '</span>' : '')
           + '<button class="pilih" type="button">' + (i === dipilih ? '✓ Dipilih' : 'Pilih paket ini') + '</button>'
           + '</div>';
       }).join('');
@@ -140,6 +152,14 @@
       $('petunjuk-pilih').hidden = true;
       $('tagihan-nilai').textContent = rupiah(p.harga);
       $('tagihan-untuk').textContent = 'Paket ' + p.nama + (p.bulan ? ' · berlaku ' + p.bulan + ' bulan' : '');
+      // Jalur PayPal hanya untuk paket yang punya harga dolar.
+      var bisaPaypal = paypal.siap && Number(p.usd || 0) > 0;
+      $('paypal-kotak').hidden = !bisaPaypal;
+      if (bisaPaypal) {
+        $('paypal-untuk').textContent = 'Paket ' + p.nama + ' — US$' + Number(p.usd).toFixed(2)
+          + (paypal.masuk ? '' : ' · kamu perlu masuk ke akun dulu');
+        $('paypal-bayar').textContent = paypal.masuk ? 'Bayar dengan PayPal' : 'Masuk dulu untuk bayar otomatis';
+      }
       $('salin-nominal').textContent = 'Salin nominal';
       $('salin-nominal').classList.remove('berhasil');
     }
@@ -186,6 +206,24 @@
         if (c) salin(c.tujuan, tombolSalin, 'Salin ' + c.nama);
         return;
       }
+      if (event.target.id === 'paypal-bayar') {
+        var pp = paket[dipilih];
+        if (!pp) return;
+        if (!paypal.masuk) { location.href = '/member'; return; }
+        var tb = event.target; tb.disabled = true;
+        $('paypal-pesan').textContent = 'Menyiapkan pembayaran…';
+        fetch('/api/paypal/order', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ bulan: pp.bulan })
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (h) {
+            if (!h.ok || !h.d.ke) throw new Error(h.d.error || 'Gagal menyiapkan pembayaran.');
+            location.href = h.d.ke;
+          })
+          .catch(function (e) { $('paypal-pesan').textContent = e.message; tb.disabled = false; });
+        return;
+      }
       if (event.target.id === 'salin-nominal') {
         var p = paket[dipilih];
         if (p) salin(String(p.harga), event.target, 'Salin nominal');
@@ -196,6 +234,16 @@
       var kartu = event.target.closest('[data-paket]');
       if (kartu) kartu.click();
     });
+
+    // Keadaan jalur PayPal dimuat terpisah supaya halaman tetap tampil walau gagal.
+    fetch('/api/paypal/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      paypal.siap = d.siap === true;
+      paypal.masuk = d.masuk === true;
+      renderTagihan();
+      if (new URLSearchParams(location.search).get('bayar') === 'batal') {
+        $('paypal-pesan').textContent = 'Pembayaran PayPal dibatalkan. Belum ada yang dibayarkan — kamu bisa mencoba lagi.';
+      }
+    }).catch(function () {});
 
     fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paket = d.paket || []; cara = d.cara_bayar || []; usaha = d.usaha || {};

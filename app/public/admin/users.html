@@ -26,7 +26,7 @@
     .email-grid input, .email-grid select { width: 100%; }
     .saklar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
     .baris { display: grid; gap: 6px; align-items: center; margin-bottom: 6px; }
-    .baris.paket { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) 72px 34px; }
+    .baris.paket { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) 72px 84px 34px; }
     .baris.bayar { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 34px; }
     .baris input { padding: 8px 10px; border-radius: 8px; border: 1px solid #2b3342; background: #0e1218; color: #eef2f8; font-size: 13px; }
     .baris .hapus { border: 1px solid #3a2730; background: #2a1c22; color: #f87171; border-radius: 8px;
@@ -46,7 +46,7 @@
       <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
       <div class="admin-side-caption">WORKSPACE</div>
       <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav active" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
-      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.50</small></div>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.51</small></div>
     </aside>
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Pengguna &amp; Email</span></div></header>
@@ -111,7 +111,7 @@
                 <label style="font-size:12px;opacity:.78">Daftar harga keanggotaan</label>
                 <button class="button secondary" id="paket-tambah" type="button" style="padding:5px 10px;font-size:11px">+ Tambah paket</button>
               </div>
-              <p class="form-note" style="margin:0 0 8px">Satu baris = satu paket. <b>Nama</b>, <b>harga</b> (angka Rupiah saja, tanpa titik), lalu <b>jumlah bulan</b>.</p>
+              <p class="form-note" style="margin:0 0 8px">Satu baris = satu paket. <b>Nama</b>, <b>harga</b> (angka Rupiah saja, tanpa titik), <b>US$</b> untuk pembayaran PayPal (kosongkan bila tidak dijual lewat PayPal), lalu <b>jumlah bulan</b>.</p>
               <div id="paket-isi"></div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px">
                 <label style="font-size:12px;opacity:.78">Cara pembayaran</label>
@@ -161,6 +161,36 @@
                 <button class="button secondary" id="email-uji" type="button">Kirim email uji</button>
               </div>
               <div id="email-pesan" class="message" aria-live="polite"></div>
+            </div>
+
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Pembayaran PayPal</h2><p>Keanggotaan aktif sendiri begitu pembayaran masuk, jadi pembeli tidak perlu mengirim bukti. PayPal tidak menerima Rupiah, jadi nominalnya memakai mata uang asing — isi kolom <b>US$</b> pada daftar harga di bagian atas.</p></div></div>
+              <div class="saklar"><input type="checkbox" id="paypal-aktif"/><label for="paypal-aktif">Aktifkan pembayaran PayPal</label></div>
+              <div class="email-grid" style="margin-top:12px">
+                <div><label for="paypal-lingkungan">Mode</label><select id="paypal-lingkungan"><option value="sandbox">Uji (sandbox)</option><option value="live">Asli (live)</option></select></div>
+                <div><label for="paypal-mata-uang">Mata uang</label><select id="paypal-mata-uang">
+                  <option value="USD">USD — dolar Amerika</option>
+                  <option value="EUR">EUR — euro</option>
+                  <option value="AUD">AUD — dolar Australia</option>
+                  <option value="SGD">SGD — dolar Singapura</option>
+                  <option value="MYR">MYR — ringgit Malaysia</option>
+                  <option value="GBP">GBP — pound Inggris</option>
+                </select></div>
+              </div>
+              <label for="paypal-client-id" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Client ID</label>
+              <input type="text" id="paypal-client-id" placeholder="Dari PayPal Developer, menu Apps &amp; Credentials" autocomplete="off"/>
+              <label for="paypal-client-secret" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Client Secret <span id="paypal-secret-status" class="muted"></span></label>
+              <input type="password" id="paypal-client-secret" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+              <p class="form-note" style="margin-top:8px">Rahasia ini disimpan di basis data situs dan tidak pernah dikirim balik ke panel. Jangan bagikan ke siapa pun, termasuk lewat obrolan.</p>
+              <label for="paypal-webhook-id" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Webhook ID</label>
+              <input type="text" id="paypal-webhook-id" placeholder="Dari PayPal Developer, menu Webhooks" autocomplete="off"/>
+              <p class="form-note" style="margin-top:8px">Alamat webhook yang didaftarkan di PayPal:<br/><code id="paypal-alamat-webhook">memuat…</code><br/>Peristiwa yang perlu dicentang: <b>Payment capture completed</b>.</p>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="paypal-simpan" type="button">Simpan pengaturan PayPal</button>
+                <button class="button secondary" id="paypal-uji" type="button">Uji kredensial</button>
+              </div>
+              <div id="paypal-pesan" class="message" aria-live="polite"></div>
+              <div id="paypal-terakhir" class="muted" style="margin-top:10px;font-size:12px"></div>
             </div>
 
             <div class="admin-card">
@@ -408,6 +438,7 @@
         ? '<input class="p-nama" placeholder="1 Bulan" maxlength="40"/>'
           + '<input class="p-harga" placeholder="15000" inputmode="numeric" maxlength="9"/>'
           + '<input class="p-bulan" placeholder="1" inputmode="numeric" maxlength="3"/>'
+          + '<input class="p-usd" placeholder="US$" inputmode="decimal" maxlength="7"/>'
           + '<button class="hapus" type="button" title="Hapus baris">✕</button>'
         : '<input class="b-nama" placeholder="Transfer BCA" maxlength="40"/>'
           + '<input class="b-tujuan" placeholder="1234567890" maxlength="120"/>'
@@ -416,7 +447,7 @@
       isi.appendChild(b);
       if (nilai) {
         var isian = b.querySelectorAll('input');
-        if (jenis === 'paket') { isian[0].value = nilai.nama || ''; isian[1].value = nilai.harga || ''; isian[2].value = nilai.bulan || ''; }
+        if (jenis === 'paket') { isian[0].value = nilai.nama || ''; isian[1].value = nilai.harga || ''; isian[2].value = nilai.bulan || ''; isian[3].value = nilai.usd || ''; }
         else { isian[0].value = nilai.nama || ''; isian[1].value = nilai.tujuan || ''; isian[2].value = nilai.atas_nama || ''; }
       }
     }
@@ -426,8 +457,10 @@
       return Array.from(isi.querySelectorAll('.baris')).map(b => {
         var i = b.querySelectorAll('input');
         var angka = x => Number(String(x.value || '').replace(/[^0-9]/g, '')) || 0;
+        // Harga PayPal boleh ada titiknya (mis. 1.5), jadi dibaca sebagai pecahan.
+        var dolar = x => Math.max(0, Math.round((Number(String((x && x.value) || '').replace(/[^0-9.]/g, '')) || 0) * 100) / 100);
         return jenis === 'paket'
-          ? { nama: i[0].value.trim(), harga: angka(i[1]), bulan: angka(i[2]) }
+          ? { nama: i[0].value.trim(), harga: angka(i[1]), bulan: angka(i[2]), usd: dolar(i[3]) }
           : { nama: i[0].value.trim(), tujuan: i[1].value.trim(), atas_nama: i[2].value.trim() };
       }).filter(x => x.nama && (jenis === 'paket' ? x.harga > 0 : x.tujuan));
     }
@@ -480,11 +513,51 @@
       tulis($('legal-pesan'), 'Contoh diisi. Ganti dengan data sebenarnya sebelum disimpan.', '');
     });
 
+    // ---- pengaturan PayPal ----
+    function muatPaypal() {
+      minta('/api/admin/paypal').then(function (p) {
+        $('paypal-aktif').checked = !!p.aktif;
+        $('paypal-lingkungan').value = p.lingkungan === 'live' ? 'live' : 'sandbox';
+        $('paypal-mata-uang').value = p.mata_uang || 'USD';
+        setValue('paypal-client-id', p.client_id || '');
+        setValue('paypal-webhook-id', p.webhook_id || '');
+        $('paypal-secret-status').textContent = p.client_secret_terisi ? '(sudah tersimpan — isi hanya bila ingin mengganti)' : '(belum ada)';
+        $('paypal-alamat-webhook').textContent = p.alamat_webhook || '-';
+        var baris = (p.terakhir || []).map(function (t) {
+          return esc(t.username) + ' · ' + esc(t.paket) + ' · ' + esc(t.mata_uang) + ' ' + Number(t.jumlah || 0).toFixed(2) + ' · ' + esc(t.status);
+        });
+        $('paypal-terakhir').textContent = (p.jumlah_pembayaran ? 'Jumlah transaksi tercatat: ' + p.jumlah_pembayaran + '. ' : '')
+          + (baris.length ? 'Terakhir: ' + baris.join(' | ') : 'Belum ada pembayaran.');
+      }).catch(function (e) { tulis($('paypal-pesan'), e.message, 'error'); });
+    }
+    $('paypal-simpan').addEventListener('click', function () {
+      var b = $('paypal-simpan'); b.disabled = true; tulis($('paypal-pesan'), 'Menyimpan…');
+      minta('/api/admin/paypal', { method: 'POST', body: JSON.stringify({
+        aktif: $('paypal-aktif').checked,
+        lingkungan: $('paypal-lingkungan').value,
+        mata_uang: $('paypal-mata-uang').value,
+        client_id: $('paypal-client-id').value.trim(),
+        client_secret: $('paypal-client-secret').value,
+        webhook_id: $('paypal-webhook-id').value.trim()
+      }) })
+        .then(function (d) { tulis($('paypal-pesan'), d.message || 'Tersimpan.', 'success'); $('paypal-client-secret').value = ''; muatPaypal(); })
+        .catch(function (e) { tulis($('paypal-pesan'), e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+    $('paypal-uji').addEventListener('click', function () {
+      var b = $('paypal-uji'); b.disabled = true; tulis($('paypal-pesan'), 'Menghubungi PayPal…');
+      minta('/api/admin/paypal/uji', { method: 'POST', body: JSON.stringify({}) })
+        .then(function (d) { tulis($('paypal-pesan'), d.message || 'Kredensial diterima PayPal.', 'success'); })
+        .catch(function (e) { tulis($('paypal-pesan'), e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
     muatPengguna('');
     muatKode();
     muatEmail();
     muatGoogle();
     muatLegal();
+    muatPaypal();
   })();
   </script>
 </body>

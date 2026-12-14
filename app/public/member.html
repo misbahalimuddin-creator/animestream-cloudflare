@@ -228,6 +228,11 @@
     if (q.get('galat')) tulis(q.get('galat'), 'galat');
     // Masuk lewat Google: langsung ke halaman profil juga, tanpa singgah di sini.
     if (q.get('masuk') === 'google') { tulis('Berhasil masuk dengan akun Google.', 'ok'); keProfil(''); }
+    // Pesan hasil pembayaran PayPal (dibawa dari alur kembali).
+    var bayar = q.get('bayar');
+    if (bayar === 'sukses') tulis('Pembayaran PayPal diterima. Masa aktif keanggotaanmu sudah ditambahkan.', 'ok');
+    else if (bayar === 'gagal') tulis('Pembayaran PayPal belum berhasil. Belum ada yang ditagihkan — silakan coba lagi.', 'galat');
+    else if (bayar === 'menunggu') tulis('Pembayaran PayPal belum selesai. Kalau sudah kamu bayar, tunggu sebentar lalu muat ulang halaman ini.', '');
 
     muat();
   })();
