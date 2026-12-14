@@ -553,7 +553,7 @@
     const select = document.getElementById('filter-genre');
     const cloud = document.getElementById('genre-cloud');
     if (select) select.innerHTML = '<option value="">Genre: All</option>' + (genres || []).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
-    if (cloud) cloud.innerHTML = genres?.length ? genres.slice(0, 24).map(g => `<a href="/?genre=${encodeURIComponent(g)}" data-genre="${esc(g)}">${esc(g)}</a>`).join('') : '<span class="muted">Metadata genre akan muncul setelah sinkronisasi.</span>';
+    if (cloud) cloud.innerHTML = genres?.length ? genres.slice(0, 24).map(g => `<a href="/?genre=${encodeURIComponent(g)}" data-genre="${esc(g)}">${esc(g)}</a>`).join('') : '<span class="muted">Genre metadata appears after syncing.</span>';
   }
 
   function heroSlidesFromHome(data) {
@@ -574,7 +574,7 @@
   function renderHeroSlider(data) {
     if (data.home_slider_enabled === false) return '';
     const slides = heroSlidesFromHome(data);
-    if (!slides.length) return `<div class="empty-state"><strong>Slider belum memiliki konten.</strong>Tambahkan slide dari menu Admin → Slider Beranda, atau sinkronkan anime agar Hot Series dapat menjadi konten otomatis.</div>`;
+    if (!slides.length) return `<div class="empty-state"><strong>Slider belum memiliki konten.</strong>Add slides from the Admin → Home Slider menu, or sync anime so Hot Series fills in automatically.</div>`;
     const slideHtml = slides.map((item, index) => {
       const image = poster(item.image_url || item.poster_url);
       const cardImage = poster(item.poster_url || item.image_url);
@@ -673,7 +673,7 @@
   }
 
   function renderAnimeList(data, title, subtitle = '') {
-    main.innerHTML = pageTitle(title, `${data.total || 0} judul ditemukan. ${subtitle}`) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
+    main.innerHTML = pageTitle(title, `${data.total || 0} titles found. ${subtitle}`) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
     setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} judul anime. ${subtitle}`);
   }
 
@@ -840,7 +840,7 @@
   async function loadHome() {
     showLoading();
     try { renderHome(await api('/api/home')); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Data belum dapat dimuat.</strong>${esc(error.message)}<p>Silakan coba lagi nanti atau hubungi administrator website.</p></div>`; }
+    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Data could not be loaded.</strong>${esc(error.message)}<p>Please try again later or contact the site administrator.</p></div>`; }
   }
 
   async function loadAnime(type = 'tv', query = '') {
@@ -857,7 +857,7 @@
   async function loadAnimeDetail(slug) {
     showLoading();
     try { renderDetail(await api(`/api/anime/${encodeURIComponent(slug)}`)); }
-    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Anime tidak ditemukan.</strong>${esc(error.message)}</div>`; }
+    catch (error) { main.innerHTML = `<div class="empty-state"><strong>Anime not found.</strong>${esc(error.message)}</div>`; }
   }
 
   async function loadWatch(id, legacyPath = false) {
