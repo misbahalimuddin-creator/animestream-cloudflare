@@ -70,7 +70,9 @@
   }
   function pasangMenuTranslate() {
     var info = document.querySelector('.info-menu');
-    var wadah = info ? info.parentNode : null;
+    // Halaman profil memang tidak punya menu Info; menu Translate ditaruh di baris aksi.
+    var wadah = info ? info.parentNode
+      : (document.querySelector('.topbar-aksi') || document.querySelector('.topbar-inner') || document.querySelector('.topbar .wrap'));
     if (!wadah || wadah.querySelector('.translate-menu')) return;
     var kotak = document.createElement('div');
     kotak.className = 'info-menu translate-menu';
