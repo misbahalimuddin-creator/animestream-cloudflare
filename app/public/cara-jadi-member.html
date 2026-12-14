@@ -1,99 +1,99 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <title>Cara Jadi Member — Bebas Iklan · AnimeStream</title>
-  <meta name="description" content="Cara menjadi member bebas iklan: pilih paket, lihat nominalnya, bayar, lalu aktifkan kode akses.">
+  <title>Become a Member — Ad-Free · AnimeStream</title>
+  <meta name="description" content="How to become an ad-free member: pick a plan, see the amount, pay, then activate your access code.">
   <link rel="stylesheet" href="/assets/css/info.css?v=1.54">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 </head>
 <body>
   <header class="topbar"><div class="wrap">
     <b class="topbar-brand">ANIME<b>STREAM</b></b>
-    <a href="/">‹ Kembali ke situs</a>
+    <a href="/">‹ Back to site</a>
   </div></header>
 
   <main class="wrap">
-    <span class="eyebrow">KEANGGOTAAN</span>
-    <h1>Jadi member, bebas iklan</h1>
-    <p class="lead">Member adalah cara mendukung situs ini agar tetap berjalan. Selama status member aktif, iklan tidak ditampilkan untuk akunmu — di beranda, halaman episode, maupun iklan mengambang.</p>
+    <span class="eyebrow">MEMBERSHIP</span>
+    <h1>Become a member, go ad-free</h1>
+    <p class="lead">Membership is how you support this site to keep it running. While your membership is active, ads won't be shown on your account — not on the homepage, episode pages, or floating ads.</p>
 
     <div class="kartu">
-      <h2>Yang kamu dapatkan</h2>
+      <h2>What you get</h2>
       <ul>
-        <li><b>Tanpa iklan</b> di seluruh halaman selama kamu masuk ke akunmu.</li>
-        <li><b>Halaman profil</b> sendiri, dengan nama tampilan yang bisa diubah.</li>
-        <li><b>Notifikasi email</b> saat ada pembaruan penting pada akunmu.</li>
-        <li>Statusnya menempel pada <b>akunmu</b>, jadi berlaku di semua perangkat yang kamu pakai untuk masuk.</li>
+        <li><b>No ads</b> across all pages while you're logged into your account.</li>
+        <li><b>Your own profile page</b>, with a customizable display name.</li>
+        <li><b>Email notifications</b> when there are important updates to your account.</li>
+        <li>The status is tied to <b>your account</b>, so it works on every device you use to log in.</li>
       </ul>
-      <p class="catatan">Keanggotaan tidak membuka akses eksklusif ke tayangan. Katalog dan tayangan di situs ini sama untuk semua pengunjung; yang berbeda hanya tampilannya bagi member.</p>
+      <p class="catatan">Membership does not unlock exclusive access to any content. The catalog and streams on this site are the same for all visitors; the only difference is the ad-free experience for members.</p>
     </div>
 
-    <!-- 1. Pilih paket -->
+    <!-- 1. Choose your plan -->
     <div class="kartu" id="bagian-harga">
-      <h2><span style="color:var(--biru)">1.</span> Pilih paketmu</h2>
-      <p class="petunjuk">Ketuk salah satu paket. Nominal yang harus dibayar akan muncul di langkah berikutnya.</p>
-      <div class="paket-grid" id="paket-grid"><p class="catatan">Memuat paket…</p></div>
+      <h2><span style="color:var(--biru)">1.</span> Choose your plan</h2>
+      <p class="petunjuk">Tap a plan. The amount you need to pay will appear in the next step.</p>
+      <div class="paket-grid" id="paket-grid"><p class="catatan">Loading plans…</p></div>
     </div>
 
-    <!-- 2. Bayar -->
+    <!-- 2. Pay -->
     <div class="kartu" id="bagian-bayar">
-      <h2><span style="color:var(--biru)">2.</span> Bayar sesuai nominal</h2>
+      <h2><span style="color:var(--biru)">2.</span> Pay the amount</h2>
 
       <div class="tagihan" id="tagihan" hidden>
         <div>
-          <div class="label">Nominal yang harus dibayar</div>
+          <div class="label">Amount to pay</div>
           <div class="nilai" id="tagihan-nilai">—</div>
           <div class="untuk" id="tagihan-untuk">—</div>
         </div>
-        <button class="salin" id="salin-nominal" type="button" style="max-width:170px;margin:0">Salin nominal</button>
+        <button class="salin" id="salin-nominal" type="button" style="max-width:170px;margin:0">Copy amount</button>
       </div>
-      <p class="petunjuk" id="petunjuk-pilih">Pilih paket di langkah 1 untuk melihat nominalnya.</p>
+      <p class="petunjuk" id="petunjuk-pilih">Select a plan in step 1 to see the amount.</p>
 
-      <!-- Jalur otomatis: status anggota aktif sendiri setelah pembayaran masuk. -->
+      <!-- Auto route: member status activates automatically once payment is received. -->
       <div id="paypal-kotak" hidden style="margin-top:16px;padding-top:14px;border-top:1px solid var(--garis)">
-        <h3 style="margin-top:0">Bayar otomatis lewat PayPal</h3>
-        <p class="petunjuk">Pakai jalur ini kalau kamu punya akun PayPal. Status anggota aktif <b>sendiri</b> begitu pembayaran masuk — tanpa mengirim bukti dan tanpa menunggu pengelola.</p>
+        <h3 style="margin-top:0">Pay automatically via PayPal</h3>
+        <p class="petunjuk">Use this route if you have a PayPal account. Your member status activates <b>automatically</b> once payment is received — no need to send proof or wait for the admin.</p>
         <p class="petunjuk" id="paypal-untuk"></p>
-        <button class="salin" id="paypal-bayar" type="button" style="max-width:280px;margin:0">Bayar dengan PayPal</button>
+        <button class="salin" id="paypal-bayar" type="button" style="max-width:280px;margin:0">Pay with PayPal</button>
         <p class="catatan" id="paypal-pesan"></p>
       </div>
 
-      <h3 style="margin-top:18px">Cara pembayaran yang tersedia</h3>
-      <div class="bayar-grid" id="bayar-grid"><p class="catatan">Memuat cara pembayaran…</p></div>
+      <h3 style="margin-top:18px">Available payment methods</h3>
+      <div class="bayar-grid" id="bayar-grid"><p class="catatan">Loading payment methods…</p></div>
 
-      <p class="catatan">Pastikan <b>nama pengirim sama dengan nama akunmu</b> di situs ini, supaya pembayaranmu mudah dicocokkan. Tidak ada biaya tambahan di luar nominal di atas.</p>
+      <p class="catatan">Make sure the <b>sender name matches your account name</b> on this site so your payment can be easily matched. There are no extra fees beyond the amount above.</p>
     </div>
 
-    <!-- 3. Aktifkan -->
+    <!-- 3. Activate -->
     <div class="kartu" id="bagian-aktif">
-      <h2><span style="color:var(--biru)">3.</span> Kirim bukti &amp; aktifkan</h2>
+      <h2><span style="color:var(--biru)">3.</span> Send proof &amp; activate</h2>
       <ol class="langkah">
-        <li>Simpan bukti pembayaran (tangkapan layar atau struk).</li>
-        <li>Kirim bukti itu ke kontak pengelola di bawah, sebutkan <b>nama akun</b> dan <b>paket</b> yang kamu ambil.</li>
-        <li>Kamu menerima <b>kode akses</b>, umumnya dalam 1×24 jam.</li>
-        <li>Masuk ke akunmu, buka <a href="/member">halaman akun</a>, masukkan kode itu pada bagian kode akses — status member langsung aktif.</li>
+        <li>Save your payment proof (screenshot or receipt).</li>
+        <li>Send the proof to the admin contact below, mentioning your <b>account name</b> and the <b>plan</b> you chose.</li>
+        <li>You will receive an <b>access code</b>, usually within 24 hours.</li>
+        <li>Log into your account, go to the <a href="/member">account page</a>, enter the code in the access code section — your member status activates immediately.</li>
       </ol>
 
-      <h3>Kontak pengelola</h3>
-      <div class="bayar-grid" id="kontak-grid"><p class="catatan">Memuat…</p></div>
+      <h3>Admin contact</h3>
+      <div class="bayar-grid" id="kontak-grid"><p class="catatan">Loading…</p></div>
     </div>
 
     <div class="kartu">
-      <h2>Kalau ada masalah</h2>
+      <h2>Having trouble?</h2>
       <ul>
-        <li>Kode belum diterima lebih dari 1×24 jam setelah bukti dikirim: hubungi kontak pengelola.</li>
-        <li>Kode tidak berfungsi: pastikan dimasukkan <b>saat sudah masuk ke akun</b>, lewat halaman <a href="/member">akun</a>. Satu kode hanya untuk sekali pakai.</li>
-        <li>Ingin berhenti atau minta pengembalian dana: aturannya ada di <a href="/kebijakan-refund">Kebijakan Refund</a>.</li>
+        <li>Code not received more than 24 hours after sending proof: contact the admin.</li>
+        <li>Code doesn't work: make sure you enter it <b>while logged into your account</b>, via the <a href="/member">account</a> page. Each code can only be used once.</li>
+        <li>Want to cancel or request a refund: see the <a href="/kebijakan-refund">Refund Policy</a>.</li>
       </ul>
     </div>
 
     <div class="nav-bawah">
-      <a href="/member">Halaman akun &amp; kode akses</a>
-      <a href="/faq">Tanya jawab</a>
-      <a href="/syarat-ketentuan">Syarat &amp; Ketentuan</a>
-      <a href="/kebijakan-refund">Kebijakan Refund</a>
+      <a href="/member">Account &amp; access codes</a>
+      <a href="/faq">FAQ</a>
+      <a href="/syarat-ketentuan">Terms &amp; Conditions</a>
+      <a href="/kebijakan-refund">Refund Policy</a>
     </div>
   </main>
 
@@ -101,15 +101,15 @@
   (function () {
     var $ = function (id) { return document.getElementById(id); };
     var paket = [], cara = [], usaha = {}, dipilih = -1;
-    // Keadaan jalur PayPal: apakah siap dipakai, dan apakah pengunjung sudah masuk.
+    // PayPal route state: whether it's ready to use, and whether the visitor is logged in.
     var paypal = { siap: false, masuk: false };
 
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function rupiah(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
-    function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">belum diisi</span>'; }
+    function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">not set</span>'; }
 
     function berhasil(tombol, labelAsli) {
-      tombol.classList.add('berhasil'); tombol.textContent = 'Tersalin ✓';
+      tombol.classList.add('berhasil'); tombol.textContent = 'Copied ✓';
       setTimeout(function () { tombol.classList.remove('berhasil'); tombol.textContent = labelAsli; }, 1800);
     }
     function salin(teks, tombol, labelAsli) {
@@ -128,26 +128,26 @@
       berhasil(tombol, labelAsli);
     }
 
-    // Harga dolar paket: isian manual di panel bila ada, kalau tidak hasil
-    // konversi otomatis dari harga rupiah memakai kurs terkini.
+    // Plan USD price: manual input from panel if set, otherwise
+    // auto-converted from the Rupiah price using the latest exchange rate.
     function usdPaket(p) {
       return Number(p.usd || 0) || Number((paypal.paket || {})[Number(p.bulan)] || 0);
     }
 
     function renderPaket() {
-      if (!paket.length) { $('paket-grid').innerHTML = '<p class="catatan">Harga belum diatur. Hubungi pengelola.</p>'; return; }
+      if (!paket.length) { $('paket-grid').innerHTML = '<p class="catatan">Prices not set yet. Contact the admin.</p>'; return; }
       var perBulan = paket.map(function (p) { return p.bulan > 0 ? p.harga / p.bulan : p.harga; });
       var termurah = perBulan.indexOf(Math.min.apply(null, perBulan));
       $('paket-grid').innerHTML = paket.map(function (p, i) {
-        var keterangan = p.bulan > 1 ? '≈ ' + rupiah(Math.round(perBulan[i])) + ' / bulan'
-          : (p.bulan === 1 ? 'per bulan' : (p.hari ? 'berlaku ' + p.hari + ' hari' : ''));
+        var keterangan = p.bulan > 1 ? '≈ ' + rupiah(Math.round(perBulan[i])) + ' / month'
+          : (p.bulan === 1 ? 'per month' : (p.hari ? 'valid for ' + p.hari + ' days' : ''));
         return '<div class="paket' + (i === dipilih ? ' terpilih' : '') + '" data-paket="' + i + '" role="button" tabindex="0">'
-          + (i === termurah && paket.length > 1 ? '<span class="hemat">Paling hemat</span>' : '')
+          + (i === termurah && paket.length > 1 ? '<span class="hemat">Best value</span>' : '')
           + '<span class="nama">' + esc(p.nama) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
           + (usdPaket(p) > 0 ? '<span class="perbulan">PayPal: US$' + usdPaket(p).toFixed(2) + '</span>' : '')
-          + '<button class="pilih" type="button">' + (i === dipilih ? '✓ Dipilih' : 'Pilih paket ini') + '</button>'
+          + '<button class="pilih" type="button">' + (i === dipilih ? '✓ Selected' : 'Select this plan') + '</button>'
           + '</div>';
       }).join('');
     }
@@ -158,45 +158,45 @@
       $('tagihan').hidden = false;
       $('petunjuk-pilih').hidden = true;
       $('tagihan-nilai').textContent = rupiah(p.harga);
-      $('tagihan-untuk').textContent = 'Paket ' + p.nama + (p.bulan ? ' · berlaku ' + p.bulan + ' bulan' : '');
-      // Jalur PayPal hanya untuk paket yang punya harga dolar.
+      $('tagihan-untuk').textContent = 'Plan ' + p.nama + (p.bulan ? ' · valid for ' + p.bulan + ' months' : '');
+      // PayPal route only available for plans with a USD price.
       var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
       if (bisaPaypal) {
-        $('paypal-untuk').textContent = 'Paket ' + p.nama + ' — US$' + usdPaket(p).toFixed(2)
-          + (paypal.masuk ? '' : ' · kamu perlu masuk ke akun dulu');
-        $('paypal-bayar').textContent = paypal.masuk ? 'Bayar dengan PayPal' : 'Masuk dulu untuk bayar otomatis';
+        $('paypal-untuk').textContent = 'Plan ' + p.nama + ' — US$' + usdPaket(p).toFixed(2)
+          + (paypal.masuk ? '' : ' · you need to log in first');
+        $('paypal-bayar').textContent = paypal.masuk ? 'Pay with PayPal' : 'Log in first to pay automatically';
       }
-      $('salin-nominal').textContent = 'Salin nominal';
+      $('salin-nominal').textContent = 'Copy amount';
       $('salin-nominal').classList.remove('berhasil');
     }
 
     function renderBayar() {
       if (!cara.length) {
-        $('bayar-grid').innerHTML = '<p class="catatan">Pengelola belum mengisi cara pembayaran. Hubungi kontak di bawah untuk cara bayarnya.</p>';
+        $('bayar-grid').innerHTML = '<p class="catatan">Admin has not set up payment methods yet. Contact the admin below for payment instructions.</p>';
         return;
       }
       $('bayar-grid').innerHTML = cara.map(function (c, i) {
         return '<div class="bayar"><div class="nama">' + esc(c.nama) + '</div>'
           + '<div class="tujuan">' + esc(c.tujuan) + '</div>'
-          + '<div class="an">a/n ' + esc(c.atas_nama || '-') + '</div>'
-          + '<button class="salin" type="button" data-salin="' + i + '">Salin ' + esc(c.nama) + '</button>'
+          + '<div class="an">Name: ' + esc(c.atas_nama || '-') + '</div>'
+          + '<button class="salin" type="button" data-salin="' + i + '">Copy ' + esc(c.nama) + '</button>'
           + '</div>';
       }).join('');
     }
 
     function renderKontak() {
       var baris = [];
-      if (usaha.nama) baris.push(['Pengelola', usaha.nama]);
+      if (usaha.nama) baris.push(['Admin', usaha.nama]);
       if (usaha.email) baris.push(['Email', usaha.email]);
       if (usaha.telepon) baris.push(['Telepon / WhatsApp', usaha.telepon]);
-      if (usaha.alamat) baris.push(['Alamat', usaha.alamat]);
+      if (usaha.alamat) baris.push(['Address', usaha.alamat]);
       $('kontak-grid').innerHTML = baris.length
         ? baris.map(function (b) {
             return '<div class="bayar"><div class="nama">' + esc(b[0]) + '</div>'
               + '<div class="an" style="font-size:14px;color:var(--teks);word-break:break-word">' + esc(b[1]) + '</div></div>';
           }).join('')
-        : '<p class="catatan">Kontak pengelola belum diisi. Halaman ini diperbarui setelah pengelola melengkapinya.</p>';
+        : '<p class="catatan">Admin contact not set yet. This page will update once the admin fills it in.</p>';
     }
 
     document.addEventListener('click', function (event) {
@@ -210,7 +210,7 @@
       var tombolSalin = event.target.closest('[data-salin]');
       if (tombolSalin) {
         var c = cara[Number(tombolSalin.getAttribute('data-salin'))];
-        if (c) salin(c.tujuan, tombolSalin, 'Salin ' + c.nama);
+        if (c) salin(c.tujuan, tombolSalin, 'Copy ' + c.nama);
         return;
       }
       if (event.target.id === 'paypal-bayar') {
@@ -218,14 +218,14 @@
         if (!pp) return;
         if (!paypal.masuk) { location.href = '/member'; return; }
         var tb = event.target; tb.disabled = true;
-        $('paypal-pesan').textContent = 'Menyiapkan pembayaran…';
+        $('paypal-pesan').textContent = 'Preparing payment…';
         fetch('/api/paypal/order', {
           method: 'POST', credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ bulan: pp.bulan })
         }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (h) {
-            if (!h.ok || !h.d.ke) throw new Error(h.d.error || 'Gagal menyiapkan pembayaran.');
+            if (!h.ok || !h.d.ke) throw new Error(h.d.error || 'Failed to prepare payment.');
             location.href = h.d.ke;
           })
           .catch(function (e) { $('paypal-pesan').textContent = e.message; tb.disabled = false; });
@@ -233,7 +233,7 @@
       }
       if (event.target.id === 'salin-nominal') {
         var p = paket[dipilih];
-        if (p) salin(String(p.harga), event.target, 'Salin nominal');
+        if (p) salin(String(p.harga), event.target, 'Copy amount');
       }
     });
     document.addEventListener('keydown', function (event) {
@@ -242,17 +242,17 @@
       if (kartu) kartu.click();
     });
 
-    // Keadaan jalur PayPal dimuat terpisah supaya halaman tetap tampil walau gagal.
+    // PayPal route state is loaded separately so the page still displays even if it fails.
     fetch('/api/paypal/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paypal.siap = d.siap === true;
       paypal.masuk = d.masuk === true;
-      // Harga dolar hasil konversi (dari harga rupiah & kurs terkini).
+      // Converted USD prices (from Rupiah price & current exchange rate).
       paypal.paket = {};
       (d.paket || []).forEach(function (x) { paypal.paket[Number(x.bulan)] = Number(x.usd || 0); });
       paypal.kurs = Number(d.kurs || 0);
       renderPaket(); renderTagihan();
       if (new URLSearchParams(location.search).get('bayar') === 'batal') {
-        $('paypal-pesan').textContent = 'Pembayaran PayPal dibatalkan. Belum ada yang dibayarkan — kamu bisa mencoba lagi.';
+        $('paypal-pesan').textContent = 'PayPal payment cancelled. Nothing was charged — you can try again.';
       }
     }).catch(function () {});
 
@@ -261,8 +261,8 @@
       if (paket.length) dipilih = 0;
       renderPaket(); renderTagihan(); renderBayar(); renderKontak();
     }).catch(function () {
-      $('paket-grid').innerHTML = '<p class="catatan">Gagal memuat harga. Muat ulang halaman ini.</p>';
-      $('bayar-grid').innerHTML = '<p class="catatan">Gagal memuat cara pembayaran.</p>';
+      $('paket-grid').innerHTML = '<p class="catatan">Failed to load prices. Reload this page.</p>';
+      $('bayar-grid').innerHTML = '<p class="catatan">Failed to load payment methods.</p>';
     });
   })();
   </script>
