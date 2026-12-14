@@ -44,6 +44,18 @@
   const dateText = value => value ? new Date(String(value).replace(' ', 'T') + (String(value).endsWith('Z') ? '' : 'Z')).toLocaleString('id-ID') : '-';
   const num = value => Number(value || 0).toLocaleString('id-ID');
   const setPageReady = () => document.body.classList.remove('admin-pending');
+  const SVG_IKON = { home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',tv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="12.5" rx="2"/><path d="M8 2.8 12 6.5l4-3.7"/></svg>',film:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 15h18M8 4v16M16 4v16"/></svg>',bookmark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-3.8L6 21V4.5a1 1 0 0 1 1-1z"/></svg>',dice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1"/><circle cx="15" cy="15" r="1.1"/><circle cx="12" cy="12" r="1.1"/></svg>',user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20.2a7.6 7.6 0 0 1 15 0"/></svg>',info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4"/><circle cx="12" cy="7.9" r="0.9"/></svg>',globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.5 2.4 14.7 0 17.2-2.4-2.5-2.4-14.7 0-17.2z"/></svg>'};
+  const IKON_PER_ALAMAT = {'/':'home','/anime':'tv','/movies':'film','/bookmark':'bookmark','#surprise':'dice','/member':'user'};
+  function ikonHtml(item) {
+    const kustom = String(item && item.icon || '').trim();
+    if (kustom && /^[a-z_]+$/.test(kustom) && SVG_IKON[kustom]) return '<span class="nav-ico" aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-3px;width:16px;height:16px;flex-shrink:0">' + SVG_IKON[kustom] + '</span>';
+    const nama = IKON_PER_ALAMAT[String(item && item.url || '')] || '';
+    if (nama && SVG_IKON[nama]) return '<span class="nav-ico" aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-3px;width:16px;height:16px;flex-shrink:0">' + SVG_IKON[nama] + '</span>';
+    if (kustom) return '<span class="nav-ico" aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-3px;width:16px;height:16px;flex-shrink:0">' + kustom.replace(/[<>&]/g, '') + '</span>';
+    const fallback = IKON_PER_ALAMAT[String(item && item.url || '')] || '';
+    if (fallback && SVG_IKON[fallback]) return '<span class="nav-ico" aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-3px;width:16px;height:16px;flex-shrink:0">' + SVG_IKON[fallback] + '</span>';
+    return '<span class="nav-ico" aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-3px;width:16px;height:16px;flex-shrink:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/></svg></span>';
+  }
 
   function syncThemeLayoutControl() {
     const layout = $('theme-layout');
@@ -143,7 +155,7 @@
       if (page === 'login') { window.location.replace('/admin/dashboard'); return; }
       setPageReady();
       await loadSettings().catch(error => console.warn('[AnimeStream admin settings]', error));
-      if (page === 'dashboard') renderStatus(status);
+      if (page === 'dashboard') { renderStatus(status); renderNavMenuDashboard(); }
       if (page === 'sync') { renderStatus(status); await loadSyncJobs(); }
       if (page === 'background') { await loadSyncJobs(); }
       if (page === 'series') loadSeries();
@@ -351,10 +363,38 @@
           <label>Nama Menu<input type="text" maxlength="40" data-nav-field="label" data-nav-index="${index}" value="${esc(item.label || '')}" placeholder="Contoh: Home"></label>
           <label>Jenis Menu<select data-nav-field="action" data-nav-index="${index}"><option value="link" ${item.action !== 'surprise' ? 'selected' : ''}>Tautan halaman</option><option value="surprise" ${item.action === 'surprise' ? 'selected' : ''}>Surprise Me! (Acak anime)</option></select></label>
           <label class="wide">URL Tujuan<input type="text" maxlength="300" data-nav-field="url" data-nav-index="${index}" value="${esc(item.action === 'surprise' ? '' : (item.url || ''))}" placeholder="/anime atau https://domain.com" ${item.action === 'surprise' ? 'disabled' : ''}></label>
+          <label>Ikon Menu<input type="text" maxlength="8" data-nav-field="icon" data-nav-index="${index}" value="${esc(item.icon || '')}" placeholder="home, tv, film..."><small class="form-note" style="display:block;font-size:10px;opacity:.7;margin-top:2px">Pilihan: home, tv, film, bookmark, dice, user, info, globe. Kosongkan = ikon bawaan.</small></label>
           <label class="nav-menu-check"><input type="checkbox" data-nav-field="enabled" data-nav-index="${index}" ${item.enabled !== false ? 'checked' : ''}> Tampilkan menu</label>
           <label class="nav-menu-check"><input type="checkbox" data-nav-field="open_new_tab" data-nav-index="${index}" ${item.open_new_tab === true ? 'checked' : ''} ${item.action === 'surprise' ? 'disabled' : ''}> Buka di tab baru</label>
         </div>
       </article>`).join('');
+  }
+
+  function renderNavMenuDashboard() {
+    const holder = $('nav-menu-dashboard');
+    if (!holder) return;
+    const items = Array.isArray(navMenuDraft) ? navMenuDraft : [];
+    let html = '';
+    if (items.length) {
+      html = '<div class="nav-menu-dash-list">' + items.map((item, i) => {
+        const disabled = item.enabled === false;
+        return '<div class="nav-menu-dash-item" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)">'
+          + '<div class="nav-menu-dash-icon" style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0">' + ikonHtml(item) + '</div>'
+          + '<div class="nav-menu-dash-info" style="flex:1;min-width:0"><strong style="font-size:12px;display:block;' + (disabled ? 'opacity:.5;' : '') + '">' + esc(item.label || '') + '</strong>'
+          + '<small style="font-size:10px;color:#7a8ba3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + esc(item.action === 'surprise' ? '#surprise (Acak)' : (item.url || '')) + '</small></div>'
+          + (disabled ? '<span class="status-pill running" style="font-size:9px;padding:1px 6px">Nonaktif</span>' : '')
+          + '</div>';
+      }).join('') + '</div>';
+    } else {
+      html = '<p class="muted" style="font-size:11px;color:#7a8ba3">Belum ada menu navigasi. Atur lewat menu Pengaturan.</p>';
+    }
+    html += '<div style="margin-top:10px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px">'
+      + '<p style="font-size:10px;color:#7a8ba3;margin:0 0 4px">Situs juga menambahkan menu otomatis:</p>'
+      + '<div class="nav-menu-dash-item" style="display:flex;align-items:center;gap:8px;padding:4px 0"><div class="nav-menu-dash-icon" style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0">' + ikonHtml({icon:'user'}) + '</div><div style="flex:1;min-width:0"><strong style="font-size:11px;display:block">Member area</strong><small style="font-size:9px;color:#7a8ba3;display:block">/member · otomatis</small></div></div>'
+      + '<div class="nav-menu-dash-item" style="display:flex;align-items:center;gap:8px;padding:4px 0"><div class="nav-menu-dash-icon" style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0">' + ikonHtml({icon:'info'}) + '</div><div style="flex:1;min-width:0"><strong style="font-size:11px;display:block">Info</strong><small style="font-size:9px;color:#7a8ba3;display:block">Dropdown info harga & kebijakan · otomatis</small></div></div>'
+      + '<div class="nav-menu-dash-item" style="display:flex;align-items:center;gap:8px;padding:4px 0"><div class="nav-menu-dash-icon" style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0">' + ikonHtml({icon:'globe'}) + '</div><div style="flex:1;min-width:0"><strong style="font-size:11px;display:block">Translate</strong><small style="font-size:9px;color:#7a8ba3;display:block">Pengalih bahasa Indonesia/English · otomatis</small></div></div>'
+      + '</div>';
+    holder.innerHTML = html;
   }
 
   function updateNavMenuField(event) {
@@ -815,7 +855,7 @@
 
   on('add-nav-menu-item', 'click', () => {
     if (navMenuDraft.length >= 15) { message($('nav-menu-message'), 'Maksimal 15 item menu.', 'error'); return; }
-    navMenuDraft.push({ label: 'Menu Baru', url: '/', action: 'link', enabled: true, open_new_tab: false });
+    navMenuDraft.push({ label: 'Menu Baru', url: '/', action: 'link', enabled: true, open_new_tab: false, icon: '' });
     renderNavMenuEditor();
     message($('nav-menu-message'), 'Menu baru ditambahkan. Isi nama dan URL, lalu simpan.', '');
   });
