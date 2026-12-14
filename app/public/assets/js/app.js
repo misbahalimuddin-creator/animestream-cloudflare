@@ -431,6 +431,20 @@
       wadah.appendChild(tautanMember);
     }
 
+    // Bila pengguna sudah masuk, tautan "Member area" langsung menuju halaman
+    // profilnya sendiri, bukan halaman masuk lagi. Tamu tetap ke halaman akun.
+    fetch('/api/user/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((me) => {
+        if (!me || !me.masuk || !me.username) return;
+        const tautan = wadah.querySelector('a[href="/member"], a[href="/member/"]');
+        if (tautan) {
+          tautan.href = '/user/' + encodeURIComponent(me.username);
+          tautan.title = 'Buka halaman profilmu';
+        }
+      })
+      .catch(() => {});
+
     wadah.appendChild(kotak);
 
     const tombol = kotak.querySelector('.info-menu-toggle');
