@@ -64,8 +64,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npm run deploy
 
+      # Ditaruh SESUDAH deploy supaya kode selalu terpublikasi lebih dulu, dan
+      # dibuat tidak menggagalkan alur: Cloudflare kadang menolak perubahan
+      # rahasia tepat setelah versi baru dipublikasikan ("Worker versions and
+      # secrets together"). Bila itu terjadi, rahasia lama yang tetap dipakai —
+      # login admin tidak terpengaruh — jadi kegagalan di sini tidak seharusnya
+      # menandai deploy sebagai gagal.
       - name: Kirim secret admin ke Worker
         working-directory: app
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -95,6 +102,15 @@ jobs:
             echo "::warning::ADMIN_SESSION_SECRET belum diatur. Login admin akan gagal dengan pesan 'minimal 16 karakter' bila kata sandi admin juga kurang dari 16 karakter."
           fi
 
-          npx wrangler secret bulk < /tmp/secret.json
+          for percobaan in 1 2 3; do
+            if npx wrangler secret bulk < /tmp/secret.json; then
+              rm -f /tmp/secret.json
+              echo "::notice::Secret admin sudah dikirim ke Worker."
+              exit 0
+            fi
+            echo "::warning::Pengiriman rahasia percobaan ${percobaan} gagal; menunggu 15 detik lalu mencoba lagi."
+            sleep 15
+          done
           rm -f /tmp/secret.json
-          echo "::notice::Secret admin sudah dikirim ke Worker."
+          echo "::warning::Rahasia admin belum terkirim. Rahasia lama tetap dipakai, jadi login admin tidak terpengaruh."
+          exit 0
