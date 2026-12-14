@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,follow">
-  <title>Profil Pengguna · AnimeStream</title>
+  <title>User Profile · AnimeStream</title>
   <link rel="stylesheet" href="/assets/css/topbar.css?v=1.45">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
@@ -44,7 +44,7 @@
     .catatan { font-size: 12px; color: #7d889a; margin-top: 16px; line-height: 1.6; }
     a { color: #58a6ff; }
     [hidden] { display: none !important; }
-  
+
     .rincian { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0 6px; }
     .rincian > div { background: #10141c; border: 1px solid #232a36; border-radius: 10px; padding: 10px 12px; }
     .rincian span { display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #7d889a; }
@@ -54,22 +54,20 @@
 </head>
 <body>
 
-  <!-- Header bersama dengan halaman lain: merek situs, tautan Member area,
-       dan menu Info tepat di sampingnya. -->
+  <!-- Header shared with the other standalone pages: site brand and Member area link. -->
   <header class="topbar">
     <div class="topbar-inner">
       <a class="topbar-brand" href="/">ANIME<b>STREAM</b></a>
       <nav class="topbar-aksi">
-        <a class="topbar-member" href="/member">Member area</a>
-        </div>
+        <a class="topbar-member" href="/member">Member Area</a>
       </nav>
     </div>
   </header>
 
   <div class="bungkus">
     <div class="kartu">
-      <section id="bagian-muat"><p class="muted">Memuat profil…</p></section>
-      <section id="bagian-galat" hidden><h1>Profil tidak ditemukan</h1><p class="ket" id="pesan-galat"></p></section>
+      <section id="bagian-muat"><p class="muted">Loading profile…</p></section>
+      <section id="bagian-galat" hidden><h1>Profile not found</h1><p class="ket" id="pesan-galat"></p></section>
 
       <section id="bagian-profil" hidden>
         <div class="kepala">
@@ -77,53 +75,53 @@
           <div>
             <h1 id="nama">-</h1>
             <div class="pengguna" id="pengguna">@-</div>
-            <span class="lencana biasa" id="lencana">Pengunjung</span>
+            <span class="lencana biasa" id="lencana">Visitor</span>
           </div>
         </div>
 
         <dl>
-          <dt>Status</dt><dd id="status-anggota">Pengunjung biasa</dd>
-          <dt>Bergabung</dt><dd id="bergabung">-</dd>
+          <dt>Status</dt><dd id="status-anggota">Regular visitor</dd>
+          <dt>Joined</dt><dd id="bergabung">-</dd>
           <dt id="dt-email" hidden>Email</dt><dd id="email" hidden>-</dd>
         </dl>
 
-        <!-- Rincian keanggotaan: paket, masa aktif, sisa masa aktif, harga.
-             Hanya ditampilkan kepada pemilik akun yang statusnya anggota. -->
+        <!-- Membership details: plan, duration, days remaining, price. Shown only
+             to the account owner while the membership is active. -->
         <section id="bagian-anggota" hidden>
-          <h2>Keanggotaanmu</h2>
+          <h2>Your membership</h2>
           <div class="rincian">
-            <div><span>Paket</span><b id="paket-nama">-</b></div>
-            <div><span>Masa aktif</span><b id="paket-masa">-</b></div>
-            <div><span>Sisa masa aktif <small>(hari ini tidak dihitung)</small></span><b id="paket-sisa">-</b></div>
-            <div><span>Harga</span><b id="paket-harga">-</b></div>
+            <div><span>Plan</span><b id="paket-nama">-</b></div>
+            <div><span>Duration</span><b id="paket-masa">-</b></div>
+            <div><span>Days remaining <small>(today not counted)</small></span><b id="paket-sisa">-</b></div>
+            <div><span>Price</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
-          <a href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Perpanjang — bayar harga yang sama</button></a>
+          <a href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Renew — same price</button></a>
         </section>
 
         <section id="bagian-milik" hidden>
-          <h2>Perbarui profilmu</h2>
-          <p class="ket">Email dipakai untuk notifikasi akun (misalnya saat kamu jadi anggota). Emailmu tidak ditampilkan kepada pengunjung lain.</p>
-          <label for="ubah-nama">Nama tampilan</label>
+          <h2>Update your profile</h2>
+          <p class="ket">Your email is used for account notifications (for example when your membership starts). It is never shown to other visitors.</p>
+          <label for="ubah-nama">Display name</label>
           <input id="ubah-nama" maxlength="60"/>
           <label for="ubah-email">Email</label>
-          <input id="ubah-email" type="email" maxlength="120" placeholder="nama@contoh.id"/>
-          <button id="simpan" type="button">Simpan profil</button>
+          <input id="ubah-email" type="email" maxlength="120" placeholder="name@example.com"/>
+          <button id="simpan" type="button">Save profile</button>
           <div class="pesan" id="pesan" aria-live="polite"></div>
 
-          <h2>Kode akses</h2>
-          <p class="ket">Punya kode akses dari pembelian? Masukkan di sini untuk mengaktifkan status bebas iklan pada akun ini. Satu kode hanya bisa dipakai sekali.</p>
+          <h2>Access code</h2>
+          <p class="ket">Received an access code from a purchase? Enter it here to switch on ad-free membership for this account. Each code can be used once.</p>
           <input id="kode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
                  spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="24"
                  style="text-align:center;letter-spacing:.14em;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;font-size:17px"/>
-          <button id="tombol-kode" type="button">Pakai kode akses</button>
+          <button id="tombol-kode" type="button">Redeem access code</button>
           <div class="pesan" id="pesan-kode" aria-live="polite"></div>
-          <a href="/member"><button class="kedua" type="button">Halaman akun &amp; kode akses</button></a>
+          <a href="/member"><button class="kedua" type="button">Account page &amp; access codes</button></a>
         </section>
 
         <p class="catatan">
-          <a href="/">Kembali ke situs</a>
-          <span id="tautan-masuk" hidden> · <a href="/member">Masuk ke akunmu</a></span>
+          <a href="/">Back to site</a>
+          <span id="tautan-masuk" hidden> · <a href="/member">Sign in to your account</a></span>
         </p>
       </section>
     </div>
@@ -149,26 +147,26 @@
       var lencana = $('lencana');
       if (p.member) {
         lencana.className = 'lencana anggota';
-        lencana.textContent = 'Anggota · bebas iklan';
-        $('status-anggota').textContent = 'Anggota sampai ' + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-');
+        lencana.textContent = 'Member · ad-free';
+        $('status-anggota').textContent = 'Member until ' + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-');
       } else {
         lencana.className = 'lencana biasa';
-        lencana.textContent = 'Pengunjung biasa';
-        $('status-anggota').textContent = 'Pengunjung biasa';
+        lencana.textContent = 'Regular visitor';
+        $('status-anggota').textContent = 'Regular visitor';
       }
-      $('bergabung').textContent = p.gabung ? new Date(String(p.gabung).replace(' ', 'T') + (String(p.gabung).includes('Z') ? '' : 'Z')).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+      $('bergabung').textContent = p.gabung ? new Date(String(p.gabung).replace(' ', 'T') + (String(p.gabung).includes('Z') ? '' : 'Z')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
 
-      // Rincian keanggotaan hanya untuk pemilik akun yang berstatus anggota.
+      // Membership details are visible only to the account owner who is a member.
       if (p.member && p.milik_sendiri) {
         $('bagian-anggota').hidden = false;
-        $('paket-nama').textContent = p.member_plan || (p.member_bulan ? p.member_bulan + ' Bulan' : 'Keanggotaan');
-        $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' hari' : '-';
-        $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' hari';
+        $('paket-nama').textContent = p.member_plan || (p.member_bulan ? p.member_bulan + ' months' : 'Membership');
+        $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' days' : '-';
+        $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' days';
         $('paket-harga').textContent = Number(p.member_harga || 0) > 0
-          ? 'Rp' + Number(p.member_harga).toLocaleString('id-ID') : 'belum ditetapkan';
-        $('paket-catatan').textContent = 'Masa aktif berakhir '
-          + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
-          + '. Memperpanjang dengan harga yang sama akan menambah masa aktif — sisa yang masih berjalan tetap dihitung, tidak hangus.';
+          ? 'Rp' + Number(p.member_harga).toLocaleString('id-ID') : 'not set';
+        $('paket-catatan').textContent = 'Membership ends '
+          + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-')
+          + '. Renewing at the same price adds to your membership — the time you have left is kept, not lost.';
       } else {
         $('bagian-anggota').hidden = true;
       }
@@ -177,7 +175,7 @@
         $('bagian-milik').hidden = false;
         $('dt-email').hidden = false;
         $('email').hidden = false;
-        $('email').textContent = p.email || 'belum diisi';
+        $('email').textContent = p.email || 'not set';
         $('ubah-nama').value = p.display_name || p.username;
         $('ubah-email').value = p.email || '';
       } else {
@@ -192,17 +190,17 @@
       $('pesan-galat').textContent = teks;
     }
 
-    if (!namaDariUrl) { galat('Alamat tidak memuat nama pengguna.'); return; }
+    if (!namaDariUrl) { galat('The address does not include a username.'); return; }
 
     fetch('/api/user/profile/' + encodeURIComponent(namaDariUrl), { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (hasil) {
-        if (!hasil.ok || !hasil.d.profil) { galat((hasil.d && hasil.d.error) || 'Profil tidak ditemukan.'); return; }
+        if (!hasil.ok || !hasil.d.profil) { galat((hasil.d && hasil.d.error) || 'Profile not found.'); return; }
         tampilkan(hasil.d.profil);
       })
-      .catch(function () { galat('Gagal menghubungi server.'); });
+      .catch(function () { galat('Could not reach the server.'); });
 
-    // Kode akses: hanya untuk pemilik akun, dan hanya muncul setelah masuk.
+    // Access code: only for the account owner, and only after signing in.
     (function () {
       var input = $('kode'), tombol = $('tombol-kode'), keluaran = $('pesan-kode');
       if (!input || !tombol) return;
@@ -213,26 +211,26 @@
       });
       tombol.addEventListener('click', function () {
         var nilai = input.value.trim();
-        if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) { kabar('Kode terlalu pendek. Periksa kembali.', 'galat'); return; }
-        tombol.disabled = true; kabar('Memeriksa kode…', '');
+        if (nilai.replace(/[^A-Za-z0-9]/g, '').length < 8) { kabar('The code is too short. Please check it again.', 'galat'); return; }
+        tombol.disabled = true; kabar('Checking the code…', '');
         fetch('/api/member/redeem', {
           method: 'POST', credentials: 'same-origin',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ code: nilai })
         }).then(function (r) { return r.json().catch(function () { return {}; }); })
           .then(function (d) {
-            if (d.success === false) { kabar(d.error || 'Kode tidak dapat dipakai.', 'galat'); return; }
-            kabar(d.message || 'Berhasil. Status anggota aktif.', 'ok');
+            if (d.success === false) { kabar(d.error || 'The code could not be used.', 'galat'); return; }
+            kabar(d.message || 'Done. Your membership is active.', 'ok');
             input.value = '';
             setTimeout(function () { location.reload(); }, 1600);
           })
-          .catch(function () { kabar('Gagal menghubungi server. Coba lagi.', 'galat'); })
+          .catch(function () { kabar('Could not reach the server. Please try again.', 'galat'); })
           .then(function () { tombol.disabled = false; });
       });
     })();
 
     $('simpan').addEventListener('click', function () {
-      var b = $('simpan'); b.disabled = true; tulis('Menyimpan…');
+      var b = $('simpan'); b.disabled = true; tulis('Saving…');
       fetch('/api/user/profile', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
@@ -240,20 +238,20 @@
       })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (hasil) {
-          if (!hasil.ok || hasil.d.success === false) { tulis(hasil.d.error || 'Gagal menyimpan.', 'galat'); return; }
-          tulis(hasil.d.message || 'Profil disimpan.', 'ok');
+          if (!hasil.ok || hasil.d.success === false) { tulis(hasil.d.error || 'Could not save.', 'galat'); return; }
+          tulis(hasil.d.message || 'Profile saved.', 'ok');
           $('nama').textContent = hasil.d.display_name || '';
-          $('email').textContent = hasil.d.email || 'belum diisi';
+          $('email').textContent = hasil.d.email || 'not set';
         })
-        .catch(function () { tulis('Gagal menghubungi server.', 'galat'); })
+        .catch(function () { tulis('Could not reach the server.', 'galat'); })
         .then(function () { b.disabled = false; });
     });
 
-    // Pesan hasil pembayaran PayPal: halaman ini tempat pendaratannya.
+    // PayPal payment result: this page is where the payer lands.
     var bayar = new URLSearchParams(location.search).get('bayar');
-    if (bayar === 'sukses') tulis('Pembayaran PayPal berhasil. Masa aktif keanggotaanmu sudah ditambahkan — lihat rinciannya di atas.', 'ok');
-    else if (bayar === 'gagal') tulis('Pembayaran PayPal belum berhasil. Belum ada yang ditagihkan.', 'galat');
-    else if (bayar === 'menunggu') tulis('Pembayaran PayPal belum selesai. Tunggu sebentar, lalu muat ulang halaman ini.', '');
+    if (bayar === 'sukses') tulis('PayPal payment received. Your membership has been extended — see the details above.', 'ok');
+    else if (bayar === 'gagal') tulis('The PayPal payment did not go through. Nothing was charged.', 'galat');
+    else if (bayar === 'menunggu') tulis('The PayPal payment is not finished yet. Wait a moment, then reload this page.', '');
   })();
   </script>
   <script src="/assets/js/topbar.js?v=1.53" defer></script>
