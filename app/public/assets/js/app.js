@@ -902,7 +902,11 @@
     const nextControl = next
       ? `<a class="episode-nav-button episode-nav-next" href="/episode/${encodeURIComponent(next.slug)}" data-link>Next ›</a>`
       : '<span class="episode-nav-button episode-nav-next is-disabled" aria-disabled="true">Next ›</span>';
-    return t('t_previouscontrol_semua_episode_nextcontrol');
+    // Markup navigasi ada di kamus bahasa (agar ikut dua bahasa), tetapi penandanya
+    // harus diisi di sini — tanpa ini, ${previousControl}/${nextControl} tampil mentah.
+    return t('t_previouscontrol_semua_episode_nextcontrol')
+      .split('${previousControl}').join(previousControl)
+      .split('${nextControl}').join(nextControl);
   }
 
   function renderWatch(data) {
