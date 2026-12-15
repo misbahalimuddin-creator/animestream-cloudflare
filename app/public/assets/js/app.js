@@ -92,12 +92,25 @@
     } catch { /* use the direct URL if it is valid but not proxy-supported */ }
     return '';
   };
+  // Poster tersimpan memakai domain utama, yang DNS-nya bisa belum aktif. Untuk berkas yang
+  // dilayani situs ini (/media/), pakai alamat asal halaman supaya gambarnya termuat.
+  const mediaUrl = value => {
+    const s = String(value || '');
+    if (!s) return s;
+    try {
+      const u = new URL(s, location.origin);
+      if (u.pathname.startsWith('/media/') && u.hostname !== location.hostname) {
+        return location.origin + u.pathname + u.search;
+      }
+    } catch (e) { /* biarkan apa adanya */ }
+    return s;
+  };
   const poster = value => {
-    const safe = urlSafe(value);
+    const safe = urlSafe(mediaUrl(value));
     return imageProxy(safe) || safe || FALLBACK_POSTER;
   };
   const imageTag = (value, alt, className = '') => {
-    const safe = urlSafe(value);
+    const safe = urlSafe(mediaUrl(value));
     const proxy = imageProxy(safe);
     const source = proxy || safe || FALLBACK_POSTER;
     const fallback = safe && proxy ? safe : FALLBACK_POSTER;
@@ -700,10 +713,10 @@
         ${item.poster_url || item.image_url ? `<img class="hero-slide-poster" src="${esc(cardImage)}" alt="Poster ${esc(item.title)}" loading="${index === 0 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/assets/images/no-poster.png'">` : ''}
       </article>`;
     }).join('');
-    const dots = slides.map((_, index) => t('t_')).join('');
+    const dots = slides.map((_, index) => `<button type="button" class="hero-slider-dot${index === 0 ? ' active' : ''}" data-hero-dot="${index}" aria-label="Buka slide ${index + 1}" aria-current="${index === 0 ? 'true' : 'false'}"></button>`).join('');
     return `<section class="hero-slider" data-hero-slider data-autoplay="${data.home_slider_autoplay !== false ? '1' : '0'}" data-interval="${Math.min(20, Math.max(3, Number(data.home_slider_interval) || 6))}" aria-roledescription="carousel" aria-label="Featured anime">
       <div class="hero-slider-stage">${slideHtml}</div>
-      ${slides.length > 1 ? t('t_dots_01_string_slides_length_padstart_2_0') : ''}
+      ${slides.length > 1 ? `<button type="button" class="hero-slider-arrow prev" data-hero-prev aria-label="Slide sebelumnya">‹</button><button type="button" class="hero-slider-arrow next" data-hero-next aria-label="Slide berikutnya">›</button><div class="hero-slider-footer"><div class="hero-slider-dots">${dots}</div><span class="hero-slider-counter"><b data-hero-current>01</b> / ${String(slides.length).padStart(2, '0')}</span></div>` : ''}
     </section>`;
   }
 
