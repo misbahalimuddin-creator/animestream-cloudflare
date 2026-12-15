@@ -91,6 +91,13 @@ async function buildSitemap(request, env) {
   add('/anime', '', '0.9', 'daily');
   add('/movies', '', '0.7', 'weekly');
   add('/batch', '', '0.7', 'daily');
+  // Halaman informasi & dokumen legal ikut diindeks; halaman pribadi (/member, /bookmark,
+  // /user/*) sengaja tidak, dan panel /admin dilarang lewat robots.txt.
+  add('/cara-jadi-member', '', '0.6', 'monthly');
+  add('/faq', '', '0.6', 'monthly');
+  add('/syarat-ketentuan', '', '0.5', 'yearly');
+  add('/kebijakan-refund', '', '0.5', 'yearly');
+  add('/kebijakan-privasi', '', '0.5', 'yearly');
   for (const row of (animeRows.results || [])) add(`/anime/${encodeURIComponent(row.slug)}`, row.lastmod, '0.8', 'weekly');
   for (const row of (episodeRows.results || [])) add(`/episode/${encodeURIComponent(episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title))}`, row.updated_at, '0.6', 'monthly');
   for (const row of (batchRows.results || [])) add(`/batch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
