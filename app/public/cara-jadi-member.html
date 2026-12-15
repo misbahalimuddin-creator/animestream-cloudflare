@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.71">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.72">
 <title>Cara Jadi Member — Bebas Iklan · AnimeStream</title>
   <meta name="description" content="Cara menjadi member bebas iklan: pilih paket, lihat nominalnya, bayar, lalu aktifkan kode akses.">
-  <link rel="stylesheet" href="/assets/css/info.css?v=1.71">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.72">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -179,7 +179,8 @@
       var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
       if (bisaPaypal) {
-        $('paypal-untuk').textContent = 'Paket ' + p.nama + ' — US$' + usdPaket(p).toFixed(2)
+        $('paypal-untuk').textContent = 'Paket ' + p.nama
+          + ' — PayPal menagih US$' + usdPaket(p).toFixed(2) + ' (harga paket ' + rupiah(p.harga) + ')'
           + (paypal.masuk ? '' : ' · kamu perlu masuk ke akun dulu');
         $('paypal-bayar').textContent = paypal.masuk ? 'Bayar dengan PayPal' : 'Masuk dulu untuk bayar otomatis';
       }
@@ -282,6 +283,6 @@
     });
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.71" defer></script>
+  <script src="/assets/js/topbar.js?v=1.72" defer></script>
 </body>
 </html>

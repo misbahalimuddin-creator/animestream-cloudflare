@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.71">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.72">
 <title>Become a Member — Ad-Free · AnimeStream</title>
   <meta name="description" content="How to become an ad-free member: pick a plan, see the amount, pay, then activate your access code.">
-  <link rel="stylesheet" href="/assets/css/info.css?v=1.71">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.72">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -146,6 +146,18 @@
 
     // Plan USD price: manual input from panel if set, otherwise
     // auto-converted from the Rupiah price using the latest exchange rate.
+    // Nama paket datang apa adanya dari database ("1 bulan"). Terjemahkan
+    // pola yang lazim supaya halaman Inggris tidak menampilkan kata Indonesia.
+    function namaPaket(p) {
+      var n = String((p && p.nama) || '');
+      var satuan = [['bulan', 'month'], ['hari', 'day'], ['tahun', 'year']];
+      for (var i = 0; i < satuan.length; i++) {
+        var m = n.match(new RegExp('^\\s*(\\d+)\\s*' + satuan[i][0] + '\\s*$', 'i'));
+        if (m) return Number(m[1]) + ' ' + satuan[i][1] + (Number(m[1]) === 1 ? '' : 's');
+      }
+      return n;
+    }
+
     function usdPaket(p) {
       return Number(p.usd || 0) || Number((paypal.paket || {})[Number(p.bulan)] || 0);
     }
@@ -159,7 +171,7 @@
           : (p.bulan === 1 ? 'per month' : (p.hari ? 'valid for ' + p.hari + ' days' : ''));
         return '<div class="paket' + (i === dipilih ? ' terpilih' : '') + '" data-paket="' + i + '" role="button" tabindex="0">'
           + (i === termurah && paket.length > 1 ? '<span class="hemat">Best value</span>' : '')
-          + '<span class="nama">' + esc(p.nama) + '</span>'
+          + '<span class="nama">' + esc(namaPaket(p)) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
           + (usdPaket(p) > 0 ? '<span class="perbulan">PayPal: US$' + usdPaket(p).toFixed(2) + '</span>' : '')
@@ -174,12 +186,13 @@
       $('tagihan').hidden = false;
       $('petunjuk-pilih').hidden = true;
       $('tagihan-nilai').textContent = rupiah(p.harga);
-      $('tagihan-untuk').textContent = 'Plan ' + p.nama + (p.bulan ? ' · valid for ' + p.bulan + ' months' : '');
+      $('tagihan-untuk').textContent = 'Plan ' + namaPaket(p) + (p.bulan ? ' · valid for ' + p.bulan + ' months' : '');
       // PayPal route only available for plans with a USD price.
       var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
       if (bisaPaypal) {
-        $('paypal-untuk').textContent = 'Plan ' + p.nama + ' — US$' + usdPaket(p).toFixed(2)
+        $('paypal-untuk').textContent = 'Plan ' + namaPaket(p)
+          + ' — PayPal charges US$' + usdPaket(p).toFixed(2) + ' (plan price ' + rupiah(p.harga) + ')'
           + (paypal.masuk ? '' : ' · you need to log in first');
         $('paypal-bayar').textContent = paypal.masuk ? 'Pay with PayPal' : 'Log in first to pay automatically';
       }
@@ -282,6 +295,6 @@
     });
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.71" defer></script>
+  <script src="/assets/js/topbar.js?v=1.72" defer></script>
 </body>
 </html>
