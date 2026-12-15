@@ -368,7 +368,6 @@ img,video,iframe,canvas,svg{max-width:100%}
 /* ---- Pemutar poster-plus-klik ---------------------------------------------- */
 .lite-player { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #05070c; overflow: hidden; border-radius: 12px; }
 .lite-player-tombol { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; background: #05070c; display: block; }
-.lite-player-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
 .lite-player-lapisan { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,12,.2) 0%, rgba(5,7,12,.5) 55%, rgba(5,7,12,.9) 100%); }
 .lite-player-putar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; line-height: 1; color: #07111f; background: #58a6ff; box-shadow: 0 10px 30px rgba(0,0,0,.45); transition: transform .15s ease; }
 .lite-player-tombol:hover .lite-player-putar, .lite-player-tombol:focus-visible .lite-player-putar { transform: translate(-50%, -50%) scale(1.07); }

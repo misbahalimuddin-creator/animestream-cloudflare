@@ -406,8 +406,7 @@
     const tujuan = jenis === 'youtube' ? yt : sumber;
     const sampul = urlSafe(poster) || '';
     return `<div class="lite-player${rasio ? ` is-${rasio}` : ''}" data-lite-player data-jenis="${jenis}" data-src="${esc(tujuan)}"${sampul ? ` data-poster="${esc(sampul)}"` : ''}>
-      <button class="lite-player-tombol" type="button" aria-label=t('t_putar_esc_title_video')>
-        ${sampul ? `<img class="lite-player-poster" src="${esc(sampul)}" alt="" loading="lazy"/>` : ''}
+      <button class="lite-player-tombol" type="button" aria-label="${t('t_putar_esc_title_video')}">
         <span class="lite-player-lapisan"></span>
         <span class="lite-player-putar" aria-hidden="true">▶</span>
         <span class="lite-player-ket">${label ? `<small>${esc(label)}</small>` : ''}<strong>${esc(title || '')}</strong></span>
