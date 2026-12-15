@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.73">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.74">
 <title>Become a Member — Ad-Free · AnimeStream</title>
   <meta name="description" content="How to become an ad-free member: pick a plan, see the amount, pay, then activate your access code.">
   <link rel="stylesheet" href="/assets/css/info.css?v=1.72">
@@ -186,7 +186,7 @@
       $('tagihan').hidden = false;
       $('petunjuk-pilih').hidden = true;
       $('tagihan-nilai').textContent = rupiah(p.harga);
-      $('tagihan-untuk').textContent = 'Plan ' + namaPaket(p) + (p.bulan ? ' · valid for ' + p.bulan + ' months' : '');
+      $('tagihan-untuk').textContent = 'Plan ' + namaPaket(p) + (p.bulan ? ' · valid for ' + p.bulan + (p.bulan === 1 ? ' month' : ' months') : '');
       // PayPal route only available for plans with a USD price.
       var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
@@ -295,6 +295,6 @@
     });
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.73" defer></script>
+  <script src="/assets/js/topbar.js?v=1.74" defer></script>
 </body>
 </html>
