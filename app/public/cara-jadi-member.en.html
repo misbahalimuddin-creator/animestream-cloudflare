@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.72">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.73">
 <title>Become a Member — Ad-Free · AnimeStream</title>
   <meta name="description" content="How to become an ad-free member: pick a plan, see the amount, pay, then activate your access code.">
   <link rel="stylesheet" href="/assets/css/info.css?v=1.72">
@@ -174,7 +174,7 @@
           + '<span class="nama">' + esc(namaPaket(p)) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
-          + (usdPaket(p) > 0 ? '<span class="perbulan">PayPal: US$' + usdPaket(p).toFixed(2) + '</span>' : '')
+          + (usdPaket(p) > 0 ? '<span class="perbulan">PayPal charges US$' + usdPaket(p).toFixed(2) + ' · price ' + rupiah(p.harga) + '</span>' : '')
           + '<button class="pilih" type="button">' + (i === dipilih ? '✓ Selected' : 'Select this plan') + '</button>'
           + '</div>';
       }).join('');
@@ -295,6 +295,6 @@
     });
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.72" defer></script>
+  <script src="/assets/js/topbar.js?v=1.73" defer></script>
 </body>
 </html>
