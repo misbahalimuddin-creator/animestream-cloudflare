@@ -118,11 +118,14 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .ad-slot-inner{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .ad-slot-inner img,.ad-slot-inner iframe{max-width:100%;height:auto}
 .ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 15px}
-/* Iklan header: gambar mengisi penuh lebar kolom (permintaan pemilik situs untuk desktop),
-   tinggi mengikuti rasio aslinya. Hanya gambar — iframe iklan kode tidak disentuh supaya
-   tata letak jaringan iklannya tidak tergeser. */
-.ad-slot-header img{width:100%!important;height:auto!important}
-.ad-slot-header .ad-item{max-width:100%}
+/* Iklan mengisi penuh lebar kolomnya untuk semua posisi tampilan — header, topf, tople,
+   reader1, reader2 — dengan tinggi mengikuti rasio aslinya. Posisi mengambang (float*)
+   dan overlay pemutar sengaja TIDAK ikut: keduanya mengikuti ukuran kreatifnya sendiri.
+   Hanya gambar; iframe iklan kode dibiarkan murni supaya tata letak jaringan tidak tergeser. */
+.ad-slot-header img,
+.ad-slot-inline img{width:100%!important;height:auto!important}
+.ad-slot-header .ad-item,
+.ad-slot-inline .ad-item{max-width:100%}
 .ad-home-hot,.ad-home-latest,.ad-reader-top,.ad-reader-bottom{padding:0 1px}
 .ad-player-overlay{position:absolute;z-index:30;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:20px;color:#fff}
 .ad-player-overlay:empty{display:none}
