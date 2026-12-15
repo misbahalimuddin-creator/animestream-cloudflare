@@ -448,7 +448,7 @@
       }
     } catch (e) { /* biarkan apa adanya bila URL tidak dapat diurai */ }
     return `<div class="${kelas}">
-      <iframe class="lite-player-iframe" src="${esc(tujuanAkhir)}" title="${esc(title || t('t_putar_esc_title_video'))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" loading="eager"></iframe>
+      <iframe class="lite-player-iframe" src="${esc(tujuanAkhir)}" title="${esc(title || (bahasaAktif() === 'id' ? 'Putar video' : 'Play video'))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" loading="eager"></iframe>
     </div>`;
   }
 
@@ -800,7 +800,11 @@
   }
 
   function renderAnimeList(data, title, subtitle = '') {
-    main.innerHTML = pageTitle(title, t('t_data_total_0_judul_ditemukan_subtitle')) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
+    // Penanda ${...} diisi manual: t() mengembalikan teks apa adanya.
+    const subjudulJumlah = t('t_data_total_0_judul_ditemukan_subtitle')
+      .split('${data.total || 0}').join(String(data.total || 0))
+      .split('${subtitle}').join(subtitle);
+    main.innerHTML = pageTitle(title, subjudulJumlah) + `<div class="section-box"><div class="section-body">${cards(data.items || [], 'anime')}</div></div>`;
     setPageSeo(`${title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${data.total || 0} ${t('t_judul_anime')} ${subtitle}`);
   }
 
