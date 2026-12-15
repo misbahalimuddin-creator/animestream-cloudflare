@@ -1697,6 +1697,7 @@ function mapEpisode(row) {
     anime_title: row.anime_title || '',
     slug: episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title),
     poster_url: row.poster_url || '',
+    anime_poster_url: row.anime_poster_url || '',
     created_at: row.created_at || '',
     updated_at: row.updated_at || ''
   };
@@ -2817,7 +2818,7 @@ async function handleApi(request, env, ctx) {
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/watch/'.length));
-    const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
+    const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
     if (!row) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
     const siblings = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
