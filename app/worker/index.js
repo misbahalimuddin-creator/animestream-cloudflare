@@ -2185,8 +2185,15 @@ async function handleApi(request, env, ctx) {
         })
       });
     } catch (error) {
-      console.error('[paypal order]', error?.message || error);
-      return json({ success: false, error: `PayPal menolak pembuatan pesanan: ${error.message}` }, 502);
+      const rincian = [error.paypal_issue, error.paypal_debug_id ? `debug_id ${error.paypal_debug_id}` : '']
+        .filter(Boolean).join(' \u00b7 ');
+      console.error('[paypal order]', error?.message || error, rincian);
+      return json({
+        success: false,
+        error: `PayPal menolak pembuatan pesanan: ${error.message}` + (rincian ? ` (${rincian})` : ''),
+        issue: error.paypal_issue || '',
+        debug_id: error.paypal_debug_id || ''
+      }, 502);
     }
     const setuju = tautanSetujuiPaypal(pesanan);
     if (!pesanan?.id || !setuju) return json({ success: false, error: 'PayPal tidak mengembalikan tautan pembayaran.' }, 502);
@@ -4026,10 +4033,15 @@ async function paypalFetch(cfg, jalur, opsi = {}) {
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    const pesan = (data && data.details && data.details[0] && data.details[0].description) || data.message
+    const rinci = (data && data.details && data.details[0]) || {};
+    const pesan = rinci.description || data.message
       || `Permintaan PayPal gagal (${resp.status}).`;
     const galat = new Error(pesan);
     galat.status = resp.status;
+    // Kode masalah dan debug_id dari PayPal ikut dibawa: itulah yang diminta
+    // dukungan PayPal saat pemilik mengajukan keluhan soal akunnya.
+    galat.paypal_issue = String(rinci.issue || '');
+    galat.paypal_debug_id = String(data.debug_id || '');
     throw galat;
   }
   return data;
