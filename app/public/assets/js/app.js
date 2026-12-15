@@ -415,8 +415,20 @@
         <video class="lite-player-video" controls playsinline preload="auto"${sampul ? ` poster="${esc(sampul)}"` : ''}><source src="${esc(tujuan)}"/></video>
       </div>`;
     }
+    // Halaman preview aplikasi drive menerima parameter poster; sertakan poster seri
+    // supaya pemutar yang di-iframe menampilkan gambar sesuai judul anime, bukan poster
+    // global milik aplikasi drive. Hanya untuk host drive kami, dan hanya bila adresnya
+    // memang adres pemutaran berkas (?id=...).
+    let tujuanAkhir = tujuan;
+    try {
+      const u = new URL(tujuan, location.origin);
+      if (/(^|\.)drive\.animekuid\.com$/i.test(u.hostname) && u.searchParams.has('id') && sampul) {
+        u.searchParams.set('poster', sampul);
+        tujuanAkhir = u.toString();
+      }
+    } catch (e) { /* biarkan apa adanya bila URL tidak dapat diurai */ }
     return `<div class="${kelas}">
-      <iframe class="lite-player-iframe" src="${esc(tujuan)}" title="${esc(title || t('t_putar_esc_title_video'))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" loading="eager"></iframe>
+      <iframe class="lite-player-iframe" src="${esc(tujuanAkhir)}" title="${esc(title || t('t_putar_esc_title_video'))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" loading="eager"></iframe>
     </div>`;
   }
 
