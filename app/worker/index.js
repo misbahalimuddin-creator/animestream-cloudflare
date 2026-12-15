@@ -2097,7 +2097,7 @@ async function handleApi(request, env, ctx) {
         // Padanan dolar dihitung di server dengan kurs & pembulatan yang sama
         // seperti saat menagih PayPal, supaya angka di halaman tidak berbeda.
         member_harga_usd: milikSendiri && Number(u.member_harga || 0) > 0
-          ? hargaUsdPaket({ harga: Number(u.member_harga || 0) }, await kursUsdIdr(env)).usd
+          ? await padananDolarHarga(env, Number(u.member_harga || 0))
           : 0,
         member_bulan: milikSendiri ? Number(u.member_months || 0) : 0,
         member_total_hari: milikSendiri ? Math.max(0, Number(u.member_months || 0)) * 30 : 0,
@@ -4100,6 +4100,17 @@ async function lunasiPembayaranPaypal(env, orderId, ringkas) {
 const KURS_SIMPAN_KEY = 'kurs_usd_idr_json';
 const KURS_UMUR_MS = 6 * 60 * 60 * 1000; // 6 jam
 const KURS_CADANGAN = 19000;             // hanya bila semua sumber gagal dan belum ada simpanan
+
+// Padanan dolar untuk harga keanggotaan. Kegagalan mengambil kurs TIDAK boleh
+// menggagalkan halaman profil — kalau gagal, halaman cukup menampilkan harga rupiah.
+async function padananDolarHarga(env, rupiah) {
+  try {
+    const kurs = await kursUsdIdr(env);
+    return hargaUsdPaket({ harga: rupiah }, kurs).usd;
+  } catch {
+    return 0;
+  }
+}
 
 async function kursUsdIdr(env, { paksa = false } = {}) {
   const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
