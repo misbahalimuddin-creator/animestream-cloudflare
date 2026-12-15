@@ -398,6 +398,10 @@
     return 'semat';
   }
 
+  // Pemutar dimuat sejak halaman dibuka, bukan lagi sesudah tombol ditekan.
+  // Permintaan pemilik situs: klik play harus langsung memutar tanpa jeda memuat,
+  // jadi tidak ada lagi sampul dan tombol perantara. Konsekuensinya halaman episode
+  // kini memuat pemutar pihak ketiga sejak awal (lebih berat dari pola sebelumnya).
   function litePlayerHtml({ src, poster = '', title = '', label = '', rasio = '' }) {
     const sumber = String(src || '').trim();
     if (!sumber) return '';
@@ -405,32 +409,16 @@
     const jenis = jenisPemutar(sumber);
     const tujuan = jenis === 'youtube' ? yt : sumber;
     const sampul = urlSafe(poster) || '';
-    return `<div class="lite-player${rasio ? ` is-${rasio}` : ''}" data-lite-player data-jenis="${jenis}" data-src="${esc(tujuan)}"${sampul ? ` data-poster="${esc(sampul)}"` : ''}>
-      <button class="lite-player-tombol" type="button" aria-label="${t('t_putar_esc_title_video')}">
-        <span class="lite-player-lapisan"></span>
-        <span class="lite-player-putar" aria-hidden="true">▶</span>
-        <span class="lite-player-ket">${label ? `<small>${esc(label)}</small>` : ''}<strong>${esc(title || '')}</strong></span>
-      </button>
+    const kelas = `lite-player${rasio ? ` is-${rasio}` : ''}`;
+    if (jenis === 'berkas') {
+      return `<div class="${kelas}">
+        <video class="lite-player-video" controls playsinline preload="auto"${sampul ? ` poster="${esc(sampul)}"` : ''}><source src="${esc(tujuan)}"/></video>
+      </div>`;
+    }
+    return `<div class="${kelas}">
+      <iframe class="lite-player-iframe" src="${esc(tujuan)}" title="${esc(title || t('t_putar_esc_title_video'))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin" loading="eager"></iframe>
     </div>`;
   }
-
-  // Muat pemutar sebenarnya hanya setelah tombol ditekan.
-  document.addEventListener('click', event => {
-    const tombol = event.target.closest('.lite-player-tombol');
-    if (!tombol) return;
-    const kotak = tombol.closest('[data-lite-player]');
-    if (!kotak) return;
-    const jenis = kotak.getAttribute('data-jenis');
-    const src = kotak.getAttribute('data-src') || '';
-    const sampul = kotak.getAttribute('data-poster') || '';
-    if (!src) return;
-    if (jenis === 'berkas') {
-      kotak.innerHTML = `<video class="lite-player-video" controls autoplay playsinline preload="metadata"${sampul ? ` poster="${esc(sampul)}"` : ''}><source src="${esc(src)}"/></video>`;
-    } else {
-      kotak.innerHTML = `<iframe class="lite-player-iframe" src="${esc(src)}" title="Pemutar video" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe>`;
-    }
-    kotak.classList.add('is-playing');
-  });
 
   // Tautan halaman informasi & legal di footer. Ini halaman statis, jadi
   // Menu info (harga & kebijakan) tampil di HEADER sebagai dropdown, bukan di footer.
