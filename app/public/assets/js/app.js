@@ -423,7 +423,14 @@
     try {
       const u = new URL(tujuan, location.origin);
       if (/(^|\.)drive\.animekuid\.com$/i.test(u.hostname) && u.searchParams.has('id') && sampul) {
-        u.searchParams.set('poster', sampul);
+        // Poster disimpan dengan alamat domain utama, yang bisa belum aktif. Bila berkasnya
+        // dilayani situs ini (jalur /media/), pakai alamat asal halaman supaya gambarnya termuat.
+        let posterKirim = sampul;
+        try {
+          const pu = new URL(sampul, location.origin);
+          if (pu.pathname.startsWith('/media/')) posterKirim = location.origin + pu.pathname + pu.search;
+        } catch (e2) { /* biarkan apa adanya */ }
+        u.searchParams.set('poster', posterKirim);
         tujuanAkhir = u.toString();
       }
     } catch (e) { /* biarkan apa adanya bila URL tidak dapat diurai */ }
