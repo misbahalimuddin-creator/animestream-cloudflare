@@ -360,13 +360,21 @@
     document.querySelectorAll('[data-ad-slot]').forEach(node => {
       const injected = injectAd(node, node.dataset.adSlot, 'ad-slot-inline');
       if (node.dataset.adSlot === 'overplay' && injected) {
+        // Bungkus kreatif dengan wadah berposisi relatif, supaya tombol tutup duduk
+        // di pojok kreatifnya sendiri, bukan di pojok layar. Wadah ini juga menjaga
+        // tombol tetap hidup walau skrip iklan mengganti isi wadahnya.
+        const wrap = document.createElement('div');
+        wrap.className = 'ad-overlay-card';
+        const inner = node.querySelector('.ad-slot-inner');
+        if (inner) wrap.appendChild(inner);
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'ad-close-inline';
         close.setAttribute('aria-label', t('t_tutup_overlay_iklan'));
         close.textContent = '×';
         close.addEventListener('click', () => { node.hidden = true; });
-        node.appendChild(close);
+        wrap.appendChild(close);
+        node.appendChild(wrap);
       }
     });
   }

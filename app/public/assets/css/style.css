@@ -122,19 +122,22 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .ad-player-overlay{position:absolute;z-index:30;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:20px;color:#fff}
 .ad-player-overlay:empty{display:none}
 .ad-player-overlay .ad-slot-inner{max-width:min(95%,720px);max-height:90%;overflow:auto}
+.ad-overlay-card{position:relative;display:inline-block;max-width:min(95%,720px);max-height:90%}
+.ad-overlay-card .ad-close-inline{position:absolute;z-index:40;top:5px;right:5px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:2px solid #fff;border-radius:50%;background:#151515;color:#fff;font:700 26px/1 Arial,sans-serif;line-height:1;cursor:pointer;box-shadow:0 2px 8px #000b}
+.ad-overlay-card .ad-close-inline:hover,.ad-overlay-card .ad-close-inline:focus-visible{background:#d62828;outline:2px solid #fff;outline-offset:1px}
 .ad-close-inline,.ad-close{position:absolute;z-index:40;top:6px;right:6px;border:0;border-radius:3px;width:28px;height:28px;background:rgba(0,0,0,.75);color:#fff;font-size:22px;line-height:1;cursor:pointer}
 #ads-floating-layer{position:relative;z-index:9990}
 .ad-floating{position:fixed;z-index:9990;max-width:min(320px,28vw);max-height:70vh;overflow:visible;background:transparent;padding:0;color:#fff}
-.ad-floating-card{position:relative;box-sizing:border-box;max-width:100%;max-height:70vh;overflow:auto;background:rgba(0,0,0,.78);padding:40px 8px 8px;color:#fff;box-shadow:0 4px 22px #0007}
-.ad-floating-content{position:relative;z-index:1;max-width:100%;max-height:calc(70vh - 48px);overflow:auto}
+.ad-floating-card{position:relative;box-sizing:border-box;max-width:100%;max-height:70vh;overflow:auto;background:transparent;padding:0;color:#fff;box-shadow:0 4px 22px #0007}
+.ad-floating-content{position:relative;z-index:1;max-width:100%;max-height:70vh;overflow:auto}
 .ad-floating .ad-close{position:absolute!important;display:flex!important;align-items:center!important;justify-content:center!important;top:5px!important;right:5px!important;z-index:2147483647!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;margin:0!important;border:2px solid #fff!important;border-radius:50%!important;background:#151515!important;color:#fff!important;font:700 26px/1 Arial,sans-serif!important;text-align:center!important;text-decoration:none!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;pointer-events:auto!important;box-shadow:0 2px 8px #000b!important}
 .ad-floating .ad-close:hover,.ad-floating .ad-close:focus-visible{background:#d62828!important;outline:2px solid #fff!important;outline-offset:1px!important}
 .ad-floating .ad-slot-inner{max-width:100%;overflow:auto}
 .ad-floating img,.ad-floating iframe{max-width:100%}
 .ad-float-center{inset:0;max-width:none;max-height:none;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.66);padding:24px;overflow:auto}
-.ad-float-center .ad-floating-card{width:max-content;max-width:min(94vw,600px);max-height:85vh;padding:44px 8px 8px;background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.35);border-radius:6px}
-.ad-float-center .ad-floating-content{max-width:min(94vw,580px);max-height:calc(85vh - 52px);overflow:auto}
-.ad-float-center .ad-slot-inner{max-width:min(94vw,580px);max-height:calc(85vh - 52px)}
+.ad-float-center .ad-floating-card{width:max-content;max-width:min(94vw,600px);max-height:85vh;padding:0;background:transparent;border:0;border-radius:0}
+.ad-float-center .ad-floating-content{max-width:min(94vw,580px);max-height:85vh;overflow:auto}
+.ad-float-center .ad-slot-inner{max-width:min(94vw,580px);max-height:85vh}
 .ad-float-top{top:0;left:50%;transform:translateX(-50%);max-width:min(100vw,970px);width:max-content}
 .ad-float-left{left:0;top:90px}
 .ad-float-right{right:0;top:90px}
