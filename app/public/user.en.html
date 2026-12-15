@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,follow">
   <title>User Profile · AnimeStream</title>
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.74">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.75">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; }
@@ -159,11 +159,14 @@
       // Membership details are visible only to the account owner who is a member.
       if (p.member && p.milik_sendiri) {
         $('bagian-anggota').hidden = false;
-        $('paket-nama').textContent = p.member_plan || (p.member_bulan ? p.member_bulan + ' months' : 'Membership');
+        $('paket-nama').textContent = namaPaket(p.member_plan) || (p.member_bulan ? p.member_bulan + (p.member_bulan === 1 ? ' month' : ' months') : 'Membership');
         $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' days' : '-';
         $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' days';
         $('paket-harga').textContent = Number(p.member_harga || 0) > 0
-          ? 'Rp' + Number(p.member_harga).toLocaleString('id-ID') : 'not set';
+        ? (Number(p.member_harga_usd || 0) > 0
+            ? 'US$' + Number(p.member_harga_usd).toFixed(2) + ' \u2248 Rp' + Number(p.member_harga).toLocaleString('id-ID')
+            : 'Rp' + Number(p.member_harga).toLocaleString('id-ID'))
+        : 'not set';
         $('paket-catatan').textContent = 'Membership ends '
           + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-')
           + '. Renewing at the same price adds to your membership — the time you have left is kept, not lost.';
@@ -249,11 +252,22 @@
 
     // PayPal payment result: this page is where the payer lands.
     var bayar = new URLSearchParams(location.search).get('bayar');
+    // Nama paket dari database ("1 bulan") diterjemahkan saat dirender.
+    function namaPaket(nama) {
+      var n = String(nama || '');
+      var satuan = [['bulan', 'month'], ['hari', 'day'], ['tahun', 'year']];
+      for (var i = 0; i < satuan.length; i++) {
+        var m = n.match(new RegExp('^\\s*(\\d+)\\s*' + satuan[i][0] + '\\s*$', 'i'));
+        if (m) return Number(m[1]) + ' ' + satuan[i][1] + (Number(m[1]) === 1 ? '' : 's');
+      }
+      return n;
+    }
+
     if (bayar === 'sukses') tulis('PayPal payment received. Your membership has been extended — see the details above.', 'ok');
     else if (bayar === 'gagal') tulis('The PayPal payment did not go through. Nothing was charged.', 'galat');
     else if (bayar === 'menunggu') tulis('The PayPal payment is not finished yet. Wait a moment, then reload this page.', '');
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.74" defer></script>
+  <script src="/assets/js/topbar.js?v=1.75" defer></script>
 </body>
 </html>

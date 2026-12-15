@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,follow">
   <title>Profil Pengguna · AnimeStream</title>
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.74">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.75">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; }
@@ -165,7 +165,10 @@
         $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' hari' : '-';
         $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' hari';
         $('paket-harga').textContent = Number(p.member_harga || 0) > 0
-          ? 'Rp' + Number(p.member_harga).toLocaleString('id-ID') : 'belum ditetapkan';
+        ? (Number(p.member_harga_usd || 0) > 0
+            ? 'US$' + Number(p.member_harga_usd).toFixed(2) + ' \u2248 Rp' + Number(p.member_harga).toLocaleString('id-ID')
+            : 'Rp' + Number(p.member_harga).toLocaleString('id-ID'))
+        : 'belum diatur';
         $('paket-catatan').textContent = 'Masa aktif berakhir '
           + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
           + '. Memperpanjang dengan harga yang sama akan menambah masa aktif — sisa yang masih berjalan tetap dihitung, tidak hangus.';
@@ -256,6 +259,6 @@
     else if (bayar === 'menunggu') tulis('Pembayaran PayPal belum selesai. Tunggu sebentar, lalu muat ulang halaman ini.', '');
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.74" defer></script>
+  <script src="/assets/js/topbar.js?v=1.75" defer></script>
 </body>
 </html>

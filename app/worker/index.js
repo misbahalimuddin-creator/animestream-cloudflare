@@ -2094,6 +2094,11 @@ async function handleApi(request, env, ctx) {
         // adalah urusan pribadi, bukan untuk dilihat pengunjung lain.
         member_plan: milikSendiri ? (u.member_plan || '') : '',
         member_harga: milikSendiri ? Number(u.member_harga || 0) : 0,
+        // Padanan dolar dihitung di server dengan kurs & pembulatan yang sama
+        // seperti saat menagih PayPal, supaya angka di halaman tidak berbeda.
+        member_harga_usd: milikSendiri && Number(u.member_harga || 0) > 0
+          ? hargaUsdPaket({ harga: Number(u.member_harga || 0) }, await kursUsdIdr(env)).usd
+          : 0,
         member_bulan: milikSendiri ? Number(u.member_months || 0) : 0,
         member_total_hari: milikSendiri ? Math.max(0, Number(u.member_months || 0)) * 30 : 0,
         member_sisa_hari: milikSendiri ? hariTersisa(u.member_until) : 0
