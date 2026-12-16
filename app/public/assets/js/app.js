@@ -205,11 +205,17 @@
     const textLogo = logoText.toUpperCase() === 'ANIMESTREAM'
       ? '<span>ANIME</span><b>STREAM</b>'
       : (words.length > 1 ? `<span>${esc(words.slice(0, -1).join(' '))}</span><b>${esc(words[words.length - 1])}</b>` : `<span>${esc(logoText)}</span>`);
-    const html = logoUrl
-      ? `<img src="${esc(logoUrl)}" alt="${esc(logoText)}" loading="eager" referrerpolicy="no-referrer">`
+    // Logo bisa tersimpan memakai domain utama yang DNS-nya belum aktif; berkas /media/
+    // dilayani situs ini, jadi alamatnya ditulis ulang. Kalau gambarnya tetap gagal
+    // dimuat (mis. alamatnya mati), logo teks dipakai supaya logo tidak hilang.
+    const logoFinal = mediaUrl(logoUrl);
+    const html = logoFinal
+      ? `<img src="${esc(logoFinal)}" alt="${esc(logoText)}" loading="eager" referrerpolicy="no-referrer">`
       : textLogo;
     const brand = document.querySelector('.brand');
     if (brand) brand.innerHTML = html;
+    const brandImg = brand && brand.querySelector('img');
+    if (brandImg) brandImg.addEventListener('error', () => { brand.innerHTML = textLogo; }, { once: true });
     if (brand) brand.setAttribute('aria-label', `${logoText} Home`);
     document.title = `${name} - Anime Streaming`;
     const faviconUrl = urlSafe(data.site_favicon_url || '');
@@ -230,7 +236,7 @@
     const footerCopyrightName = document.querySelector('.footer-copyright-name');
     const footerYear = document.getElementById('footer-year');
     if (footerLogo) {
-      footerLogo.src = logoUrl || '/assets/images/favicon.svg';
+      footerLogo.src = mediaUrl(logoUrl) || '/assets/images/favicon.svg';
       footerLogo.alt = `${name} logo`;
     }
     if (footerName) footerName.textContent = name;
