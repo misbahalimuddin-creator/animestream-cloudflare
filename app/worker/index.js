@@ -2293,6 +2293,97 @@ async function handleApi(request, env, ctx) {
     return json({ success: true });
   }
 
+  // ---- Info Trakteer (publik): alamat halaman dukungan ----
+  if (path === '/api/trakteer/config' && method === 'GET') {
+    const t = await bacaPengaturanTrakteer(env);
+    return publicJson({
+      siap: t.aktif && Boolean(t.url),
+      url: t.url,
+      username: t.username,
+      instruksi_id: 'Dukung paket {paket} ({harga}) lewat Trakteer, lalu tulis `username: <namamu di AnimeStream>` di kolom pesan dukungan. Status anggota aktif sendiri setelah pembayaran masuk — tanpa mengirim bukti.',
+      instruksi_en: 'Support the {paket} plan ({harga}) via Trakteer, then write `username: <your AnimeStream username>` in the support message field. Member status activates automatically once payment is received — no need to send proof.'
+    }, 200, 300);
+  }
+
+  // ---- Webhook Trakteer: aktivasi anggota otomatis ----
+  if (path === '/api/trakteer/webhook' && method === 'POST') {
+    const tokenTrakteer = String(env.TRAKTEER_WEBHOOK_TOKEN || '').trim();
+    if (!tokenTrakteer) return json({ success: false, error: 'Webhook Trakteer belum diatur (TRAKTEER_WEBHOOK_TOKEN kosong).' }, 503);
+
+    const tokenHeader = request.headers.get('x-webhook-token') || '';
+    if (!constantTimeEqual(tokenHeader, tokenTrakteer)) return json({ success: false, error: 'Token webhook tidak sah.' }, 401);
+
+    // Semua galat SETELAH token sah dijawab 200 supaya Trakteer tidak mengirim ulang.
+    let body = {};
+    try { body = await request.json(); } catch { body = null; }
+    // Trakteer mengirim payload dalam { data: {...} } atau langsung datar.
+    const data = body && body.data && typeof body.data === 'object' ? body.data : body;
+    if (!data || typeof data !== 'object') return json({ success: true, status: 'diabaikan', message: 'Payload kosong/bukan JSON; diabaikan.' });
+
+    const supporterName = text(data.supporter_name || '', 80);
+    const supporterEmail = text(data.supporter_email || '', 120);
+    const supporterMessage = text(data.supporter_message || '', 500);
+
+    // Hitung total rupiah: parse dari string seperti "Rp 5.000" (harga per unit × quantity).
+    const hargaStr = String(data.price || '0');
+    const hargaPerUnit = Math.max(0, Number(hargaStr.replace(/[^0-9]/g, '')) || 0);
+    const quantity = Math.max(1, Math.round(Number(data.quantity || 1)));
+    const totalRupiah = hargaPerUnit * quantity;
+
+    // Cocokkan total ke paket (nominal 0 / tidak cocok ⇒ cocok null ⇒ perlu_tinjau).
+    const daftar = await bacaDaftarPaket(env);
+    const cocok = totalRupiah > 0 ? daftar.find(p => p.harga === totalRupiah) : null;
+
+    // Cari user dari supporter_message (format: username: NAMAUSER), lalu supporter_email.
+    const usernameMatch = supporterMessage.match(/username\s*:\s*([a-zA-Z0-9_-]{3,24})/i);
+    let username = text(usernameMatch?.[1] || '', 24);
+    let user = null;
+    const kolomPengguna = 'id, username, email, member_until, member_plan, member_harga, member_months';
+    if (username) {
+      user = await env.DB.prepare(`SELECT ${kolomPengguna} FROM users WHERE username = ? COLLATE NOCASE`)
+        .bind(username).first();
+    }
+    if (!user && supporterEmail && /@/.test(supporterEmail)) {
+      user = await env.DB.prepare(`SELECT ${kolomPengguna} FROM users WHERE email = ? COLLATE NOCASE`)
+        .bind(supporterEmail).first();
+      if (user) username = user.username;
+    }
+
+    // Kunci anti-duplikat + reservasi baris lebih dulu (idempoten) supaya webhook
+    // berulang tidak menambah masa anggota dua kali. INSERT OR IGNORE: changes=0
+    // berarti order_key ini sudah pernah tercatat.
+    const orderKey = await trakteerOrderKey(data);
+    const reservasi = await env.DB.prepare(`INSERT OR IGNORE INTO trakteer_payments
+        (order_key, user_id, username, plan_nama, bulan, jumlah_rupiah, quantity, unit, supporter_name, supporter_email, supporter_message, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`)
+      .bind(orderKey, user ? user.id : 0, username || '', cocok ? cocok.nama : '', cocok ? cocok.bulan : 0,
+        totalRupiah, quantity, text(data.unit || '', 40), supporterName, supporterEmail, supporterMessage).run();
+    if (Number(reservasi?.meta?.changes || 0) === 0) {
+      const ada = await env.DB.prepare('SELECT status FROM trakteer_payments WHERE order_key = ?').bind(orderKey).first();
+      return json({ success: true, status: ada?.status || 'pending', message: 'Pembayaran sudah tercatat (diabaikan agar tidak ganda).' });
+    }
+
+    // Nominal tidak cocok paket mana pun → perlu_tinjau (jangan aktifkan).
+    if (!cocok) {
+      await env.DB.prepare(`UPDATE trakteer_payments SET status = 'perlu_tinjau' WHERE order_key = ?`).bind(orderKey).run();
+      return json({ success: true, status: 'perlu_tinjau', message: 'Nominal tidak cocok dengan paket mana pun. Dicatat untuk ditinjau pengelola.' });
+    }
+
+    // Pengguna tidak ketemu → perlu_tinjau (jangan aktifkan).
+    if (!user) {
+      await env.DB.prepare(`UPDATE trakteer_payments SET status = 'perlu_tinjau' WHERE order_key = ?`).bind(orderKey).run();
+      return json({ success: true, status: 'perlu_tinjau', message: 'Pendukung tidak ditemukan sebagai pengguna. Dicatat untuk ditinjau pengelola.' });
+    }
+
+    // Aktivasi: pakai tambahMasaAnggota() (menangani perpanjangan), lalu tandai dibayar.
+    const sampai = await tambahMasaAnggota(env, user, cocok.bulan,
+      { plan: cocok.nama, harga: cocok.harga, catatan: 'Trakteer: ' + supporterName });
+    await env.DB.prepare(`UPDATE trakteer_payments SET status = 'dibayar', plan_nama = ?, bulan = ?, sampai = ?, dibayar = ? WHERE order_key = ?`)
+      .bind(cocok.nama, cocok.bulan, sampai, new Date().toISOString(), orderKey).run();
+
+    return json({ success: true, status: 'dibayar',
+      message: `Anggota ${username} aktif sampai ${String(sampai).slice(0, 10)}.` });
+  }
 
   // ---- Masuk lewat Google ----
   if (path === '/api/auth/google/start' && method === 'GET') {
@@ -2423,6 +2514,42 @@ async function handleApi(request, env, ctx) {
       ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
       .bind(JSON.stringify(nilai)).run();
     return json({ success: true, message: 'Pengaturan masuk lewat Google disimpan.', rahasia_terisi: Boolean(nilai.client_secret) });
+  }
+
+  // ---- Panel: pengaturan Trakteer ----
+  if (path === '/api/admin/trakteer' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const t = await bacaPengaturanTrakteer(env);
+    const webhookSiap = Boolean(String(env.TRAKTEER_WEBHOOK_TOKEN || '').trim());
+    const asal = new URL(request.url).origin;
+    return json({
+      success: true,
+      pengaturan: {
+        aktif: t.aktif, username: t.username, url: t.url,
+        url_terisi: Boolean(t.url),
+        webhook_siap: webhookSiap,
+        alamat_webhook: `${asal}/api/trakteer/webhook`
+      },
+      catatan: 'Daftarkan URL webhook di atas pada dashboard Trakteer (Integrasi > Webhook). Token disimpan sebagai Secret Worker (TRAKTEER_WEBHOOK_TOKEN), diisi melalui wrangler secret put.'
+    });
+  }
+
+  if (path === '/api/admin/trakteer' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const nilai = {
+      aktif: body.aktif === true,
+      username: text(body.username || '', 60),
+      url: safeHttpsUrl(body.url || '') || (text(body.username || '', 60) ? `https://trakteer.id/${encodeURIComponent(text(body.username || '', 60))}` : '')
+    };
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+      VALUES ('trakteer_settings_json', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+      .bind(JSON.stringify(nilai)).run();
+    return json({ success: true, message: 'Pengaturan Trakteer disimpan.',
+      url: nilai.url, webhook_siap: Boolean(String(env.TRAKTEER_WEBHOOK_TOKEN || '').trim()) });
   }
 
   // ---- Panel: daftar pengguna ----
@@ -3888,6 +4015,34 @@ async function bacaDaftarPaket(env) {
   let data = null;
   try { data = JSON.parse(baris?.setting_value || 'null'); } catch { data = null; }
   return rapikanPaket(data);
+}
+
+// Kunci anti-duplikat untuk Trakteer: pakai order_id bila ada, kalau tidak
+// hash SHA-256 dari kombinasi data pendukung + tanggal.
+async function trakteerOrderKey(data) {
+  const orderId = text(data?.order_id || '', 80);
+  if (orderId) return `trk_${orderId}`;
+  const bahan = [
+    text(data?.supporter_name || '', 80),
+    String(data?.price || ''),
+    String(data?.quantity || ''),
+    text(data?.supporter_message || '', 200),
+    new Date().toISOString().slice(0, 10)
+  ].join('|');
+  const cap = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bahan));
+  return 'trk_' + [...new Uint8Array(cap)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+async function bacaPengaturanTrakteer(env) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind('trakteer_settings_json').first();
+  let data = {};
+  try { data = JSON.parse(baris?.setting_value || '{}') || {}; } catch { data = {}; }
+  return {
+    aktif: data.aktif === true,
+    username: text(data.username || '', 60),
+    url: safeHttpsUrl(data.url) || (data.username ? `https://trakteer.id/${encodeURIComponent(data.username)}` : '')
+  };
 }
 
 // Kode yang dicabut mengurangi masa anggota sebanyak bulan kode itu — bukan

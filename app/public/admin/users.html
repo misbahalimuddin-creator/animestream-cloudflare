@@ -213,6 +213,22 @@
               <div id="google-pesan" class="message" aria-live="polite"></div>
             </div>
 
+            <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Dukung via Trakteer</h2><p>Pembeli diarahkan ke halaman dukungan Trakteer-mu; status anggota aktif <b>sendiri</b> setelah pembayaran masuk lewat webhook, tanpa perlu kirim bukti. Daftarkan alamat webhook di bawah pada dashboard Trakteer (Integrasi → Webhook) dengan header <b>X-Webhook-Token</b>.</p></div></div>
+              <div class="saklar"><input type="checkbox" id="trakteer-aktif"/><label for="trakteer-aktif">Aktifkan tombol "Dukung via Trakteer"</label></div>
+              <div class="email-grid" style="margin-top:12px">
+                <div><label for="trakteer-username">Nama pengguna Trakteer</label><input type="text" id="trakteer-username" maxlength="60" placeholder="mis. animekuid"/></div>
+                <div><label for="trakteer-url">Alamat halaman dukungan</label><input type="text" id="trakteer-url" placeholder="https://trakteer.id/animekuid"/></div>
+              </div>
+              <p class="form-note" style="margin-top:10px">Kosongkan alamat bila ingin dibentuk otomatis dari nama pengguna. Alamat webhook yang didaftarkan di Trakteer:</p>
+              <div class="alamat-balik" id="trakteer-alamat-webhook">memuat…</div>
+              <p class="form-note" style="margin-top:10px">Status token webhook: <b id="trakteer-webhook-status">memuat…</b> — nilainya diisi lewat <code>wrangler secret put TRAKTEER_WEBHOOK_TOKEN</code> dan tidak pernah ditampilkan di sini.</p>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="trakteer-simpan" type="button">Simpan pengaturan Trakteer</button>
+              </div>
+              <div id="trakteer-pesan" class="message" aria-live="polite"></div>
+            </div>
+
           </section>
         </div>
       </div>
@@ -456,6 +472,31 @@
     $('tombol-cari').addEventListener('click', function () { muatPengguna($('cari').value.trim()); });
     $('cari').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); muatPengguna($('cari').value.trim()); } });
 
+    // ---- pengaturan Trakteer ----
+    var TK = $('trakteer-pesan');
+    function muatTrakteer() {
+      minta('/api/admin/trakteer').then(function (d) {
+        var p = d.pengaturan || {};
+        $('trakteer-aktif').checked = !!p.aktif;
+        setValue('trakteer-username', p.username || '');
+        setValue('trakteer-url', p.url || '');
+        $('trakteer-webhook-status').textContent = p.webhook_siap ? 'sudah diatur' : 'belum diatur';
+        $('trakteer-alamat-webhook').textContent = p.alamat_webhook || 'memuat…';
+      }).catch(function (e) { tulis(TK, e.message, 'error'); });
+    }
+
+    $('trakteer-simpan').addEventListener('click', function () {
+      var b = $('trakteer-simpan'); b.disabled = true; tulis(TK, 'Menyimpan…');
+      minta('/api/admin/trakteer', { method: 'POST', body: JSON.stringify({
+        aktif: $('trakteer-aktif').checked,
+        username: $('trakteer-username').value.trim(),
+        url: $('trakteer-url').value.trim()
+      }) })
+        .then(function (d) { tulis(TK, d.message || 'Tersimpan.', 'success'); muatTrakteer(); })
+        .catch(function (e) { tulis(TK, e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
     // ---- Info legal, harga, dan cara pembayaran (isian berbasis baris) ----
     function tambahBaris(jenis, nilai) {
       var isi = $(jenis === 'paket' ? 'paket-isi' : 'bayar-isi');
@@ -602,6 +643,7 @@
     muatGoogle();
     muatLegal();
     muatPaypal();
+    muatTrakteer();
   })();
   </script>
 </body>

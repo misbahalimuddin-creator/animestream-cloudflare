@@ -76,6 +76,14 @@
         <p class="catatan" id="paypal-pesan"></p>
       </div>
 
+      <!-- Dukung via Trakteer: redirect ke halaman Trakteer pengelola. -->
+      <div id="trakteer-kotak" hidden style="margin-top:16px;padding-top:14px;border-top:1px solid var(--garis)">
+        <h3 style="margin-top:0">Dukung via Trakteer</h3>
+        <p class="petunjuk" id="trakteer-instruksi"></p>
+        <a class="salin" id="trakteer-tombol" href="#" target="_blank" rel="noopener" style="display:inline-block;text-align:center;text-decoration:none;max-width:280px">Dukung via Trakteer</a>
+        <p class="catatan" id="trakteer-pesan"></p>
+      </div>
+
       <h3 style="margin-top:18px">Cara pembayaran yang tersedia</h3>
       <div class="bayar-grid" id="bayar-grid"><p class="catatan">Memuat cara pembayaran…</p></div>
 
@@ -119,6 +127,8 @@
     var paket = [], cara = [], usaha = {}, dipilih = -1;
     // Keadaan jalur PayPal: apakah siap dipakai, dan apakah pengunjung sudah masuk.
     var paypal = { siap: false, masuk: false };
+    // Keadaan jalur Trakteer: apakah halaman dukungannya sudah diatur.
+    var trakteer = { siap: false, url: '', username: '', instruksi_id: '', instruksi_en: '' };
 
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function rupiah(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
@@ -183,6 +193,16 @@
           + ' — PayPal menagih US$' + usdPaket(p).toFixed(2) + ' (harga paket ' + rupiah(p.harga) + ')'
           + (paypal.masuk ? '' : ' · kamu perlu masuk ke akun dulu');
         $('paypal-bayar').textContent = paypal.masuk ? 'Bayar dengan PayPal' : 'Masuk dulu untuk bayar otomatis';
+      }
+      // Tampilkan jalur Trakteer bila sudah diatur. Teks instruksi diambil dari
+      // /api/trakteer/config sesuai bahasa halaman (id/en), tidak ditulis ulang di sini.
+      var bisaTrakteer = trakteer.siap && p.harga > 0;
+      $('trakteer-kotak').hidden = !bisaTrakteer;
+      if (bisaTrakteer) {
+        var templatTrakteer = (document.documentElement.lang === 'en' ? trakteer.instruksi_en : trakteer.instruksi_id) || '';
+        $('trakteer-instruksi').textContent = templatTrakteer.split('{paket}').join(p.nama).split('{harga}').join(rupiah(p.harga));
+        $('trakteer-tombol').href = trakteer.url;
+        $('trakteer-tombol').textContent = 'Dukung via Trakteer · ' + rupiah(p.harga);
       }
       $('salin-nominal').textContent = 'Salin nominal';
       $('salin-nominal').classList.remove('berhasil');
@@ -271,6 +291,16 @@
       if (new URLSearchParams(location.search).get('bayar') === 'batal') {
         $('paypal-pesan').textContent = 'Pembayaran PayPal dibatalkan. Belum ada yang dibayarkan — kamu bisa mencoba lagi.';
       }
+    }).catch(function () {});
+
+    // Keadaan jalur Trakteer: membaca alamat halaman dukungan dari pengaturan.
+    fetch('/api/trakteer/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      trakteer.siap = d.siap === true;
+      trakteer.url = d.url || '';
+      trakteer.username = d.username || '';
+      trakteer.instruksi_id = d.instruksi_id || '';
+      trakteer.instruksi_en = d.instruksi_en || '';
+      renderPaket(); renderTagihan();
     }).catch(function () {});
 
     fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
