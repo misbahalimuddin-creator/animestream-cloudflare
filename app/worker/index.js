@@ -2405,19 +2405,19 @@ async function handleApi(request, env, ctx) {
         totalRupiah, quantity, text(data.unit || '', 40), supporterName, supporterEmail, supporterMessage).run();
     if (Number(reservasi?.meta?.changes || 0) === 0) {
       const ada = await env.DB.prepare('SELECT status FROM trakteer_payments WHERE order_key = ?').bind(orderKey).first();
-      return json({ success: true, status: ada?.status || 'pending', message: 'Pembayaran sudah tercatat (diabaikan agar tidak ganda).' });
+      return json({ success: true, status: ada?.status || 'pending', message: 'Sudah tercatat; diabaikan.' });
     }
 
     // Nominal tidak cocok paket mana pun → perlu_tinjau (jangan aktifkan).
     if (!cocok) {
       await env.DB.prepare(`UPDATE trakteer_payments SET status = 'perlu_tinjau' WHERE order_key = ?`).bind(orderKey).run();
-      return json({ success: true, status: 'perlu_tinjau', message: 'Nominal tidak cocok dengan paket mana pun. Dicatat untuk ditinjau pengelola.' });
+      return json({ success: true, status: 'perlu_tinjau', message: 'Nominal tidak cocok paket; dicatat.' });
     }
 
     // Pengguna tidak ketemu → perlu_tinjau (jangan aktifkan).
     if (!user) {
       await env.DB.prepare(`UPDATE trakteer_payments SET status = 'perlu_tinjau' WHERE order_key = ?`).bind(orderKey).run();
-      return json({ success: true, status: 'perlu_tinjau', message: 'Pendukung tidak ditemukan sebagai pengguna. Dicatat untuk ditinjau pengelola.' });
+      return json({ success: true, status: 'perlu_tinjau', message: 'Pendukung bukan pengguna; dicatat.' });
     }
 
     // Aktivasi: pakai tambahMasaAnggota() (menangani perpanjangan), lalu tandai dibayar.
