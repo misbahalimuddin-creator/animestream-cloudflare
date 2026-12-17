@@ -202,6 +202,7 @@
 
   function renderSyncJobs(data) {
     const holders = [document.getElementById('sync-jobs-list')].filter(Boolean);
+    const syncPageOnly = document.body && document.body.dataset && document.body.dataset.adminPage === 'sync';
     const items = Array.isArray(data.items) ? data.items : [];
     const active = data.active_job || items.find(item => ['queued','running'].includes(item.status)) || null;
     const html = items.length ? items.map(job => {
@@ -233,9 +234,16 @@
       const btn = document.getElementById('sync-button'); if (btn) btn.disabled = false;
       const retry = document.getElementById('retry-button'); if (retry) retry.disabled = false;
       stopSyncPolling();
-      const latest = items[0];
-      if (latest && ['success','error','cancelled'].includes(latest.status)) {
-        showProgress({ run_id: latest.id, percent: latest.progress_percent, stage: latest.progress_stage, message: latest.progress_message, done: latest.progress_done, total: latest.progress_total });
+      // Halaman Sinkronisasi hanya menampilkan proses yang sedang berjalan.
+      // Riwayat pekerjaan selesai tetap ada di menu Pekerjaan Background.
+      if (!syncPageOnly) {
+        const latest = items[0];
+        if (latest && ['success','error','cancelled'].includes(latest.status)) {
+          showProgress({ run_id: latest.id, percent: latest.progress_percent, stage: latest.progress_stage, message: latest.progress_message, done: latest.progress_done, total: latest.progress_total });
+        }
+      } else {
+        const box = document.getElementById('sync-progress-box');
+        if (box) box.classList.add('hidden');
       }
     }
   }

@@ -21,10 +21,10 @@
         <div class="dashboard page-dashboard">
           <section class="admin-panel active" id="panel-sync">
 <div class="panel-heading"><div><span class="eyebrow">LIBRARY CONNECTION</span><h2>Sinkronisasi R2 Cloud Drive</h2><p>Mengambil video, embed, kualitas download, dan batch dari endpoint WordPress Sync.</p></div></div>
-<div class="admin-card sync-card"><div><h3>Sinkronisasi Library</h3><p>Proses berjalan di background Cloudflare. Kamu boleh menutup browser; progres, antrean, dan riwayat tetap tersimpan di D1. Sinkronisasi otomatis tetap berjalan setiap 10 menit.</p><div aria-live="polite" class="message" id="sync-message"></div></div><div class="sync-actions"><button class="button primary" id="sync-button">↻ Sinkronkan Sekarang</button><button class="button secondary" id="retry-button">Ulangi Metadata Gagal</button></div>
+<div class="admin-card sync-card"><div><h3>Sinkronisasi Library</h3><p>Proses berjalan di background Cloudflare. Kamu boleh menutup browser; progres tetap tersimpan di D1. Antrean dan riwayat lengkap ada di menu Pekerjaan Background. Sinkronisasi otomatis tetap berjalan setiap 10 menit.</p><div aria-live="polite" class="message" id="sync-message"></div></div><div class="sync-actions"><button class="button primary" id="sync-button">↻ Sinkronkan Sekarang</button><button class="button secondary" id="retry-button">Ulangi Metadata Gagal</button></div>
 <div aria-live="polite" class="sync-progress hidden" id="sync-progress-box"><div class="sync-progress-heading"><strong id="sync-progress-stage">Menyiapkan sinkronisasi</strong><span id="sync-progress-percent">0%</span></div><div class="progress-track"><div class="progress-value" id="sync-progress-bar" style="width:0%"></div></div><p id="sync-progress-message">Menunggu proses…</p><div class="progress-counts"><span id="sync-progress-count">0 / 0</span><span id="sync-progress-run">-</span></div></div>
+<div id="sync-jobs-list" hidden></div>
 </div>
-<div class="admin-card background-job-panel"><div class="provider-health-heading"><div><h3>Antrean Pekerjaan Background</h3><p>Status pekerjaan diperbarui otomatis. Proses tetap berjalan meskipun halaman admin ditutup.</p></div><a class="button secondary" href="/admin/background">Buka monitor lengkap</a></div><div id="sync-jobs-list" class="sync-jobs-list"><p class="muted">Memuat antrean…</p></div><div class="sync-events-heading"><h4>Log proses terbaru</h4></div><div id="sync-job-events" class="sync-job-events"><p class="muted">Belum ada log pekerjaan.</p></div></div>
 <div class="admin-card"><h3>Panduan data yang diambil</h3><div class="feature-list"><span>✓ ID R2 sebagai identitas episode</span><span>✓ URL Embed dan download resmi R2</span><span>✓ Link kualitas video yang tersedia</span><span>✓ Library Batch terpisah dari episode</span><span>✓ Judul/tautan lama diperbarui tanpa membuat duplikat</span></div></div>
 </section>
         </div>
@@ -32,6 +32,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js?v=1.22" defer></script>
+  <script src="/assets/js/admin.js?v=1.23" defer></script>
 </body>
 </html>
