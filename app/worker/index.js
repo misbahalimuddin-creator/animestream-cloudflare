@@ -3571,8 +3571,13 @@ async function handleApi(request, env, ctx) {
     const body = await request.json().catch(() => ({}));
     const title = text(body.title, 180);
     if (!title) return json({ success: false, error: 'Masukkan judul anime untuk diuji.' }, 400);
-    const names = ['kitsu', 'ann', 'tenrai', 'tmdb', 'mal', 'anilist', 'jikan'];
-    const rawResults = await Promise.all(names.map(provider => lookupSingleProvider(title, provider, env)));
+    // Hanya uji provider yang aktif di pengaturan. Provider yang dimatikan
+    // (butuh API key / sedang bermasalah) tidak perlu memunculkan error di panel.
+    const providerSettings = await loadMetadataProviderSettings(env.DB, env);
+    const aktifPriority = providerSettings.priority.split(',').map(p => p.trim()).filter(Boolean);
+    const names = aktifPriority.filter(provider => providerSettings.enabled[provider] !== false);
+    const testNames = names.length ? names : ['kitsu', 'tenrai'];
+    const rawResults = await Promise.all(testNames.map(provider => lookupSingleProvider(title, provider, env)));
     // Validate every provider's poster concurrently so the seven-source test does not
     // spend up to several timeouts probing images one by one.
     const imageChecks = await Promise.all(rawResults.map(result => {
@@ -3605,9 +3610,9 @@ async function handleApi(request, env, ctx) {
           text(summary.error || (summary.found ? '' : 'Judul tidak ditemukan.'), 300), title);
     });
     await env.DB.batch(healthStatements);
-    await Promise.all(names.map(provider => env.DB.prepare(`DELETE FROM metadata_provider_checks WHERE provider = ? AND id NOT IN
+    await Promise.all(testNames.map(provider => env.DB.prepare(`DELETE FROM metadata_provider_checks WHERE provider = ? AND id NOT IN
       (SELECT id FROM metadata_provider_checks WHERE provider = ? ORDER BY id DESC LIMIT 20)`).bind(provider, provider).run()));
-    const merged = combineMetadata(Object.fromEntries(rawResults.map(result => [result.provider, result])), 'kitsu,ann,tenrai,tmdb,mal,anilist,jikan');
+    const merged = combineMetadata(Object.fromEntries(rawResults.map(result => [result.provider, result])), testNames.join(','));
     const mergedPoster = merged?.poster || '';
     const mergedCheck = mergedPoster ? await probeArtworkUrl(mergedPoster) : null;
     return json({ success: true, title, providers, merged: merged ? {
@@ -3630,7 +3635,9 @@ async function handleApi(request, env, ctx) {
       INNER JOIN (SELECT provider, MAX(id) AS id FROM metadata_provider_checks GROUP BY provider) m
       ON m.provider = c.provider AND m.id = c.id ORDER BY c.provider`).all();
     const latestByProvider = Object.fromEntries((latest.results || []).map(item => [item.provider, item]));
-    return json({ success: true, items: (rows.results || []).map(item => ({
+    const providerSettings = await loadMetadataProviderSettings(env.DB, env);
+    const aktif = new Set(providerSettings.priority.split(',').map(p => p.trim()).filter(p => p && providerSettings.enabled[p] !== false));
+    return json({ success: true, items: (rows.results || []).filter(item => aktif.has(item.provider)).map(item => ({
       ...item, latest: latestByProvider[item.provider] || null,
       reliability_percent: item.tests ? Math.round((Number(item.stable_successes || 0) / Number(item.tests)) * 100) : 0
     })) });
