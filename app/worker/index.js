@@ -2356,12 +2356,24 @@ async function handleApi(request, env, ctx) {
     const supporterName = text(data.supporter_name || '', 80);
     const supporterEmail = text(data.supporter_email || '', 120);
     const supporterMessage = text(data.supporter_message || '', 500);
+    // Dokumentasi Trakteer: type 'tip' untuk trakteeran. Event lain diabaikan
+    // agar tidak salah mengaktifkan anggota.
+    const jenisEvent = String(data.type || 'tip').toLowerCase();
+    if (jenisEvent !== 'tip') {
+      return json({ success: true, status: 'diabaikan', message: `Event ${jenisEvent} bukan tip; diabaikan.` });
+    }
 
-    // Hitung total rupiah: parse dari string seperti "Rp 5.000" (harga per unit × quantity).
-    const hargaStr = String(data.price || '0');
-    const hargaPerUnit = Math.max(0, Number(hargaStr.replace(/[^0-9]/g, '')) || 0);
+    // `price` pada payload Trakteer adalah total nominal tip (bukan harga per
+    // unit), jadi JANGAN dikalikan quantity lagi. Dukung angka maupun string
+    // "Rp 5.000".
+    const hargaMentah = data.price ?? 0;
+    const hargaAngka = Number(hargaMentah);
+    const totalRupiah = Math.max(0, Math.round(
+      Number.isFinite(hargaAngka) && hargaAngka > 0
+        ? hargaAngka
+        : Number(String(hargaMentah).replace(/[^0-9]/g, '')) || 0
+    ));
     const quantity = Math.max(1, Math.round(Number(data.quantity || 1)));
-    const totalRupiah = hargaPerUnit * quantity;
 
     // Cocokkan total ke paket (nominal 0 / tidak cocok ⇒ cocok null ⇒ perlu_tinjau).
     const daftar = await bacaDaftarPaket(env);
@@ -4246,7 +4258,9 @@ async function bacaDaftarPaket(env) {
 // Kunci anti-duplikat untuk Trakteer: pakai order_id bila ada, kalau tidak
 // hash SHA-256 dari kombinasi data pendukung + tanggal.
 async function trakteerOrderKey(data) {
-  const orderId = text(data?.order_id || '', 80);
+  // Dokumentasi Trakteer memakai transaction_id; order_id dipertahankan untuk
+  // payload lama/varian lain.
+  const orderId = text(data?.transaction_id || data?.order_id || '', 80);
   if (orderId) return `trk_${orderId}`;
   const bahan = [
     text(data?.supporter_name || '', 80),
