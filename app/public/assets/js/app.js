@@ -868,7 +868,9 @@
       <section class="section-box series-batch-box">
         <div class="section-heading blue"><span>Download Batch ${esc(anime.title)}</span><span class="series-episode-total">${batchForSeason.length} Season</span></div>
         <div class="season-tabs batch-season-tabs" aria-label="Download batch per season">
-          ${batchForSeason.map(entry => `<a class="season-tab batch-season-link" href="${esc(urlSafe(entry.batch.download_url) || r2DrivePageUrl(entry.batch.id))}" target="_blank" rel="noopener noreferrer">${esc(entry.season)}</a>`).join('')}
+          ${batchForSeason.map(entry => entry.batch.download_member_only && !isMember
+            ? `<span class="season-tab batch-season-link" style="cursor:default;opacity:.7">${esc(entry.season)} · Member</span>`
+            : `<a class="season-tab batch-season-link" href="${esc(urlSafe(entry.batch.download_url) || r2DrivePageUrl(entry.batch.id))}" target="_blank" rel="noopener noreferrer">${esc(entry.season)}</a>`).join('')}
         </div>
       </section>` : '';
 
@@ -987,7 +989,7 @@
   }
 
   function renderBatches(items) {
-    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div><a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a></div>`).join('')}</div>` : t('t_belum_ada_batch_data_batch_akan_muncul_set');
+    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div>${item.download_member_only && !isMember ? '<span class="muted">Batch khusus member</span>' : `<a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a>`}</div>`).join('')}</div>` : t('t_belum_ada_batch_data_batch_akan_muncul_set');
     main.innerHTML = pageTitle('Anime Batch', t('t_paket_batch_disinkronkan_dari_library_batc')) + rows;
     setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, t('t_daftar_paket_anime_batch_yang_tersedia_unt'));
     markNav('/batch');
@@ -995,7 +997,7 @@
 
   function renderBatchDetail(data) {
     const item = data.item;
-    main.innerHTML = renderDownloadPanel(item.title, item.id, item.download_url);
+    main.innerHTML = renderDownloadPanel(item.title, item.id, item.download_url, item.download_member_only);
     setPageSeo(`Download ${item.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `Informasi dan tautan unduhan batch ${item.title}.`);
     markNav('/batch');
   }

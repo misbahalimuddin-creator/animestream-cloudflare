@@ -102,7 +102,7 @@
           + '</div>';
       }).join('') : '<p class="muted">Belum ada episode.</p>';
       $('detail-panel').innerHTML = '<h2>' + esc(a.title) + '</h2>'
-        + '<p class="muted" style="font-size:12px;margin:0 0 8px">' + esc((a.genres || []).join(', ') || 'tanpa genre') + ' · ' + detail.episodes.length + ' episode</p>'
+        + '<p class="muted" style="font-size:12px;margin:0 0 8px">' + esc((a.genres || []).join(', ') || 'tanpa genre') + ' · ' + detail.episodes.length + ' episode · ' + detail.batches.length + ' batch</p>'
         + '<div class="postingan-toolbar">'
         + '<button class="tombol-akses ' + (a.post_member_only ? '' : 'publik') + '" type="button" data-toggle-post>'
         + (a.post_member_only ? 'Post: Member-only' : 'Post: Publik') + '</button>'
@@ -110,6 +110,14 @@
         + '<button class="button secondary" type="button" data-all-download="publik">Semua download → Publik</button>'
         + '</div>'
         + '<div>' + episodeHtml + '</div>'
+        + '<h3 style="margin:16px 0 6px;font-size:13px">Batch</h3>'
+        + (detail.batches.length ? detail.batches.map(function (b, i) {
+            return '<div class="postingan-episode">'
+              + '<span class="nama"><b>' + esc(b.title) + '</b></span>'
+              + '<button class="tombol-akses ' + (b.download_member_only ? '' : 'publik') + '" type="button" data-batch="' + i + '">'
+              + (b.download_member_only ? 'Batch: Member' : 'Batch: Publik') + '</button>'
+              + '</div>';
+          }).join('') : '<p class="muted">Tidak ada batch terkait anime ini.</p>')
         + '<div style="margin-top:12px"><button class="button primary" type="button" id="simpan-postingan">Simpan pengaturan</button></div>';
     }
 
@@ -124,7 +132,7 @@
       dipilih = slug; renderList();
       $('detail-panel').innerHTML = '<p class="muted">Memuat episode…</p>';
       minta('/api/admin/postingan/' + encodeURIComponent(slug)).then(function (d) {
-        detail = { anime: d.anime, episodes: d.episodes || [] };
+        detail = { anime: d.anime, episodes: d.episodes || [], batches: d.batches || [] };
         renderDetail();
       }).catch(function (e) { $('detail-panel').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
     }
@@ -145,6 +153,8 @@
       if (post) { detail.anime.post_member_only = !detail.anime.post_member_only; renderDetail(); return; }
       var ep = e.target.closest('[data-ep]');
       if (ep) { var i = Number(ep.getAttribute('data-ep')); if (detail.episodes[i]) { detail.episodes[i].download_member_only = !detail.episodes[i].download_member_only; renderDetail(); } return; }
+      var bat = e.target.closest('[data-batch]');
+      if (bat) { var bi = Number(bat.getAttribute('data-batch')); if (detail.batches[bi]) { detail.batches[bi].download_member_only = !detail.batches[bi].download_member_only; renderDetail(); } return; }
       var all = e.target.closest('[data-all-download]');
       if (all) { var member = all.getAttribute('data-all-download') === 'member'; detail.episodes.forEach(function (x) { x.download_member_only = member; }); renderDetail(); return; }
       if (e.target.closest('#simpan-postingan')) {
@@ -152,7 +162,8 @@
         minta('/api/admin/postingan/' + encodeURIComponent(detail.anime.slug), {
           method: 'POST', body: JSON.stringify({
             post_member_only: detail.anime.post_member_only,
-            episodes: detail.episodes.map(function (x) { return { id: x.id, download_member_only: x.download_member_only }; })
+            episodes: detail.episodes.map(function (x) { return { id: x.id, download_member_only: x.download_member_only }; }),
+            batches: detail.batches.map(function (x) { return { id: x.id, download_member_only: x.download_member_only }; })
           })
         }).then(function (d) {
           pesan(d.message || 'Tersimpan.', 'success');

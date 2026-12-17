@@ -2635,6 +2635,8 @@ async function handleApi(request, env, ctx) {
     if (!anime) return json({ success: false, error: 'Anime tidak ditemukan.' }, 404);
     const episodes = await env.DB.prepare(`SELECT r2_id, title, episode_label, episode_number, season_label, download_member_only
       FROM episodes WHERE anime_slug = ? ORDER BY episode_number ASC, created_at ASC`).bind(slug).all();
+    const batches = await env.DB.prepare(`SELECT r2_id, title, download_member_only FROM batches
+      WHERE lower(title) LIKE '%' || lower(?) || '%' ORDER BY title LIMIT 200`).bind(anime.title).all();
     return json({
       success: true,
       anime: {
@@ -2648,6 +2650,11 @@ async function handleApi(request, env, ctx) {
         number: Number(e.episode_number || 0),
         season: e.season_label || 'Season 1',
         download_member_only: Number(e.download_member_only || 0) === 1
+      })),
+      batches: (batches.results || []).map(b => ({
+        id: b.r2_id,
+        title: b.title || '',
+        download_member_only: Number(b.download_member_only || 0) === 1
       }))
     });
   }
@@ -2668,6 +2675,13 @@ async function handleApi(request, env, ctx) {
       if (!id) continue;
       await env.DB.prepare('UPDATE episodes SET download_member_only = ? WHERE r2_id = ? AND anime_slug = ?')
         .bind(ep.download_member_only === true ? 1 : 0, id, slug).run();
+    }
+    const daftarBatch = Array.isArray(body.batches) ? body.batches : [];
+    for (const b of daftarBatch) {
+      const id = text(b.id || '', 120);
+      if (!id) continue;
+      await env.DB.prepare('UPDATE batches SET download_member_only = ? WHERE r2_id = ?')
+        .bind(b.download_member_only === true ? 1 : 0, id).run();
     }
     return json({ success: true, message: `Pengaturan postingan ${slug} disimpan.` });
   }
@@ -3190,14 +3204,42 @@ async function handleApi(request, env, ctx) {
 
   if (path === '/api/batches' && method === 'GET') {
     const rows = await env.DB.prepare('SELECT * FROM batches ORDER BY created_at DESC LIMIT 7000').all();
-    return publicJson({ success: true, items: (rows.results ?? []).map(row => ({ id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) })) }, 200, 60);
+    const anggota = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
+    const items = (rows.results ?? []).map(row => {
+      const memberOnly = Number(row.download_member_only || 0) === 1;
+      return {
+        id: row.r2_id, title: row.title,
+        download_url: memberOnly && !anggota ? '' : (row.download_url || ''),
+        download_member_only: memberOnly,
+        qualities: parseGenres(row.qualities_json)
+      };
+    });
+    if (items.some(b => b.download_member_only)) {
+      return new Response(JSON.stringify({ success: true, items }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
+    return publicJson({ success: true, items }, 200, 60);
   }
 
   if (path.startsWith('/api/batch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/batch/'.length));
     const row = await env.DB.prepare('SELECT * FROM batches WHERE r2_id = ?').bind(id).first();
     if (!row) return json({ success: false, error: 'Batch tidak ditemukan.' }, 404);
-    return publicJson({ success: true, item: { id: row.r2_id, title: row.title, download_url: row.download_url, qualities: parseGenres(row.qualities_json) } }, 200, 60);
+    const anggota = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
+    const memberOnly = Number(row.download_member_only || 0) === 1;
+    const item = {
+      id: row.r2_id, title: row.title,
+      download_url: memberOnly && !anggota ? '' : (row.download_url || ''),
+      download_member_only: memberOnly,
+      qualities: parseGenres(row.qualities_json)
+    };
+    if (memberOnly) {
+      return new Response(JSON.stringify({ success: true, item }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
+    return publicJson({ success: true, item }, 200, 60);
   }
 
   if (path === '/api/admin/status' && method === 'GET') {

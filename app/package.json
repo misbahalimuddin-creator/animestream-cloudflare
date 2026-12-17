@@ -1,6 +1,6 @@
 {
   "name": "animestream-cloudflare-autosite",
-  "version": "1.102.0",
+  "version": "1.103.0",
   "private": true,
   "description": "AnimeStream Cloudflare website with private D1 connection values supplied by Cloudflare Workers Builds.",
   "scripts": {
