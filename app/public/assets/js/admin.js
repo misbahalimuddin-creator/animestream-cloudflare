@@ -252,7 +252,7 @@
     const holder = document.getElementById('sync-jobs-list');
     const eventHolder = document.getElementById('sync-job-events');
     if (!holder && !eventHolder) return null;
-    const data = await call('/api/admin/sync/jobs?limit=20');
+    const data = await call('/api/admin/sync/jobs?limit=5');
     renderSyncJobs(data);
     return data;
   }
