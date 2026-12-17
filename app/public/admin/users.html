@@ -28,7 +28,7 @@
     .baris { display: grid; gap: 6px; align-items: center; margin-bottom: 6px; }
     .baris.paket { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) 72px 84px 34px; }
     .baris.bayar { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 34px; }
-    .baris input { padding: 8px 10px; border-radius: 8px; border: 1px solid #2b3342; background: #0e1218; color: #eef2f8; font-size: 13px; }
+    .baris input, .baris select { padding: 8px 10px; border-radius: 8px; border: 1px solid #2b3342; background: #0e1218; color: #eef2f8; font-size: 13px; }
     .baris .hapus { border: 1px solid #3a2730; background: #2a1c22; color: #f87171; border-radius: 8px;
                     cursor: pointer; font-size: 13px; line-height: 1; padding: 8px 0; }
     .baris .hapus:hover { background: #3a2229; }
@@ -545,7 +545,15 @@
       b.innerHTML = jenis === 'paket'
         ? '<input class="p-nama" placeholder="1 Bulan" maxlength="40"/>'
           + '<input class="p-harga" placeholder="15000" inputmode="numeric" maxlength="9"/>'
-          + '<input class="p-bulan" placeholder="1" inputmode="numeric" maxlength="3"/>'
+          + '<select class="p-bulan">'
+          + '<option value="7hari">7 Hari (gratis)</option>'
+          + '<option value="1" selected>1 Bulan</option>'
+          + '<option value="3">3 Bulan</option>'
+          + '<option value="6">6 Bulan</option>'
+          + '<option value="12">12 Bulan</option>'
+          + '<option value="24">24 Bulan</option>'
+          + '<option value="permanen">Permanen</option>'
+          + '</select>'
           + '<input class="p-usd" placeholder="US$" inputmode="decimal" maxlength="7"/>'
           + '<button class="hapus" type="button" title="Hapus baris">✕</button>'
         : '<input class="b-nama" placeholder="Transfer BCA" maxlength="40"/>'
@@ -554,9 +562,20 @@
           + '<button class="hapus" type="button" title="Hapus baris">✕</button>';
       isi.appendChild(b);
       if (nilai) {
-        var isian = b.querySelectorAll('input');
-        if (jenis === 'paket') { isian[0].value = nilai.nama || ''; isian[1].value = nilai.harga || ''; isian[2].value = nilai.bulan || ''; isian[3].value = nilai.usd || ''; }
-        else { isian[0].value = nilai.nama || ''; isian[1].value = nilai.tujuan || ''; isian[2].value = nilai.atas_nama || ''; }
+        if (jenis === 'paket') {
+          b.querySelector('.p-nama').value = nilai.nama || '';
+          b.querySelector('.p-harga').value = nilai.harga || '';
+          b.querySelector('.p-usd').value = nilai.usd || '';
+          var pilih = b.querySelector('.p-bulan');
+          if (nilai.permanen) pilih.value = 'permanen';
+          else if (nilai.hari === 7 || nilai.gratis) pilih.value = '7hari';
+          else pilih.value = String(nilai.bulan || 1);
+        } else {
+          var isian = b.querySelectorAll('input');
+          isian[0].value = nilai.nama || '';
+          isian[1].value = nilai.tujuan || '';
+          isian[2].value = nilai.atas_nama || '';
+        }
       }
     }
     function bacaBaris(jenis) {
@@ -567,10 +586,16 @@
         var angka = x => Number(String(x.value || '').replace(/[^0-9]/g, '')) || 0;
         // Harga PayPal boleh ada titiknya (mis. 1.5), jadi dibaca sebagai pecahan.
         var dolar = x => Math.max(0, Math.round((Number(String((x && x.value) || '').replace(/[^0-9.]/g, '')) || 0) * 100) / 100);
-        return jenis === 'paket'
-          ? { nama: i[0].value.trim(), harga: angka(i[1]), bulan: angka(i[2]), usd: dolar(i[3]) }
-          : { nama: i[0].value.trim(), tujuan: i[1].value.trim(), atas_nama: i[2].value.trim() };
-      }).filter(x => x.nama && (jenis === 'paket' ? x.harga > 0 : x.tujuan));
+        if (jenis === 'paket') {
+          var durasi = b.querySelector('.p-bulan') ? b.querySelector('.p-bulan').value : '1';
+          var bulan = 1, hari = 0, permanen = false, gratis = false;
+          if (durasi === 'permanen') { bulan = 0; permanen = true; }
+          else if (durasi === '7hari') { bulan = 0; hari = 7; gratis = true; }
+          else bulan = Number(durasi) || 1;
+          return { nama: i[0].value.trim(), harga: angka(i[1]), bulan, hari, permanen, gratis, usd: dolar(i[2]) };
+        }
+        return { nama: i[0].value.trim(), tujuan: i[1].value.trim(), atas_nama: i[2].value.trim() };
+      }).filter(x => x.nama && (jenis === 'paket' ? (x.harga > 0 || x.gratis) : x.tujuan));
     }
     function muatLegal() {
       minta('/api/admin/legal').then(function (d) {
