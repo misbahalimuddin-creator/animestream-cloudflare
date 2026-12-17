@@ -1597,17 +1597,24 @@ async function runSync(env, onProgress = null, existingRunId = null) {
 }
 
 // Bersihkan riwayat pekerjaan background sekali per 24 jam. Tanpa ini tabel
-// sync_runs/sync_job_events terus bertambah setiap cron menit. Pekerjaan yang
-// masih running/queued tidak pernah dihapus.
+// sync_runs/sync_job_events terus bertambah setiap cron menit. Yang disimpan:
+// 5 pekerjaan terbaru (plus yang masih running/queued) dan 5 log terbaru.
 async function cleanupBackgroundHistory(env) {
   const terakhir = await appSetting(env.DB, 'background_cleanup_at', '');
   const terakhirMs = terakhir ? new Date(terakhir).getTime() : 0;
   if (Number.isFinite(terakhirMs) && terakhirMs > 0 && Date.now() - terakhirMs < 24 * 60 * 60 * 1000) return;
 
-  await env.DB.prepare(`DELETE FROM sync_job_events WHERE created_at < datetime('now', '-1 day')`).run();
+  await env.DB.prepare(`DELETE FROM sync_job_events WHERE id NOT IN (
+    SELECT id FROM sync_job_events ORDER BY id DESC LIMIT 5
+  )`).run();
   await env.DB.prepare(`DELETE FROM sync_runs
     WHERE status NOT IN ('running', 'queued')
-      AND COALESCE(finished_at, started_at, queued_at) < datetime('now', '-1 day')`).run();
+      AND id NOT IN (
+        SELECT id FROM sync_runs
+        WHERE status NOT IN ('running', 'queued')
+        ORDER BY id DESC LIMIT 5
+      )`).run();
+  await env.DB.prepare(`DELETE FROM sync_job_events WHERE run_id NOT IN (SELECT id FROM sync_runs)`).run();
   await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
     VALUES ('background_cleanup_at', ?, CURRENT_TIMESTAMP)
     ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
@@ -3542,7 +3549,7 @@ async function handleApi(request, env, ctx) {
     let events = [];
     if (eventRun) {
       const eventRows = await env.DB.prepare(`SELECT id, event_type, stage, level, message, progress_percent, progress_done, progress_total, created_at
-        FROM sync_job_events WHERE run_id = ? ORDER BY id DESC LIMIT 40`).bind(eventRun.id).all();
+        FROM sync_job_events WHERE run_id = ? ORDER BY id DESC LIMIT 5`).bind(eventRun.id).all();
       events = (eventRows.results || []).reverse();
     }
     return json({ success: true, items, active_job: activeJob, events, next_poll_ms: activeJob ? 2500 : 10000 });
