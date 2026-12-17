@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,follow">
   <title>User Profile · AnimeStream</title>
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.77">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.79">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; }
@@ -96,7 +96,19 @@
             <div><span>Price</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
-          <a href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Renew — same price</button></a>
+          <!-- Paid plan (including Permanent): renew button. Free (7-day) plan uses the upgrade prompt. -->
+          <a id="aksi-perpanjang" href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Renew — same price</button></a>
+          <div id="aksi-upgrade" hidden>
+            <p class="ket">The <b>Free 7 Days</b> plan is one-time only and <b>cannot be renewed</b>. To stay ad-free, upgrade to a paid plan of at least 1 month.</p>
+            <a href="/cara-jadi-member"><button type="button">See plans of 1 month and up</button></a>
+          </div>
+        </section>
+
+        <!-- Prompt for the account owner who is not a member (e.g. free period ended). -->
+        <section id="bagian-upgrade-tamu" hidden>
+          <h2>Not ad-free yet?</h2>
+          <p class="ket">Your ad-free status follows your account. Pick a paid plan of at least 1 month on the pricing page to switch it back on. The 7-day plan cannot be renewed — renewal starts at 1 month.</p>
+          <a href="/cara-jadi-member"><button type="button">See plans &amp; prices</button></a>
         </section>
 
         <section id="bagian-milik" hidden>
@@ -145,10 +157,16 @@
         ? '<img src="' + p.avatar_url.replace(/"/g, '') + '" alt="" referrerpolicy="no-referrer"/>'
         : (inisial || '?');
       var lencana = $('lencana');
+      // Permanent accounts store a far-future member_until; recognise them via
+      // the member_permanent flag (owner) or an implausible year.
+      var thnSampai = p.member_until ? new Date(p.member_until).getFullYear() : 0;
+      var permanen = p.member_permanent === true || thnSampai >= 9000;
       if (p.member) {
         lencana.className = 'lencana anggota';
         lencana.textContent = 'Member · ad-free';
-        $('status-anggota').textContent = 'Member until ' + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-');
+        $('status-anggota').textContent = permanen
+          ? 'Permanent member (ad-free forever)'
+          : ('Member until ' + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-'));
       } else {
         lencana.className = 'lencana biasa';
         lencana.textContent = 'Regular visitor';
@@ -157,21 +175,41 @@
       $('bergabung').textContent = p.gabung ? new Date(String(p.gabung).replace(' ', 'T') + (String(p.gabung).includes('Z') ? '' : 'Z')).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
 
       // Membership details are visible only to the account owner who is a member.
+      // `permanen` was computed above (member_permanent or far-future date).
       if (p.member && p.milik_sendiri) {
+        var gratis7 = !permanen && Number(p.member_days || 0) === 7;
         $('bagian-anggota').hidden = false;
+        $('bagian-upgrade-tamu').hidden = true;
         $('paket-nama').textContent = namaPaket(p.member_plan) || (p.member_bulan ? p.member_bulan + (p.member_bulan === 1 ? ' month' : ' months') : 'Membership');
-        $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' days' : '-';
-        $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' days';
-        $('paket-harga').textContent = Number(p.member_harga || 0) > 0
-        ? (Number(p.member_harga_usd || 0) > 0
-            ? 'US$' + Number(p.member_harga_usd).toFixed(2) + ' \u2248 Rp' + Number(p.member_harga).toLocaleString('id-ID')
-            : 'Rp' + Number(p.member_harga).toLocaleString('id-ID'))
-        : 'not set';
-        $('paket-catatan').textContent = 'Membership ends '
-          + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-')
-          + '. Renewing at the same price adds to your membership — the time you have left is kept, not lost.';
+        $('paket-masa').textContent = permanen ? 'Permanent' : (p.member_total_hari ? p.member_total_hari + ' days' : '-');
+        $('paket-sisa').textContent = permanen ? 'Unlimited' : (Number(p.member_sisa_hari || 0) + ' days');
+        $('paket-harga').textContent = gratis7 ? 'Free'
+          : (Number(p.member_harga || 0) > 0
+              ? (Number(p.member_harga_usd || 0) > 0
+                  ? 'US$' + Number(p.member_harga_usd).toFixed(2) + ' \u2248 Rp' + Number(p.member_harga).toLocaleString('id-ID')
+                  : 'Rp' + Number(p.member_harga).toLocaleString('id-ID'))
+              : 'not set');
+        $('paket-catatan').textContent = permanen
+          ? 'Your account is ad-free forever (Permanent plan). There is nothing to renew.'
+          : (gratis7
+              ? 'The Free 7 Days plan is one-time only and cannot be renewed. It ends '
+                + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-')
+                + '. After that, upgrade to a plan of at least 1 month to stay ad-free.'
+              : 'Membership ends '
+                + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-')
+                + '. Renewing at the same price adds to your membership — the time you have left is kept, not lost.');
+        // The renew button is only for paid plans (not free 7-day).
+        // Permanent accounts also show the renew button (can be purchased again
+        // even if not needed), but the free 7-day plan cannot be renewed.
+        $('aksi-perpanjang').hidden = gratis7;
+        $('aksi-upgrade').hidden = !gratis7;
       } else {
         $('bagian-anggota').hidden = true;
+        $('aksi-perpanjang').hidden = false;
+        $('aksi-upgrade').hidden = true;
+        // The account owner who is not a member (e.g. the free 7 days are over)
+        // gets an upgrade prompt to a plan of at least 1 month.
+        $('bagian-upgrade-tamu').hidden = !p.milik_sendiri;
       }
 
       if (p.milik_sendiri) {
@@ -255,6 +293,8 @@
     // Nama paket dari database ("1 bulan") diterjemahkan saat dirender.
     function namaPaket(nama) {
       var n = String(nama || '');
+      if (/^gratis\s*7\s*hari$/i.test(n.trim())) return 'Free 7 Days';
+      if (/^permanen$/i.test(n.trim())) return 'Permanent';
       var satuan = [['bulan', 'month'], ['hari', 'day'], ['tahun', 'year']];
       for (var i = 0; i < satuan.length; i++) {
         var m = n.match(new RegExp('^\\s*(\\d+)\\s*' + satuan[i][0] + '\\s*$', 'i'));
@@ -268,6 +308,6 @@
     else if (bayar === 'menunggu') tulis('The PayPal payment is not finished yet. Wait a moment, then reload this page.', '');
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.77" defer></script>
+  <script src="/assets/js/topbar.js?v=1.79" defer></script>
 </body>
 </html>

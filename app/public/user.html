@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,follow">
   <title>Profil Pengguna · AnimeStream</title>
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.77">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.79">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; }
@@ -98,7 +98,19 @@
             <div><span>Harga</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
-          <a href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Perpanjang — bayar harga yang sama</button></a>
+          <!-- Paket berbayar (termasuk Permanen): tombol perpanjang. Paket gratis (7 hari) memakai ajakan upgrade. -->
+          <a id="aksi-perpanjang" href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Perpanjang — bayar harga yang sama</button></a>
+          <div id="aksi-upgrade" hidden>
+            <p class="ket">Paket <b>Gratis 7 Hari</b> hanya berlaku sekali dan <b>tidak bisa diperpanjang</b>. Untuk tetap bebas iklan, naik ke paket berbayar minimal 1 bulan.</p>
+            <a href="/cara-jadi-member"><button type="button">Lihat paket 1 bulan ke atas</button></a>
+          </div>
+        </section>
+
+        <!-- Ajakan untuk pemilik akun yang belum berstatus anggota (mis. masa gratis habis). -->
+        <section id="bagian-upgrade-tamu" hidden>
+          <h2>Belum bebas iklan?</h2>
+          <p class="ket">Status bebas iklan mengikuti akunmu. Pilih paket berbayar minimal 1 bulan di halaman harga untuk mengaktifkannya kembali. Paket 7 hari tidak bisa diperpanjang — perpanjangan minimal 1 bulan.</p>
+          <a href="/cara-jadi-member"><button type="button">Lihat paket &amp; harga</button></a>
         </section>
 
         <section id="bagian-milik" hidden>
@@ -147,10 +159,16 @@
         ? '<img src="' + p.avatar_url.replace(/"/g, '') + '" alt="" referrerpolicy="no-referrer"/>'
         : (inisial || '?');
       var lencana = $('lencana');
+      // Akun permanen disimpan dengan member_until jauh di depan; kenali dari
+      // penanda member_permanent (untuk pemilik) atau tahun yang tidak wajar.
+      var thnSampai = p.member_until ? new Date(p.member_until).getFullYear() : 0;
+      var permanen = p.member_permanent === true || thnSampai >= 9000;
       if (p.member) {
         lencana.className = 'lencana anggota';
         lencana.textContent = 'Anggota · bebas iklan';
-        $('status-anggota').textContent = 'Anggota sampai ' + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-');
+        $('status-anggota').textContent = permanen
+          ? 'Anggota permanen (bebas iklan selamanya)'
+          : ('Anggota sampai ' + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-'));
       } else {
         lencana.className = 'lencana biasa';
         lencana.textContent = 'Pengunjung biasa';
@@ -159,21 +177,41 @@
       $('bergabung').textContent = p.gabung ? new Date(String(p.gabung).replace(' ', 'T') + (String(p.gabung).includes('Z') ? '' : 'Z')).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
 
       // Rincian keanggotaan hanya untuk pemilik akun yang berstatus anggota.
+      // `permanen` sudah dihitung di atas (member_permanent atau tanggal jauh).
       if (p.member && p.milik_sendiri) {
+        var gratis7 = !permanen && Number(p.member_days || 0) === 7;
         $('bagian-anggota').hidden = false;
+        $('bagian-upgrade-tamu').hidden = true;
         $('paket-nama').textContent = p.member_plan || (p.member_bulan ? p.member_bulan + ' Bulan' : 'Keanggotaan');
-        $('paket-masa').textContent = p.member_total_hari ? p.member_total_hari + ' hari' : '-';
-        $('paket-sisa').textContent = Number(p.member_sisa_hari || 0) + ' hari';
-        $('paket-harga').textContent = Number(p.member_harga || 0) > 0
-        ? (Number(p.member_harga_usd || 0) > 0
-            ? 'US$' + Number(p.member_harga_usd).toFixed(2) + ' \u2248 Rp' + Number(p.member_harga).toLocaleString('id-ID')
-            : 'Rp' + Number(p.member_harga).toLocaleString('id-ID'))
-        : 'belum diatur';
-        $('paket-catatan').textContent = 'Masa aktif berakhir '
-          + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
-          + '. Memperpanjang dengan harga yang sama akan menambah masa aktif — sisa yang masih berjalan tetap dihitung, tidak hangus.';
+        $('paket-masa').textContent = permanen ? 'Permanen' : (p.member_total_hari ? p.member_total_hari + ' hari' : '-');
+        $('paket-sisa').textContent = permanen ? 'Tak terbatas' : (Number(p.member_sisa_hari || 0) + ' hari');
+        $('paket-harga').textContent = gratis7 ? 'Gratis'
+          : (Number(p.member_harga || 0) > 0
+              ? (Number(p.member_harga_usd || 0) > 0
+                  ? 'US$' + Number(p.member_harga_usd).toFixed(2) + ' \u2248 Rp' + Number(p.member_harga).toLocaleString('id-ID')
+                  : 'Rp' + Number(p.member_harga).toLocaleString('id-ID'))
+              : 'belum diatur');
+        $('paket-catatan').textContent = permanen
+          ? 'Akunmu bebas iklan selamanya (paket Permanen). Tidak ada masa aktif yang perlu diperpanjang.'
+          : (gratis7
+              ? 'Paket Gratis 7 Hari berlaku sekali dan tidak bisa diperpanjang. Masa aktif berakhir '
+                + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
+                + '. Setelah itu, naik ke paket minimal 1 bulan untuk tetap bebas iklan.'
+              : 'Masa aktif berakhir '
+                + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
+                + '. Memperpanjang dengan harga yang sama akan menambah masa aktif — sisa yang masih berjalan tetap dihitung, tidak hangus.');
+        // Tombol perpanjang hanya untuk paket berbayar (bukan gratis 7 hari).
+        // Akun permanen juga menampilkan tombol perpanjang (bisa dibeli lagi
+        // walau tidak perlu), tapi paket gratis 7 hari tidak bisa diperpanjang.
+        $('aksi-perpanjang').hidden = gratis7;
+        $('aksi-upgrade').hidden = !gratis7;
       } else {
         $('bagian-anggota').hidden = true;
+        $('aksi-perpanjang').hidden = false;
+        $('aksi-upgrade').hidden = true;
+        // Pemilik akun yang belum anggota (mis. masa gratis 7 hari sudah habis)
+        // diberi ajakan upgrade ke paket minimal 1 bulan.
+        $('bagian-upgrade-tamu').hidden = !p.milik_sendiri;
       }
 
       if (p.milik_sendiri) {
@@ -259,6 +297,6 @@
     else if (bayar === 'menunggu') tulis('Pembayaran PayPal belum selesai. Tunggu sebentar, lalu muat ulang halaman ini.', '');
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.77" defer></script>
+  <script src="/assets/js/topbar.js?v=1.79" defer></script>
 </body>
 </html>

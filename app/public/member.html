@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,nofollow">
   <title>Akun &amp; Member · AnimeStream</title>
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.77">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.79">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; }
@@ -149,11 +149,17 @@
       $('judul').textContent = masuk ? ('Akun: ' + me.username) : 'Masuk atau Daftar';
       if (!masuk) return;
       $('tautan-profil').href = '/user/' + encodeURIComponent(me.username);
-      var sampai = me.member_until ? new Date(me.member_until).toLocaleDateString('id-ID') : '';
+      // Akun permanen memakai member_until jauh di depan; kenali dari penanda
+      // member_permanent atau tahun yang tidak wajar, lalu tampilkan "permanen".
+      var thnSampai = me.member_until ? new Date(me.member_until).getFullYear() : 0;
+      var permanen = me.member_permanent === true || thnSampai >= 9000;
+      var sampai = me.member_until && !permanen ? new Date(me.member_until).toLocaleDateString('id-ID') : '';
+      var status;
+      if (!me.member) status = 'Status: pengunjung biasa — iklan masih tampil.';
+      else if (permanen) status = 'Status: <b>anggota permanen</b> — iklan tidak ditampilkan selamanya. Paket Permanen dibeli sekali, bebas iklan seumur hidup.';
+      else status = 'Status: <b>anggota</b> — iklan tidak ditampilkan' + (sampai ? ' sampai ' + sampai : '') + '.';
       $('ringkas-akun').innerHTML = '<b>Halo, ' + me.username + '.</b><br/>'
-        + (me.member
-            ? 'Status: <b>anggota</b> — iklan tidak ditampilkan' + (sampai ? ' sampai ' + sampai : '')
-            : 'Status: pengunjung biasa — iklan masih tampil.')
+        + status
         + '<br/><span style="color:#a9b2c1">Untuk jadi anggota, tukarkan kode akses di bawah saat kamu sudah masuk.</span>';
       $('ket-kode').textContent = me.member
         ? 'Sudah anggota. Kode baru bisa dipakai untuk memperpanjang masa berlaku akunmu.'
@@ -238,6 +244,6 @@
     muat();
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.77" defer></script>
+  <script src="/assets/js/topbar.js?v=1.79" defer></script>
 </body>
 </html>

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.77">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.79">
 <title>Become a Member — Ad-Free · AnimeStream</title>
   <meta name="description" content="How to become an ad-free member: pick a plan, see the amount, pay, then activate your access code.">
-  <link rel="stylesheet" href="/assets/css/info.css?v=1.72">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.74">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -49,7 +49,7 @@
     <!-- 1. Choose your plan -->
     <div class="kartu" id="bagian-harga">
       <h2><span style="color:var(--biru)">1.</span> Choose your plan</h2>
-      <p class="petunjuk">Tap a plan. The amount you need to pay will appear in the next step.</p>
+      <p class="petunjuk">Tap a paid plan. The amount you need to pay will appear in the next step. The Free 7 Days plan activates automatically when you sign up — see the note on its card.</p>
       <div class="paket-grid" id="paket-grid"><p class="catatan">Loading plans…</p></div>
     </div>
 
@@ -160,6 +160,9 @@
     // pola yang lazim supaya halaman Inggris tidak menampilkan kata Indonesia.
     function namaPaket(p) {
       var n = String((p && p.nama) || '');
+      // Nama paket gratis diterjemahkan karena tersimpan dalam bahasa Indonesia.
+      if (/^gratis\s*7\s*hari$/i.test(n.trim())) return 'Free 7 Days';
+      if (/^permanen$/i.test(n.trim())) return 'Permanent';
       var satuan = [['bulan', 'month'], ['hari', 'day'], ['tahun', 'year']];
       for (var i = 0; i < satuan.length; i++) {
         var m = n.match(new RegExp('^\\s*(\\d+)\\s*' + satuan[i][0] + '\\s*$', 'i'));
@@ -175,12 +178,29 @@
     function renderPaket() {
       if (!paket.length) { $('paket-grid').innerHTML = '<p class="catatan">Prices not set yet. Contact the admin.</p>'; return; }
       var perBulan = paket.map(function (p) { return p.bulan > 0 ? p.harga / p.bulan : p.harga; });
-      var termurah = perBulan.indexOf(Math.min.apply(null, perBulan));
+      // "Best value" only considers paid plans, so the free plans (price 0)
+      // never carry that badge.
+      var termurah = -1, terendah = Infinity, jumlahBerbayar = 0;
+      paket.forEach(function (p, i) {
+        if (p.gratis || !(Number(p.harga) > 0)) return;
+        jumlahBerbayar++;
+        if (perBulan[i] < terendah) { terendah = perBulan[i]; termurah = i; }
+      });
       $('paket-grid').innerHTML = paket.map(function (p, i) {
+        // Free plan: no payment button. The card only explains how to get it
+        // (automatic on sign-up) with the matching call to action.
+        if (p.gratis) {
+          return '<div class="paket gratis">'
+            + '<span class="nama">' + esc(namaPaket(p)) + '</span>'
+            + '<span class="harga">Free</span>'
+            + '<span class="perbulan">Ad-free for 7 days. Automatic when you sign up — whether via regular registration or Google. One time only, cannot be renewed.</span>'
+            + '<a class="pilih" href="/member" style="display:block;text-align:center;text-decoration:none">Create a free account</a>'
+            + '</div>';
+        }
         var keterangan = p.bulan > 1 ? '≈ ' + rupiah(Math.round(perBulan[i])) + ' / month'
-          : (p.bulan === 1 ? 'per month' : (p.hari ? 'valid for ' + p.hari + ' days' : ''));
+          : (p.bulan === 1 ? 'per month' : (p.permanen ? 'One-time payment, ad-free forever' : (p.hari ? 'valid for ' + p.hari + ' days' : '')));
         return '<div class="paket' + (i === dipilih ? ' terpilih' : '') + '" data-paket="' + i + '" role="button" tabindex="0">'
-          + (i === termurah && paket.length > 1 ? '<span class="hemat">Best value</span>' : '')
+          + (i === termurah && jumlahBerbayar > 1 ? '<span class="hemat">Best value</span>' : '')
           + '<span class="nama">' + esc(namaPaket(p)) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
@@ -196,7 +216,7 @@
       $('tagihan').hidden = false;
       $('petunjuk-pilih').hidden = true;
       $('tagihan-nilai').textContent = rupiah(p.harga);
-      $('tagihan-untuk').textContent = 'Plan ' + namaPaket(p) + (p.bulan ? ' · valid for ' + p.bulan + (p.bulan === 1 ? ' month' : ' months') : '');
+      $('tagihan-untuk').textContent = 'Plan ' + namaPaket(p) + (p.bulan ? ' · valid for ' + p.bulan + (p.bulan === 1 ? ' month' : ' months') : (p.permanen ? ' · permanent' : ''));
       // PayPal route only available for plans with a USD price.
       var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
@@ -317,7 +337,8 @@
 
     fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paket = d.paket || []; cara = d.cara_bayar || []; usaha = d.usaha || {};
-      if (paket.length) dipilih = 0;
+      // Default selection: the first paid plan (free plans have no payment flow).
+      dipilih = paket.findIndex(function (p) { return !p.gratis && Number(p.harga) > 0; });
       renderPaket(); renderTagihan(); renderBayar(); renderKontak();
     }).catch(function () {
       $('paket-grid').innerHTML = '<p class="catatan">Failed to load prices. Reload this page.</p>';
@@ -325,6 +346,6 @@
     });
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.77" defer></script>
+  <script src="/assets/js/topbar.js?v=1.79" defer></script>
 </body>
 </html>

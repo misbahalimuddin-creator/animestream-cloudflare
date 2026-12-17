@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#111319">
   <meta name="robots" content="noindex,nofollow">
   <title>Account &amp; Membership · AnimeStream</title>
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.77">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.79">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; }
@@ -149,11 +149,17 @@
       $('judul').textContent = masuk ? ('Account: ' + me.username) : 'Sign in or Register';
       if (!masuk) return;
       $('tautan-profil').href = '/user/' + encodeURIComponent(me.username);
-      var sampai = me.member_until ? new Date(me.member_until).toLocaleDateString('en-GB') : '';
+      // Permanent accounts store a far-future member_until; recognise them via
+      // the member_permanent flag or an implausible year, then show "permanent".
+      var thnSampai = me.member_until ? new Date(me.member_until).getFullYear() : 0;
+      var permanen = me.member_permanent === true || thnSampai >= 9000;
+      var sampai = me.member_until && !permanen ? new Date(me.member_until).toLocaleDateString('en-GB') : '';
+      var status;
+      if (!me.member) status = 'Status: regular visitor — ads are still shown.';
+      else if (permanen) status = 'Status: <b>permanent member</b> — ads are never shown. The Permanent plan is a one-time purchase, ad-free for life.';
+      else status = 'Status: <b>member</b> — ads are not shown' + (sampai ? ' until ' + sampai : '') + '.';
       $('ringkas-akun').innerHTML = '<b>Hello, ' + me.username + '.</b><br/>'
-        + (me.member
-            ? 'Status: <b>member</b> — ads are not shown' + (sampai ? ' until ' + sampai : '')
-            : 'Status: regular visitor — ads are still shown.')
+        + status
         + '<br/><span style="color:#a9b2c1">To become a member, redeem an access code below while signed in.</span>';
       $('ket-kode').textContent = me.member
         ? 'You are a member. A new code can be used to extend your membership.'
@@ -238,6 +244,6 @@
     muat();
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.77" defer></script>
+  <script src="/assets/js/topbar.js?v=1.79" defer></script>
 </body>
 </html>

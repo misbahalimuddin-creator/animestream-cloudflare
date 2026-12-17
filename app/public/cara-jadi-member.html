@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111319">
-  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.77">
+  <link rel="stylesheet" href="/assets/css/topbar.css?v=1.79">
 <title>Cara Jadi Member — Bebas Iklan · AnimeStream</title>
   <meta name="description" content="Cara menjadi member bebas iklan: pilih paket, lihat nominalnya, bayar, lalu aktifkan kode akses.">
-  <link rel="stylesheet" href="/assets/css/info.css?v=1.72">
+  <link rel="stylesheet" href="/assets/css/info.css?v=1.74">
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -49,7 +49,7 @@
     <!-- 1. Pilih paket -->
     <div class="kartu" id="bagian-harga">
       <h2><span style="color:var(--biru)">1.</span> Pilih paketmu</h2>
-      <p class="petunjuk">Ketuk salah satu paket. Nominal yang harus dibayar akan muncul di langkah berikutnya.</p>
+      <p class="petunjuk">Ketuk salah satu paket berbayar. Nominal yang harus dibayar akan muncul di langkah berikutnya. Paket Gratis 7 Hari otomatis aktif saat kamu mendaftar — lihat keterangan di kartunya.</p>
       <div class="paket-grid" id="paket-grid"><p class="catatan">Memuat paket…</p></div>
     </div>
 
@@ -163,12 +163,29 @@
     function renderPaket() {
       if (!paket.length) { $('paket-grid').innerHTML = '<p class="catatan">Harga belum diatur. Hubungi pengelola.</p>'; return; }
       var perBulan = paket.map(function (p) { return p.bulan > 0 ? p.harga / p.bulan : p.harga; });
-      var termurah = perBulan.indexOf(Math.min.apply(null, perBulan));
+      // "Paling hemat" hanya dihitung di antara paket berbayar, supaya paket
+      // gratis (harga 0) tidak menyandang label itu.
+      var termurah = -1, terendah = Infinity, jumlahBerbayar = 0;
+      paket.forEach(function (p, i) {
+        if (p.gratis || !(Number(p.harga) > 0)) return;
+        jumlahBerbayar++;
+        if (perBulan[i] < terendah) { terendah = perBulan[i]; termurah = i; }
+      });
       $('paket-grid').innerHTML = paket.map(function (p, i) {
+        // Paket gratis: tanpa tombol bayar. Kartu hanya menjelaskan cara
+        // mendapatkannya (otomatis saat mendaftar) dengan ajakan yang sesuai.
+        if (p.gratis) {
+          return '<div class="paket gratis">'
+            + '<span class="nama">' + esc(p.nama) + '</span>'
+            + '<span class="harga">Gratis</span>'
+            + '<span class="perbulan">Bebas iklan selama 7 hari. Otomatis saat kamu mendaftar — baik pendaftaran biasa maupun Google. Sekali saja, tidak bisa diperpanjang.</span>'
+            + '<a class="pilih" href="/member" style="display:block;text-align:center;text-decoration:none">Daftar akun gratis</a>'
+            + '</div>';
+        }
         var keterangan = p.bulan > 1 ? '≈ ' + rupiah(Math.round(perBulan[i])) + ' / bulan'
-          : (p.bulan === 1 ? 'per bulan' : (p.hari ? 'berlaku ' + p.hari + ' hari' : ''));
+          : (p.bulan === 1 ? 'per bulan' : (p.permanen ? 'Sekali bayar, bebas iklan selamanya' : (p.hari ? 'berlaku ' + p.hari + ' hari' : '')));
         return '<div class="paket' + (i === dipilih ? ' terpilih' : '') + '" data-paket="' + i + '" role="button" tabindex="0">'
-          + (i === termurah && paket.length > 1 ? '<span class="hemat">Paling hemat</span>' : '')
+          + (i === termurah && jumlahBerbayar > 1 ? '<span class="hemat">Paling hemat</span>' : '')
           + '<span class="nama">' + esc(p.nama) + '</span>'
           + '<span class="harga">' + rupiah(p.harga) + '</span>'
           + '<span class="perbulan">' + keterangan + '</span>'
@@ -184,7 +201,7 @@
       $('tagihan').hidden = false;
       $('petunjuk-pilih').hidden = true;
       $('tagihan-nilai').textContent = rupiah(p.harga);
-      $('tagihan-untuk').textContent = 'Paket ' + p.nama + (p.bulan ? ' · berlaku ' + p.bulan + ' bulan' : '');
+      $('tagihan-untuk').textContent = 'Paket ' + p.nama + (p.bulan ? ' · berlaku ' + p.bulan + ' bulan' : (p.permanen ? ' · berlaku permanen' : ''));
       // Jalur PayPal hanya untuk paket yang punya harga dolar.
       var bisaPaypal = paypal.siap && usdPaket(p) > 0;
       $('paypal-kotak').hidden = !bisaPaypal;
@@ -305,7 +322,8 @@
 
     fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paket = d.paket || []; cara = d.cara_bayar || []; usaha = d.usaha || {};
-      if (paket.length) dipilih = 0;
+      // Pilihan awal: paket berbayar pertama (paket gratis tidak punya alur bayar).
+      dipilih = paket.findIndex(function (p) { return !p.gratis && Number(p.harga) > 0; });
       renderPaket(); renderTagihan(); renderBayar(); renderKontak();
     }).catch(function () {
       $('paket-grid').innerHTML = '<p class="catatan">Gagal memuat harga. Muat ulang halaman ini.</p>';
@@ -313,6 +331,6 @@
     });
   })();
   </script>
-  <script src="/assets/js/topbar.js?v=1.77" defer></script>
+  <script src="/assets/js/topbar.js?v=1.79" defer></script>
 </body>
 </html>
