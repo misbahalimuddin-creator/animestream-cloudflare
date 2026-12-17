@@ -128,10 +128,23 @@
     // PayPal route state: whether it's ready to use, and whether the visitor is logged in.
     var paypal = { siap: false, masuk: false };
     // Trakteer route state: whether the support page URL is configured.
-    var trakteer = { siap: false, url: '', username: '', instruksi_id: '', instruksi_en: '' };
+    var trakteer = { siap: false, url: '', username: '', unit_price: 0, instruksi_id: '', instruksi_en: '' };
 
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
     function rupiah(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
+    // Trakteer uses ?quantity=N on the /tip page. Compute from plan price
+    // divided by unit price (e.g. Rp5.000): Rp10.000 = quantity 2.
+    function trakteerUrl(p) {
+      if (!trakteer.url) return '';
+      var unit = Number(trakteer.unit_price || 0) > 0 ? Number(trakteer.unit_price) : 5000;
+      var qty = Math.max(1, Math.round(Number(p.harga || 0) / unit));
+      try {
+        var u = new URL(trakteer.url);
+        if (!/\/tip\/?$/i.test(u.pathname)) u.pathname = u.pathname.replace(/\/$/, '') + '/tip';
+        u.searchParams.set('quantity', String(qty));
+        return u.href;
+      } catch (e) { return trakteer.url; }
+    }
     function isi(t) { return t ? '<span class="isian">' + esc(t) + '</span>' : '<span class="isian kosong">not set</span>'; }
 
     function berhasil(tombol, labelAsli) {
@@ -233,7 +246,7 @@
       if (bisaTrakteer) {
         var templatTrakteer = (document.documentElement.lang === 'en' ? trakteer.instruksi_en : trakteer.instruksi_id) || '';
         $('trakteer-instruksi').textContent = templatTrakteer.split('{paket}').join(namaPaket(p)).split('{harga}').join(rupiah(p.harga));
-        $('trakteer-tombol').href = trakteer.url;
+        $('trakteer-tombol').href = trakteerUrl(p);
         $('trakteer-tombol').textContent = 'Support via Trakteer · ' + rupiah(p.harga);
       }
       $('salin-nominal').textContent = 'Copy amount';
@@ -329,6 +342,7 @@
     fetch('/api/trakteer/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       trakteer.siap = d.siap === true;
       trakteer.url = d.url || '';
+      trakteer.unit_price = Number(d.unit_price || 0);
       trakteer.username = d.username || '';
       trakteer.instruksi_id = d.instruksi_id || '';
       trakteer.instruksi_en = d.instruksi_en || '';

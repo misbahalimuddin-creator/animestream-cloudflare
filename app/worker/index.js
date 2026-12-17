@@ -2333,6 +2333,7 @@ async function handleApi(request, env, ctx) {
       siap: t.aktif && Boolean(t.url),
       url: t.url,
       username: t.username,
+      unit_price: t.unit_price || 0,
       instruksi_id: 'Dukung paket {paket} ({harga}) lewat Trakteer, lalu tulis `username: <namamu di AnimeStream>` di kolom pesan dukungan. Status anggota aktif sendiri setelah pembayaran masuk — tanpa mengirim bukti.',
       instruksi_en: 'Support the {paket} plan ({harga}) via Trakteer, then write `username: <your AnimeStream username>` in the support message field. Member status activates automatically once payment is received — no need to send proof.'
     }, 200, 300);
