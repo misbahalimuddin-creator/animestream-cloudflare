@@ -342,6 +342,27 @@
         .catch(function (err) { tulis($('pengguna-pesan'), err.message, 'error'); t.disabled = false; });
     });
 
+    // Penghapusan akun permanen: hanya untuk pelanggaran S&K atau akun kena hack.
+    // Konfirmasi memakai pengetikan ulang username + alasan wajib, supaya tidak
+    // terhapus karena salah klik.
+    $('daftar').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-hapus]');
+      if (!t) return;
+      var nama = t.getAttribute('data-hapus');
+      var konfirmasi = prompt('HAPUS PERMANEN akun "' + nama + '"?\n\nKetik username persis untuk konfirmasi:');
+      if (konfirmasi !== nama) { alert('Username tidak cocok. Penghapusan dibatalkan.'); return; }
+      var alasan = prompt('Alasan penghapusan (wajib) — mis. melanggar syarat & ketentuan atau akun kena hack:', '');
+      if (alasan === null) return;
+      if (!alasan.trim()) { alert('Alasan wajib diisi.'); return; }
+      t.disabled = true; tulis($('pengguna-pesan'), 'Menghapus akun…');
+      minta('/api/admin/users/delete', { method: 'POST', body: JSON.stringify({ username: nama, alasan: alasan.trim() }) })
+        .then(function (d) {
+          tulis($('pengguna-pesan'), d.message || 'Akun dihapus.', 'success');
+          muatPengguna($('cari') ? $('cari').value.trim() : '');
+        })
+        .catch(function (err) { tulis($('pengguna-pesan'), err.message, 'error'); t.disabled = false; });
+    });
+
     $('kode-tabel').addEventListener('click', function (e) {
       var t = e.target.closest('[data-revoke]');
       if (!t) return;
@@ -376,6 +397,7 @@
               + '<a class="button secondary" href="/user/' + encodeURIComponent(u.username) + '" target="_blank" rel="noopener" style="padding:6px 10px;font-size:11px">Lihat</a>'
               // Tombol pembatalan hanya muncul untuk akun yang memang berstatus anggota.
               + (u.member ? '<button class="button secondary" type="button" data-batalkan="' + esc(u.username) + '" style="padding:6px 10px;font-size:11px">Batalkan paket</button>' : '')
+              + '<button class="button secondary" type="button" data-hapus="' + esc(u.username) + '" style="padding:6px 10px;font-size:11px;color:#ff8a8a">Hapus akun</button>'
               + '</div>';
           }).join('');
         })

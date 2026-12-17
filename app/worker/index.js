@@ -2607,6 +2607,31 @@ async function handleApi(request, env, ctx) {
     });
   }
 
+  // Menghapus akun pengguna secara permanen. Dipakai pengelola untuk akun yang
+  // melanggar syarat & ketentuan atau dilaporkan kena hack. Sesi pengguna otomatis
+  // tidak berlaku karena baris users-nya sudah tidak ada.
+  if (path === '/api/admin/users/delete' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const nama = text(body.username || '', 40);
+    const alasan = text(body.alasan || body.reason || '', 200);
+    if (!nama) return json({ success: false, error: 'Sebutkan username akun yang akan dihapus.' }, 400);
+    if (!alasan) return json({ success: false, error: 'Alasan penghapusan wajib diisi.' }, 400);
+    const pengguna = await env.DB.prepare('SELECT id, username, email FROM users WHERE username = ? COLLATE NOCASE')
+      .bind(nama).first();
+    if (!pengguna) return json({ success: false, error: 'Akun itu tidak ditemukan.' }, 404);
+    // Kode akses yang sudah dipakai akun ini tetap tercatat sebagai terpakai,
+    // tetapi tautan ke akunnya dilepas supaya tidak menunjuk baris yang hilang.
+    await env.DB.prepare('UPDATE membership_codes SET used_by = NULL, used_by_username = ? WHERE used_by = ?')
+      .bind('', pengguna.id).run().catch(() => {});
+    await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(pengguna.id).run();
+    return json({
+      success: true, username: pengguna.username,
+      message: `Akun ${pengguna.username} dihapus permanen. Alasan: ${alasan}`
+    });
+  }
+
   // Membatalkan paket seorang anggota dari panel: statusnya dicabut seketika dan
   // iklan tampil lagi untuk akun itu. Berbeda dari menonaktifkan kode akses —
   // yang memotong masa aktif sebanyak bulan kode itu — pembatalan di sini
