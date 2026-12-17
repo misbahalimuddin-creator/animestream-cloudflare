@@ -1596,6 +1596,24 @@ async function runSync(env, onProgress = null, existingRunId = null) {
   }
 }
 
+// Bersihkan riwayat pekerjaan background sekali per 24 jam. Tanpa ini tabel
+// sync_runs/sync_job_events terus bertambah setiap cron menit. Pekerjaan yang
+// masih running/queued tidak pernah dihapus.
+async function cleanupBackgroundHistory(env) {
+  const terakhir = await appSetting(env.DB, 'background_cleanup_at', '');
+  const terakhirMs = terakhir ? new Date(terakhir).getTime() : 0;
+  if (Number.isFinite(terakhirMs) && terakhirMs > 0 && Date.now() - terakhirMs < 24 * 60 * 60 * 1000) return;
+
+  await env.DB.prepare(`DELETE FROM sync_job_events WHERE created_at < datetime('now', '-1 day')`).run();
+  await env.DB.prepare(`DELETE FROM sync_runs
+    WHERE status NOT IN ('running', 'queued')
+      AND COALESCE(finished_at, started_at, queued_at) < datetime('now', '-1 day')`).run();
+  await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+    VALUES ('background_cleanup_at', ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+    .bind(new Date().toISOString()).run();
+}
+
 async function processBackgroundSyncQueue(env, scheduledTime = Date.now()) {
   // Isi versi sinopsis Indonesia yang belum ada, sedikit demi sedikit (biaya AI sekali saja).
   try { await lengkapiSinopsisIndonesia(env, 2); } catch { /* jangan ganggu sinkronisasi */ }
@@ -5145,6 +5163,8 @@ export default {
     await pindahkanMediaLama(env).catch(error => console.error('[media pindah]', error?.message ?? error));
     // Setelah rahasianya ada: alamat gambar lama dialihkan ke domain drive.
     await alihkanTautanMedia(env).catch(error => console.error('[media tautan]', error?.message ?? error));
+    // Riwayat pekerjaan background dibersihkan sekali per 24 jam.
+    await cleanupBackgroundHistory(env).catch(error => console.error('[bersih latar]', error?.message ?? error));
     await processBackgroundSyncQueue(env, controller?.scheduledTime || Date.now());
   }
 };
