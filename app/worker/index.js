@@ -2356,6 +2356,12 @@ async function handleApi(request, env, ctx) {
     const supporterName = text(data.supporter_name || '', 80);
     const supporterEmail = text(data.supporter_email || '', 120);
     const supporterMessage = text(data.supporter_message || '', 500);
+    // Payload uji dari tombol "Send Webhook Test" memakai transaction_id berawalan
+    // "test-". Jawab sukses singkat tanpa mencatat pembayaran, supaya tidak
+    // mengotori daftar tinjauan dan pesannya muat di panel Trakteer.
+    if (String(data.transaction_id || '').toLowerCase().startsWith('test-')) {
+      return json({ success: true, status: 'ok', message: 'Test webhook diterima.' });
+    }
     // Dokumentasi Trakteer: type 'tip' untuk trakteeran. Event lain diabaikan
     // agar tidak salah mengaktifkan anggota.
     const jenisEvent = String(data.type || 'tip').toLowerCase();
