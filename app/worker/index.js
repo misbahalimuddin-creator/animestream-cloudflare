@@ -2412,6 +2412,24 @@ async function handleApi(request, env, ctx) {
     // berulang tidak menambah masa anggota dua kali. INSERT OR IGNORE: changes=0
     // berarti order_key ini sudah pernah tercatat.
     const orderKey = await trakteerOrderKey(data);
+    // Notifikasi admin (email + Telegram) untuk hasil transaksi Trakteer.
+    const beritahuAdmin = (status, pesan) => {
+      const info = {
+        status, username: username || '', supporter: supporterName,
+        jumlah: totalRupiah, quantity, paket: cocok ? cocok.nama : '',
+        order: orderKey, pesan
+      };
+      jalankanLatar(ctx, kirimNotifikasi(env, 'trakteer-admin', info).catch(() => {}));
+      const judul = status === 'dibayar' ? 'BERHASIL' : 'PERLU TINJAU';
+      const teks = `<b>Trakteer ${judul}</b>\n`
+        + `Supporter: ${escHtml(supporterName || '-')}\n`
+        + `Akun: ${escHtml(username || '-')}\n`
+        + `Nominal: Rp${Number(totalRupiah || 0).toLocaleString('id-ID')} (${quantity} unit)\n`
+        + `Paket: ${escHtml(cocok ? cocok.nama : '-')}\n`
+        + `Order: ${escHtml(orderKey)}\n`
+        + (pesan ? `Catatan: ${escHtml(pesan)}` : '');
+      jalankanLatar(ctx, kirimTelegramAdmin(env, teks).catch(() => {}));
+    };
     const reservasi = await env.DB.prepare(`INSERT OR IGNORE INTO trakteer_payments
         (order_key, user_id, username, plan_nama, bulan, jumlah_rupiah, quantity, unit, supporter_name, supporter_email, supporter_message, status)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`)
@@ -2425,12 +2443,14 @@ async function handleApi(request, env, ctx) {
     // Nominal tidak cocok paket mana pun → perlu_tinjau (jangan aktifkan).
     if (!cocok) {
       await env.DB.prepare(`UPDATE trakteer_payments SET status = 'perlu_tinjau' WHERE order_key = ?`).bind(orderKey).run();
+      beritahuAdmin('perlu_tinjau', 'Nominal tidak cocok paket');
       return json({ success: true, status: 'perlu_tinjau', message: 'Nominal tidak cocok paket; dicatat.' });
     }
 
     // Pengguna tidak ketemu → perlu_tinjau (jangan aktifkan).
     if (!user) {
       await env.DB.prepare(`UPDATE trakteer_payments SET status = 'perlu_tinjau' WHERE order_key = ?`).bind(orderKey).run();
+      beritahuAdmin('perlu_tinjau', 'Pendukung bukan pengguna');
       return json({ success: true, status: 'perlu_tinjau', message: 'Pendukung bukan pengguna; dicatat.' });
     }
 
@@ -2439,6 +2459,7 @@ async function handleApi(request, env, ctx) {
       { plan: cocok.nama, harga: cocok.harga, catatan: 'Trakteer: ' + supporterName });
     await env.DB.prepare(`UPDATE trakteer_payments SET status = 'dibayar', plan_nama = ?, bulan = ?, sampai = ?, dibayar = ? WHERE order_key = ?`)
       .bind(cocok.nama, cocok.bulan, sampai, new Date().toISOString(), orderKey).run();
+    beritahuAdmin('dibayar', `Aktif sampai ${String(sampai).slice(0, 10)}`);
 
     return json({ success: true, status: 'dibayar',
       message: `Anggota ${username} aktif sampai ${String(sampai).slice(0, 10)}.` });
@@ -2589,6 +2610,9 @@ async function handleApi(request, env, ctx) {
       pengaturan: {
         aktif: t.aktif, username: t.username, url: t.url,
         unit_price: t.unit_price || 0,
+        telegram_aktif: t.telegram_aktif,
+        telegram_token_terisi: Boolean(t.telegram_bot_token),
+        telegram_chat_id: t.telegram_chat_id,
         url_terisi: Boolean(t.url),
         webhook_siap: webhookSiap,
         alamat_webhook: `${asal}/api/trakteer/webhook`
@@ -2601,10 +2625,14 @@ async function handleApi(request, env, ctx) {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
     const body = await request.json().catch(() => ({}));
+    const lama = await bacaPengaturanTrakteer(env);
     const nilai = {
       aktif: body.aktif === true,
       username: text(body.username || '', 60),
       unit_price: Math.max(0, Math.round(Number(body.unit_price || 0))),
+      telegram_aktif: body.telegram_aktif === true,
+      telegram_bot_token: String(body.telegram_bot_token || '').trim() || lama.telegram_bot_token,
+      telegram_chat_id: text(body.telegram_chat_id || '', 80),
       url: safeHttpsUrl(body.url || '') || (text(body.username || '', 60) ? `https://trakteer.id/${encodeURIComponent(text(body.username || '', 60))}` : '')
     };
     await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
@@ -4340,7 +4368,10 @@ async function bacaPengaturanTrakteer(env) {
     aktif: data.aktif === true,
     username: text(data.username || '', 60),
     url: safeHttpsUrl(data.url) || (data.username ? `https://trakteer.id/${encodeURIComponent(data.username)}` : ''),
-    unit_price: Math.max(0, Math.round(Number(data.unit_price || 0)))
+    unit_price: Math.max(0, Math.round(Number(data.unit_price || 0))),
+    telegram_aktif: data.telegram_aktif === true,
+    telegram_bot_token: String(data.telegram_bot_token || ''),
+    telegram_chat_id: String(data.telegram_chat_id || '')
   };
 }
 
@@ -4888,6 +4919,18 @@ function kerangkaEmail(judul, isi, kaki) {
 
 // Kirim notifikasi yang relevan. Selalu dibungkus try/catch oleh pemanggil,
 // supaya kegagalan email tidak pernah menggagalkan pendaftaran atau penukaran kode.
+async function kirimTelegramAdmin(env, teks) {
+  const t = await bacaPengaturanTrakteer(env);
+  if (!t.telegram_aktif || !t.telegram_bot_token || !t.telegram_chat_id) return;
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${t.telegram_bot_token}/sendMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: t.telegram_chat_id, text: teks, parse_mode: 'HTML', disable_web_page_preview: true })
+    });
+    return resp.ok;
+  } catch { return false; }
+}
+
 async function kirimNotifikasi(env, jenis, data) {
   const cfg = await bacaPengaturanEmail(env);
   if (!cfg.aktif || !perlengkapanEmailAda(cfg)) return;
@@ -4952,6 +4995,23 @@ async function kirimNotifikasi(env, jenis, data) {
              ${data.catatan ? 'Alasan: ' + escHtml(data.catatan) + '.' : ''}
              Iklan akan tampil lagi untuk akunmu.`,
         'Pemberitahuan dari Animeku ID.')
+    });
+  }
+
+  if (jenis === 'trakteer-admin' && cfg.notif_admin && cfg.admin_email) {
+    const sukses = data.status === 'dibayar';
+    await kirimEmail(env, {
+      to: cfg.admin_email,
+      subject: sukses ? 'Trakteer BERHASIL: ' + (data.username || data.supporter || '') : 'Trakteer PERLU TINJAU',
+      html: kerangkaEmail(sukses ? 'Transaksi Trakteer berhasil' : 'Transaksi Trakteer perlu ditinjau',
+        `Status: <b>${escHtml(data.status || '-')}</b><br/>
+         Supporter: <b>${escHtml(data.supporter || '-')}</b><br/>
+         Akun: <b>${escHtml(data.username || '-')}</b><br/>
+         Nominal: <b>Rp${Number(data.jumlah || 0).toLocaleString('id-ID')}</b> (${Number(data.quantity || 0)} unit)<br/>
+         Paket: <b>${escHtml(data.paket || '-')}</b><br/>
+         Order: ${escHtml(data.order || '-')}<br/>
+         ${data.pesan ? 'Catatan: ' + escHtml(data.pesan) : ''}`,
+        'Pemberitahuan transaksi Trakteer untuk pengelola situs.')
     });
   }
 

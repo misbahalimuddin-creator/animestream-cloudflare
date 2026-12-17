@@ -231,6 +231,12 @@
                 <div><label for="trakteer-url">Alamat halaman dukungan</label><input type="text" id="trakteer-url" placeholder="https://trakteer.id/animekuid"/></div>
                 <div><label for="trakteer-unit">Harga per unit (Rp)</label><input type="text" id="trakteer-unit" inputmode="numeric" placeholder="5000"/></div>
               </div>
+              <div class="saklar" style="margin-top:10px"><input type="checkbox" id="trakteer-telegram-aktif"/><label for="trakteer-telegram-aktif">Kirim notifikasi transaksi ke Telegram admin</label></div>
+              <div class="email-grid" style="margin-top:10px">
+                <div><label for="trakteer-telegram-token">Token bot Telegram</label><input type="password" id="trakteer-telegram-token" placeholder="isi hanya bila ingin mengganti"/></div>
+                <div><label for="trakteer-telegram-chat">Chat ID admin</label><input type="text" id="trakteer-telegram-chat" placeholder="mis. 8682584267"/></div>
+              </div>
+              <p class="form-note" style="margin-top:6px">Status token Telegram: <b id="trakteer-telegram-status">memuat…</b> — token disimpan di pengaturan dan tidak pernah ditampilkan kembali.</p>
               <p class="form-note" style="margin-top:10px">Kosongkan alamat bila ingin dibentuk otomatis dari nama pengguna. Alamat webhook yang didaftarkan di Trakteer:</p>
               <div class="alamat-balik" id="trakteer-alamat-webhook">memuat…</div>
               <p class="form-note" style="margin-top:10px">Status token webhook: <b id="trakteer-webhook-status">memuat…</b> — nilainya diisi lewat <code>wrangler secret put TRAKTEER_WEBHOOK_TOKEN</code> dan tidak pernah ditampilkan di sini.</p>
@@ -521,6 +527,9 @@
         setValue('trakteer-username', p.username || '');
         setValue('trakteer-url', p.url || '');
         setValue('trakteer-unit', p.unit_price || '');
+        $('trakteer-telegram-aktif').checked = !!p.telegram_aktif;
+        setValue('trakteer-telegram-chat', p.telegram_chat_id || '');
+        $('trakteer-telegram-status').textContent = p.telegram_token_terisi ? '(sudah tersimpan — isi hanya bila ingin mengganti)' : '(belum ada)';
         $('trakteer-webhook-status').textContent = p.webhook_siap ? 'sudah diatur' : 'belum diatur';
         $('trakteer-alamat-webhook').textContent = p.alamat_webhook || 'memuat…';
       }).catch(function (e) { tulis(TK, e.message, 'error'); });
@@ -532,9 +541,12 @@
         aktif: $('trakteer-aktif').checked,
         username: $('trakteer-username').value.trim(),
         url: $('trakteer-url').value.trim(),
-        unit_price: Number($('trakteer-unit').value.replace(/[^0-9]/g, '')) || 0
+        unit_price: Number($('trakteer-unit').value.replace(/[^0-9]/g, '')) || 0,
+        telegram_aktif: $('trakteer-telegram-aktif').checked,
+        telegram_bot_token: $('trakteer-telegram-token').value,
+        telegram_chat_id: $('trakteer-telegram-chat').value.trim()
       }) })
-        .then(function (d) { tulis(TK, d.message || 'Tersimpan.', 'success'); muatTrakteer(); })
+        .then(function (d) { tulis(TK, d.message || 'Tersimpan.', 'success'); $('trakteer-telegram-token').value = ''; muatTrakteer(); })
         .catch(function (e) { tulis(TK, e.message, 'error'); })
         .then(function () { b.disabled = false; });
     });
