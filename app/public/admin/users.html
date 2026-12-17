@@ -229,6 +229,7 @@
               <div class="email-grid" style="margin-top:12px">
                 <div><label for="trakteer-username">Nama pengguna Trakteer</label><input type="text" id="trakteer-username" maxlength="60" placeholder="mis. animekuid"/></div>
                 <div><label for="trakteer-url">Alamat halaman dukungan</label><input type="text" id="trakteer-url" placeholder="https://trakteer.id/animekuid"/></div>
+                <div><label for="trakteer-unit">Harga per unit (Rp)</label><input type="text" id="trakteer-unit" inputmode="numeric" placeholder="5000"/></div>
               </div>
               <p class="form-note" style="margin-top:10px">Kosongkan alamat bila ingin dibentuk otomatis dari nama pengguna. Alamat webhook yang didaftarkan di Trakteer:</p>
               <div class="alamat-balik" id="trakteer-alamat-webhook">memuat…</div>
@@ -519,6 +520,7 @@
         $('trakteer-aktif').checked = !!p.aktif;
         setValue('trakteer-username', p.username || '');
         setValue('trakteer-url', p.url || '');
+        setValue('trakteer-unit', p.unit_price || '');
         $('trakteer-webhook-status').textContent = p.webhook_siap ? 'sudah diatur' : 'belum diatur';
         $('trakteer-alamat-webhook').textContent = p.alamat_webhook || 'memuat…';
       }).catch(function (e) { tulis(TK, e.message, 'error'); });
@@ -529,7 +531,8 @@
       minta('/api/admin/trakteer', { method: 'POST', body: JSON.stringify({
         aktif: $('trakteer-aktif').checked,
         username: $('trakteer-username').value.trim(),
-        url: $('trakteer-url').value.trim()
+        url: $('trakteer-url').value.trim(),
+        unit_price: Number($('trakteer-unit').value.replace(/[^0-9]/g, '')) || 0
       }) })
         .then(function (d) { tulis(TK, d.message || 'Tersimpan.', 'success'); muatTrakteer(); })
         .catch(function (e) { tulis(TK, e.message, 'error'); })

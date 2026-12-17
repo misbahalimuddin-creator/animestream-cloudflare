@@ -2369,17 +2369,24 @@ async function handleApi(request, env, ctx) {
       return json({ success: true, status: 'diabaikan', message: `Event ${jenisEvent} bukan tip; diabaikan.` });
     }
 
-    // `price` pada payload Trakteer adalah total nominal tip (bukan harga per
-    // unit), jadi JANGAN dikalikan quantity lagi. Dukung angka maupun string
-    // "Rp 5.000".
+    // `price` pada payload Trakteer adalah harga SATU unit (contoh "Rp 5.000"),
+    // sedangkan `quantity` jumlah unit. Total = harga unit × quantity. Contoh:
+    // 5.000 × 2 = 10.000.
     const hargaMentah = data.price ?? 0;
     const hargaAngka = Number(hargaMentah);
-    const totalRupiah = Math.max(0, Math.round(
+    const hargaPerUnit = Math.max(0, Math.round(
       Number.isFinite(hargaAngka) && hargaAngka > 0
         ? hargaAngka
         : Number(String(hargaMentah).replace(/[^0-9]/g, '')) || 0
     ));
-    const quantity = Math.max(1, Math.round(Number(data.quantity || 1)));
+    const quantityMentah = Math.max(1, Math.round(Number(data.quantity || 1)));
+    const totalRupiah = hargaPerUnit * quantityMentah;
+    // Trakteer kadang mengirim quantity=1 walau nominalnya beberapa unit.
+    // Normalisasi ke harga unit yang diatur di panel (mis. Kopi Rp5.000:
+    // Rp10.000 = 2 unit). Bila pengaturan kosong, pakai 5.000.
+    const tcfg = await bacaPengaturanTrakteer(env);
+    const hargaUnit = tcfg.unit_price > 0 ? tcfg.unit_price : 5000;
+    const quantity = Math.max(quantityMentah, Math.round(totalRupiah / hargaUnit) || 1);
 
     // Cocokkan total ke paket (nominal 0 / tidak cocok ⇒ cocok null ⇒ perlu_tinjau).
     const daftar = await bacaDaftarPaket(env);
@@ -2580,6 +2587,7 @@ async function handleApi(request, env, ctx) {
       success: true,
       pengaturan: {
         aktif: t.aktif, username: t.username, url: t.url,
+        unit_price: t.unit_price || 0,
         url_terisi: Boolean(t.url),
         webhook_siap: webhookSiap,
         alamat_webhook: `${asal}/api/trakteer/webhook`
@@ -2595,6 +2603,7 @@ async function handleApi(request, env, ctx) {
     const nilai = {
       aktif: body.aktif === true,
       username: text(body.username || '', 60),
+      unit_price: Math.max(0, Math.round(Number(body.unit_price || 0))),
       url: safeHttpsUrl(body.url || '') || (text(body.username || '', 60) ? `https://trakteer.id/${encodeURIComponent(text(body.username || '', 60))}` : '')
     };
     await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
@@ -4329,7 +4338,8 @@ async function bacaPengaturanTrakteer(env) {
   return {
     aktif: data.aktif === true,
     username: text(data.username || '', 60),
-    url: safeHttpsUrl(data.url) || (data.username ? `https://trakteer.id/${encodeURIComponent(data.username)}` : '')
+    url: safeHttpsUrl(data.url) || (data.username ? `https://trakteer.id/${encodeURIComponent(data.username)}` : ''),
+    unit_price: Math.max(0, Math.round(Number(data.unit_price || 0)))
   };
 }
 
