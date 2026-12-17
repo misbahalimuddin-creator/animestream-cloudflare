@@ -87,14 +87,13 @@
           <dt id="dt-email" hidden>Email</dt><dd id="email" hidden>-</dd>
         </dl>
 
-        <!-- Rincian keanggotaan: paket, masa aktif, sisa masa aktif, harga.
+        <!-- Rincian keanggotaan: paket, masa aktif, dan harga.
              Hanya ditampilkan kepada pemilik akun yang statusnya anggota. -->
         <section id="bagian-anggota" hidden>
           <h2>Keanggotaanmu</h2>
           <div class="rincian">
             <div><span>Paket</span><b id="paket-nama">-</b></div>
             <div><span>Masa aktif</span><b id="paket-masa">-</b></div>
-            <div><span>Sisa masa aktif <small>(hari ini tidak dihitung)</small></span><b id="paket-sisa">-</b></div>
             <div><span>Harga</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
@@ -184,7 +183,6 @@
         $('bagian-upgrade-tamu').hidden = true;
         $('paket-nama').textContent = p.member_plan || (p.member_bulan ? p.member_bulan + ' Bulan' : 'Keanggotaan');
         $('paket-masa').textContent = permanen ? 'Permanen' : (p.member_total_hari ? p.member_total_hari + ' hari' : '-');
-        $('paket-sisa').textContent = permanen ? 'Tak terbatas' : (Number(p.member_sisa_hari || 0) + ' hari');
         $('paket-harga').textContent = gratis7 ? 'Gratis'
           : (Number(p.member_harga || 0) > 0
               ? (Number(p.member_harga_usd || 0) > 0

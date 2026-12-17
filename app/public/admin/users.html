@@ -58,14 +58,24 @@
             <div class="admin-card">
               <div class="provider-health-heading"><div>
                 <h2>Kode akses anggota (bebas iklan)</h2>
-                <p>Buat kode di sini, lalu kirimkan ke pendukung setelah pembayarannya masuk — atau isi alamat emailnya supaya kodenya terkirim otomatis. Satu kode hanya bisa dipakai <b>sekali</b>, dan berlaku selama jumlah bulan yang kamu pilih sejak kode itu dipakai. <b>Kode hanya ditampilkan sekali</b> — salin dulu sebelum meninggalkan halaman ini.</p>
+                <p>Buat kode di sini, lalu kirimkan ke pendukung setelah pembayarannya masuk — atau isi alamat emailnya supaya kodenya terkirim otomatis. Satu kode hanya bisa dipakai <b>sekali</b>, dan berlaku sesuai durasi yang kamu pilih (7 hari, 1 bulan, hingga permanen) sejak kode itu dipakai. <b>Kode hanya ditampilkan sekali</b> — salin dulu sebelum meninggalkan halaman ini.</p>
               </div></div>
 
               <div class="feature-list" id="stat-kode"><span>Memuat…</span></div>
 
               <div class="email-grid" style="margin-top:12px">
                 <div><label for="kode-label">Keterangan (mis. nama pembeli)</label><input type="text" id="kode-label" maxlength="80" placeholder="transfer 12 Des"/></div>
-                <div><label for="kode-bulan">Berlaku (bulan)</label><input type="text" id="kode-bulan" inputmode="numeric" value="1"/></div>
+                <div><label for="kode-bulan">Durasi berlaku</label>
+                  <select id="kode-bulan">
+                    <option value="7hari">7 Hari (gratis)</option>
+                    <option value="1" selected>1 Bulan</option>
+                    <option value="3">3 Bulan</option>
+                    <option value="6">6 Bulan</option>
+                    <option value="12">12 Bulan</option>
+                    <option value="24">24 Bulan</option>
+                    <option value="permanen">Permanen</option>
+                  </select>
+                </div>
                 <div><label for="kode-jumlah">Jumlah kode</label><input type="text" id="kode-jumlah" inputmode="numeric" value="1"/></div>
                 <div><label for="kode-email">Kirim kode ke email (opsional)</label><input type="email" id="kode-email" placeholder="pembeli@contoh.id"/></div>
               </div>
@@ -244,6 +254,13 @@
     var P = $('email-pesan'), G = $('google-pesan');
     function tulis(el, teks, jenis) { el.textContent = teks || ''; el.className = 'message ' + (jenis || ''); }
     function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    // Durasi kode: 0 bulan + 0 hari = permanen; 0 bulan + 7 hari = 7 hari.
+    function durasiKode(k) {
+      var b = Number(k.months || 0), h = Number(k.days || 0);
+      if (!b && !h) return 'permanen';
+      if (h > 0) return h + ' hari';
+      return b + ' bulan';
+    }
     function minta(path, opsi) {
       return fetch(path, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, opsi || {}, {
         headers: Object.assign({}, (opsi && opsi.headers) || {}, (opsi && opsi.body ? { 'content-type': 'application/json' } : {}))
@@ -279,7 +296,7 @@
           var warna = k.status === 'tersedia' ? '#4ade80' : (k.status === 'dipakai' ? '#93a3b8' : '#f87171');
           return '<div class="pengguna-item">'
             + '<div class="pengguna-utama"><strong>••••-' + esc(k.code_hint || '????') + '</strong>'
-            + '<span class="muted">' + esc(k.label || 'tanpa keterangan') + ' · ' + Number(k.months || 0) + ' bulan'
+            + '<span class="muted">' + esc(k.label || 'tanpa keterangan') + ' · ' + durasiKode(k)
             + (k.used_by_username ? ' · dipakai oleh ' + esc(k.used_by_username) : '') + '</span></div>'
             + '<div style="text-align:right;margin-left:auto">'
             + '<span style="color:' + warna + ';font-size:12px;font-weight:700">' + esc(k.status) + '</span>'
@@ -298,7 +315,7 @@
       var b = $('kode-buat'); b.disabled = true; tulis($('kode-pesan'), 'Membuat kode…');
       minta('/api/admin/membership', { method: 'POST', body: JSON.stringify({
         label: $('kode-label').value.trim(),
-        bulan: Number($('kode-bulan').value || 1),
+        durasi: $('kode-bulan').value,
         jumlah: Number($('kode-jumlah').value || 1),
         // Bila diisi, kodenya langsung dikirim ke alamat ini.
         email: $('kode-email').value.trim()

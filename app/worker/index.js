@@ -1941,7 +1941,7 @@ async function handleApi(request, env, ctx) {
     const kode = String(body.code || '').trim();
     if (kode.replace(/[^A-Za-z0-9]/g, '').length < 8) return json({ success: false, error: 'Kode terlalu pendek. Periksa kembali penulisannya.' }, 400);
     const hash = await memberCodeHash(kode);
-    const baris = await env.DB.prepare('SELECT id, label, active, used_at, expires_at FROM membership_codes WHERE code_hash = ?')
+    const baris = await env.DB.prepare('SELECT id, label, months, days, active, used_at, expires_at FROM membership_codes WHERE code_hash = ?')
       .bind(hash).first();
     if (!baris) return json({ success: false, error: 'Kode tidak dikenali. Periksa kembali penulisannya.' }, 404);
     if (!baris.active) return json({ success: false, error: 'Kode ini sudah dinonaktifkan.' }, 403);
@@ -1951,10 +1951,12 @@ async function handleApi(request, env, ctx) {
     if (baris.expires_at && new Date(baris.expires_at).getTime() < Date.now()) {
       return json({ success: false, error: 'Kode ini sudah lewat batas waktunya. Minta kode baru ke pengelola.' }, 410);
     }
-    // months = 0 berarti kode Permanen (bukan kode 1 bulan).
+    // months=0 & days=0 berarti kode Permanen; months=0 & days=7 berarti 7 hari.
     const bulanKode = Math.max(0, Number(baris.months || 0));
-    const permanenKode = bulanKode === 0;
-    const masaMs = permanenKode ? 0 : Math.max(1, bulanKode) * 30 * 86400000;
+    const hariKode = Math.max(0, Number(baris.days || 0));
+    const permanenKode = bulanKode === 0 && hariKode === 0;
+    const durasiHariKode = permanenKode ? 0 : (hariKode > 0 ? hariKode : Math.max(1, bulanKode) * 30);
+    const masaMs = durasiHariKode * 86400000;
     // Kode diklaim lebih dulu supaya dua orang tidak bisa memakai kode yang sama.
     const diklaim = await env.DB.prepare('UPDATE membership_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL')
       .bind(baris.id).run();
@@ -1970,9 +1972,10 @@ async function handleApi(request, env, ctx) {
         .bind(pengguna.id, pengguna.username, baris.id).run();
       const paket = permanenKode
         ? (await bacaDaftarPaket(env)).find(p => p.permanen === true) || null
-        : (await bacaDaftarPaket(env)).find(p => Number(p.bulan || 0) === bulanKode) || null;
+        : (hariKode > 0 ? null : (await bacaDaftarPaket(env)).find(p => Number(p.bulan || 0) === bulanKode) || null);
       const sampai = await tambahMasaAnggota(env, pengguna, bulanKode, {
-        plan: paket ? paket.nama : (permanenKode ? NAMA_PAKET_PERMANEN : (bulanKode + ' Bulan')),
+        hari: hariKode,
+        plan: paket ? paket.nama : (permanenKode ? NAMA_PAKET_PERMANEN : (hariKode > 0 ? NAMA_PAKET_GRATIS_7 : (bulanKode + ' Bulan'))),
         harga: paket ? paket.harga : 0,
         catatan: baris.label || 'kode akses'
       });
@@ -1980,8 +1983,10 @@ async function handleApi(request, env, ctx) {
         email: pengguna.email || '', username: pengguna.username, sampai, label: baris.label || ''
       }).catch(() => {}));
       return json({
-        success: true, akun: true, expires_at: sampai, sisa_hari: hariTersisa(sampai),
-        message: `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)} — sisa ${hariTersisa(sampai)} hari. Iklan tidak ditampilkan selama kamu masuk.`
+        success: true, akun: true, expires_at: sampai, sisa_hari: permanenKode ? 0 : hariTersisa(sampai),
+        message: permanenKode
+          ? `Akun ${pengguna.username} kini anggota permanen — iklan tidak ditampilkan selama kamu masuk.`
+          : `Akun ${pengguna.username} kini anggota sampai ${String(sampai).slice(0, 10)} — sisa ${hariTersisa(sampai)} hari. Iklan tidak ditampilkan selama kamu masuk.`
       });
     }
     const masaPerangkat = permanenKode ? MASA_PERMANEN : new Date(Date.now() + masaMs).toISOString();
@@ -2255,7 +2260,7 @@ async function handleApi(request, env, ctx) {
         }).catch(() => {}));
         if (hasil.kode) {
           jalankanLatar(ctx, kirimNotifikasi(env, 'kode', {
-            email: hasil.email || '', codes: [hasil.kode], bulan: hasil.bulan || 1,
+            email: hasil.email || '', codes: [hasil.kode], bulan: hasil.bulan || 1, durasi: hasil.durasi || '',
             catatan: `Terima kasih, pembayaranmu sudah diterima. Akunmu aktif sampai ${String(hasil.sampai).slice(0, 10)}.`
           }).catch(() => {}));
         }
@@ -2298,7 +2303,7 @@ async function handleApi(request, env, ctx) {
         }).catch(() => {}));
         if (hasil.kode) {
           jalankanLatar(ctx, kirimNotifikasi(env, 'kode', {
-            email: hasil.email || '', codes: [hasil.kode], bulan: hasil.bulan || 1,
+            email: hasil.email || '', codes: [hasil.kode], bulan: hasil.bulan || 1, durasi: hasil.durasi || '',
             catatan: `Terima kasih, pembayaranmu sudah diterima. Akunmu aktif sampai ${String(hasil.sampai).slice(0, 10)}.`
           }).catch(() => {}));
         }
@@ -2830,7 +2835,7 @@ async function handleApi(request, env, ctx) {
   if (path === '/api/admin/membership' && method === 'GET') {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
-    const rows = await env.DB.prepare(`SELECT id, code_hint, label, months, active, used_at, expires_at, created_at, used_by_username
+    const rows = await env.DB.prepare(`SELECT id, code_hint, label, months, days, active, used_at, expires_at, created_at, used_by_username
       FROM membership_codes ORDER BY id DESC LIMIT 200`).all();
     const item = rows.results || [];
     // Ringkasan akun pengguna: berguna untuk melihat berapa yang sudah mendaftar
@@ -2859,33 +2864,46 @@ async function handleApi(request, env, ctx) {
     if (unauthorized) return unauthorized;
     const body = await request.json().catch(() => ({}));
     const jumlah = Math.max(1, Math.min(25, Number(body.jumlah || 1)));
-    const bulan = Math.max(1, Math.min(60, Number(body.bulan || 1)));
+    // Durasi dipilih lewat dropdown: '7hari', '1', '3', '6', '12', '24',
+    // atau 'permanen'. months=0 + days=7 = 7 hari; months=0 + days=0 = permanen.
+    const pilihan = String(body.durasi || body.bulan || '1').trim().toLowerCase();
+    let bulan = 1, hari = 0, permanen = false;
+    if (pilihan === 'permanen') {
+      bulan = 0; permanen = true;
+    } else if (pilihan === '7hari' || pilihan === '7') {
+      bulan = 0; hari = 7;
+    } else {
+      bulan = Math.max(1, Math.min(60, Math.round(Number(pilihan) || 1)));
+    }
     const label = text(body.label || '', 80);
     const email = text(body.email || '', 120);
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ success: false, error: 'Alamat email tujuan tidak sah.' }, 400);
-    const kadaluarsa = new Date(Date.now() + bulan * 30 * 86400000).toISOString();
+    // Ini batas waktu KODE boleh ditukar, bukan durasi keanggotaan.
+    const kadaluarsa = new Date(Date.now() + (permanen ? 365 : 30) * 86400000).toISOString();
     const dibuat = [];
     for (let i = 0; i < jumlah; i++) {
       const kode = buatKodeAnggota();
       const hint = kode.slice(-4);
-      await env.DB.prepare(`INSERT INTO membership_codes (code_hash, code_hint, label, months, active, expires_at)
-        VALUES (?, ?, ?, ?, 1, ?)`).bind(await memberCodeHash(kode), hint, label, bulan, kadaluarsa).run();
+      await env.DB.prepare(`INSERT INTO membership_codes (code_hash, code_hint, label, months, days, active, expires_at)
+        VALUES (?, ?, ?, ?, ?, 1, ?)`).bind(await memberCodeHash(kode), hint, label, bulan, hari, kadaluarsa).run();
       dibuat.push(kode);
     }
+    const durasi = permanen ? 'permanen' : (hari ? `${hari} hari` : `${bulan} bulan`);
     // Kode bisa langsung dikirim ke alamat pembeli; hasilnya dilaporkan apa adanya
     // supaya pengelola tahu kapan harus menyalin manual.
     let kabarEmail = '';
     if (email) {
       const hasil = await kirimNotifikasi(env, 'kode', {
-        email, codes: dibuat, bulan, catatan: label ? `Keterangan: ${label}` : ''
+        email, codes: dibuat, bulan, hari, durasi, permanen,
+        catatan: label ? `Keterangan: ${label}` : ''
       });
       kabarEmail = (hasil && hasil.ok)
         ? ` Kodenya sudah dikirim ke ${email}.`
         : ` Email belum terkirim${hasil && hasil.pesan ? `: ${hasil.pesan}` : ''} — salin manual di bawah.`;
     }
     return json({
-      success: true, codes: dibuat, bulan, expires_at: kadaluarsa, email_terkirim: Boolean(email && kabarEmail.includes('sudah dikirim')),
-      message: `${dibuat.length} kode dibuat (berlaku ${bulan} bulan bila dipakai).${kabarEmail || ' Salin sekarang — kode hanya ditampilkan sekali ini.'}`
+      success: true, codes: dibuat, bulan, hari, permanen, durasi, expires_at: kadaluarsa, email_terkirim: Boolean(email && kabarEmail.includes('sudah dikirim')),
+      message: `${dibuat.length} kode dibuat (berlaku ${durasi} bila dipakai).${kabarEmail || ' Salin sekarang — kode hanya ditampilkan sekali ini.'}`
     });
   }
 
@@ -2894,7 +2912,7 @@ async function handleApi(request, env, ctx) {
     if (unauthorized) return unauthorized;
     const id = Number(path.slice('/api/admin/membership/'.length, -'/revoke'.length));
     if (!Number.isInteger(id) || id <= 0) return json({ success: false, error: 'ID kode tidak valid.' }, 400);
-    const kode = await env.DB.prepare('SELECT id, months, used_at, used_by, used_by_username FROM membership_codes WHERE id = ?')
+    const kode = await env.DB.prepare('SELECT id, months, days, used_at, used_by, used_by_username FROM membership_codes WHERE id = ?')
       .bind(id).first();
     if (!kode) return json({ success: false, error: 'Kode tidak ditemukan.' }, 404);
     await env.DB.prepare('UPDATE membership_codes SET active = 0 WHERE id = ?').bind(id).run();
@@ -2904,14 +2922,24 @@ async function handleApi(request, env, ctx) {
     // penanda itu, dan itu disebutkan apa adanya di pesannya.
     let pesan = 'Kode dinonaktifkan. Kode ini belum dipakai, jadi tidak ada status anggota yang perlu diubah.';
     if (kode.used_by) {
-      const pemakai = await env.DB.prepare('SELECT id, username, member_until FROM users WHERE id = ?').bind(kode.used_by).first();
+      const pemakai = await env.DB.prepare('SELECT id, username, member_until, member_permanent FROM users WHERE id = ?').bind(kode.used_by).first();
       if (pemakai) {
-        const sampai = potongMasaAnggota(pemakai.member_until, kode.months);
-        await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
-          .bind(sampai, sampai ? 'sebagian masa anggota dicabut bersama kodenya' : '', pemakai.id).run();
-        pesan = sampai
-          ? `Kode dinonaktifkan. Masa anggota ${pemakai.username} dikurangi ${Number(kode.months || 1)} bulan, kini berlaku sampai ${String(sampai).slice(0, 10)}.`
-          : `Kode dinonaktifkan. Status anggota ${pemakai.username} kini dicabut — iklan tampil kembali untuk akun itu.`;
+        const kodePermanen = Number(kode.months || 0) === 0 && Number(kode.days || 0) === 0;
+        if (kodePermanen || Number(pemakai.member_permanent || 0) === 1) {
+          await env.DB.prepare(`UPDATE users SET member_until = NULL, member_plan = '', member_harga = 0,
+              member_months = 0, member_days = 0, member_permanent = 0, member_reminder_at = NULL,
+              member_note = ? WHERE id = ?`)
+            .bind('status permanen dicabut bersama kodenya', pemakai.id).run();
+          pesan = `Kode dinonaktifkan. Status permanen ${pemakai.username} dicabut — iklan tampil kembali untuk akun itu.`;
+        } else {
+          const sampai = potongMasaAnggota(pemakai.member_until, kode.months, kode.days);
+          await env.DB.prepare('UPDATE users SET member_until = ?, member_note = ? WHERE id = ?')
+            .bind(sampai, sampai ? 'sebagian masa anggota dicabut bersama kodenya' : '', pemakai.id).run();
+          const durasi = Number(kode.days || 0) > 0 ? `${Number(kode.days)} hari` : `${Number(kode.months || 1)} bulan`;
+          pesan = sampai
+            ? `Kode dinonaktifkan. Masa anggota ${pemakai.username} dikurangi ${durasi}, kini berlaku sampai ${String(sampai).slice(0, 10)}.`
+            : `Kode dinonaktifkan. Status anggota ${pemakai.username} kini dicabut — iklan tampil kembali untuk akun itu.`;
+        }
       }
     } else if (kode.used_at) {
       pesan = 'Kode dinonaktifkan. Kode ini dipakai sebelum catatan pemakai ada, jadi status anggotanya tidak ikut berubah — periksa akunnya di daftar pengguna bila perlu dicabut.';
@@ -3966,9 +3994,12 @@ function penggunaAnggota(user) {
 // ditambahkan ke sisa yang masih berjalan, jadi waktu tersisa tidak hangus.
 // Penanda pengingat dikosongkan agar masa aktif berikutnya mendapat pengingat
 // 7 hari sendiri.
-async function tambahMasaAnggota(env, pengguna, bulan, { plan = '', harga = 0, catatan = '' } = {}) {
+async function tambahMasaAnggota(env, pengguna, bulan, { hari = 0, plan = '', harga = 0, catatan = '' } = {}) {
   const sudahPermanen = Number(pengguna.member_permanent || 0) === 1;
-  const beliPermanen = Math.round(Number(bulan || 0)) === 0 && !sudahPermanen;
+  const hariAman = Math.max(0, Math.round(Number(hari || 0)));
+  const bulanMasuk = Math.max(0, Math.round(Number(bulan || 0)));
+  // Permanen hanya bila tidak ada durasi bulan/hari sama sekali.
+  const beliPermanen = bulanMasuk === 0 && hariAman === 0 && !sudahPermanen;
 
   // Membeli paket Permanen: set member_permanent=1, member_until=MASA_PERMANEN
   if (beliPermanen) {
@@ -3982,20 +4013,23 @@ async function tambahMasaAnggota(env, pengguna, bulan, { plan = '', harga = 0, c
     return sampai;
   }
 
-  const bulanAman = Math.max(1, Math.round(Number(bulan || 1)));
+  const bulanAman = Math.max(1, bulanMasuk || 1);
+  const durasiHari = hariAman > 0 ? hariAman : bulanAman * 30;
   const mulai = !sudahPermanen && penggunaAnggota(pengguna) ? new Date(pengguna.member_until).getTime() : Date.now();
   const sampai = sudahPermanen
     ? String(pengguna.member_until || MASA_PERMANEN)
-    : new Date(Math.max(mulai, Date.now()) + bulanAman * 30 * 86400000).toISOString();
+    : new Date(Math.max(mulai, Date.now()) + durasiHari * 86400000).toISOString();
   // Paket berbayar/harian menggantikan status gratis lama: member_days dan
   // member_permanent dikosongkan (kecuali akun yang memang permanen).
   await env.DB.prepare(`UPDATE users SET member_until = ?, member_note = ?,
-      member_plan = ?, member_harga = ?, member_months = ?, member_days = 0,
+      member_plan = ?, member_harga = ?, member_months = ?, member_days = ?,
       member_permanent = ?, member_reminder_at = NULL WHERE id = ?`)
     .bind(sampai, text(catatan || 'perpanjangan', 80),
-      sudahPermanen ? NAMA_PAKET_PERMANEN : (plan || `${bulanAman} Bulan`),
+      sudahPermanen ? NAMA_PAKET_PERMANEN : (plan || (hariAman > 0 ? `${hariAman} Hari` : `${bulanAman} Bulan`)),
       sudahPermanen ? 0 : Math.max(0, Math.round(Number(harga || 0))),
-      sudahPermanen ? 0 : bulanAman, sudahPermanen ? 1 : 0, pengguna.id).run();
+      sudahPermanen ? 0 : (hariAman > 0 ? 0 : bulanAman),
+      sudahPermanen ? 0 : hariAman,
+      sudahPermanen ? 1 : 0, pengguna.id).run();
   return sampai;
 }
 
@@ -4133,11 +4167,12 @@ async function bacaPengaturanTrakteer(env) {
 // Kode yang dicabut mengurangi masa anggota sebanyak bulan kode itu — bukan
 // menghapus semuanya, supaya pemakai yang menukar beberapa kode hanya kehilangan
 // bagian milik kode yang dicabut. Bila sisanya sudah lewat, statusnya dihapus.
-function potongMasaAnggota(memberUntil, bulan) {
+function potongMasaAnggota(memberUntil, bulan, hari = 0) {
   if (!memberUntil) return null;
   const sampai = new Date(memberUntil).getTime();
   if (!Number.isFinite(sampai)) return null;
-  const sisa = sampai - Math.max(1, Number(bulan) || 1) * 30 * 86400000;
+  const durasiHari = Number(hari || 0) > 0 ? Number(hari) : Math.max(1, Number(bulan) || 1) * 30;
+  const sisa = sampai - durasiHari * 86400000;
   return sisa > Date.now() ? new Date(sisa).toISOString() : null;
 }
 
@@ -4381,6 +4416,7 @@ async function lunasiPembayaranPaypal(env, orderId, ringkas) {
       sampai = ?, dibayar = CURRENT_TIMESTAMP WHERE id = ? AND status <> 'dibayar'`)
     .bind(ringkas.capture_id || null, ringkas.email || '', sampai, baris.id).run();
   return { ok: true, sudah: false, sampai, kode, bulan: bulanKode,
+           durasi: bulanKode === 0 ? 'permanen' : `${bulanKode} bulan`,
            paket: baris.plan_nama || '', jumlah: `${baris.mata_uang || 'USD'} ${Number(baris.jumlah || 0).toFixed(2)}`,
            username: pengguna.username, email: pengguna.email || '', pengguna };
 }
@@ -4712,7 +4748,7 @@ async function kirimNotifikasi(env, jenis, data) {
       subject: data.codes.length > 1 ? `${data.codes.length} kode akses keanggotaan Animeku ID` : 'Kode akses keanggotaan Animeku ID',
       html: kerangkaEmail('Kode aksesmu',
         `${data.catatan ? escHtml(data.catatan) + '<br/><br/>' : ''}
-         Kode akses (berlaku <b>${escHtml(String(data.bulan || 1))} bulan</b> sejak ditukar, satu kali pakai):<br/><br/>
+         Kode akses (berlaku <b>${escHtml(String(data.durasi || ((data.bulan || 1) + ' bulan')))}</b> sejak ditukar, satu kali pakai):<br/><br/>
          ${daftarKode}<br/><br/>
          Cara pakai: masuk ke akunmu di
          <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a>,

@@ -92,7 +92,6 @@
           <div class="rincian">
             <div><span>Plan</span><b id="paket-nama">-</b></div>
             <div><span>Duration</span><b id="paket-masa">-</b></div>
-            <div><span>Days remaining <small>(today not counted)</small></span><b id="paket-sisa">-</b></div>
             <div><span>Price</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
@@ -182,7 +181,6 @@
         $('bagian-upgrade-tamu').hidden = true;
         $('paket-nama').textContent = namaPaket(p.member_plan) || (p.member_bulan ? p.member_bulan + (p.member_bulan === 1 ? ' month' : ' months') : 'Membership');
         $('paket-masa').textContent = permanen ? 'Permanent' : (p.member_total_hari ? p.member_total_hari + ' days' : '-');
-        $('paket-sisa').textContent = permanen ? 'Unlimited' : (Number(p.member_sisa_hari || 0) + ' days');
         $('paket-harga').textContent = gratis7 ? 'Free'
           : (Number(p.member_harga || 0) > 0
               ? (Number(p.member_harga_usd || 0) > 0
