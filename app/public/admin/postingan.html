@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111319"><link data-site-favicon="" href="/assets/images/favicon.svg" rel="icon" type="image/svg+xml"/>
+  <title>Postingan & Akses - AnimeStream Admin</title>
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1.70">
+  <style>
+    .postingan-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 14px; margin-top: 14px; }
+    .season-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+    .season-tab { border: 1px solid #2a2f3a; background: #161a22; color: #eef2f8; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+    .season-tab.active { border-color: #58a6ff; color: #58a6ff; }
+    @media (max-width: 820px) { .postingan-layout { grid-template-columns: 1fr; } }
+    .postingan-list { display: flex; flex-direction: column; gap: 7px; max-height: 62vh; overflow: auto; padding-right: 4px; }
+    .postingan-item { text-align: left; border: 1px solid #2a2f3a; background: #161a22; color: #eef2f8; border-radius: 10px; padding: 9px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+    .postingan-item:hover { border-color: #3b4a63; }
+    .postingan-item.active { border-color: #58a6ff; box-shadow: 0 0 0 1px #58a6ff inset; }
+    .postingan-item strong { font-size: 13px; }
+    .postingan-item small { font-size: 11px; opacity: .62; }
+    .postingan-detail { border: 1px solid #2a2f3a; border-radius: 12px; padding: 14px; background: #12161d; }
+    .postingan-detail h2 { margin: 0 0 4px; font-size: 16px; }
+    .postingan-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+    .postingan-episode { display: flex; align-items: center; gap: 10px; padding: 8px 9px; border-bottom: 1px solid #202632; }
+    .postingan-episode:last-child { border-bottom: 0; }
+    .postingan-episode .nama { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tombol-akses { border: 1px solid #3a2730; background: #2a1c22; color: #f87171; border-radius: 999px; font-size: 11px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+    .tombol-akses.publik { border-color: #1b3a2a; background: #10251b; color: #4ade80; }
+    .tanda.posting { background: #3a2a10; color: #fbbf24; }
+  </style>
+</head>
+<body class="admin-pending" data-admin-page="postingan">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="admin-brand" href="/admin/dashboard">ANIME<b>STREAM</b></a>
+      <div class="admin-side-caption">WORKSPACE</div>
+      <a class="admin-nav" href="/admin/dashboard" data-page="dashboard"><span>▦</span>Dashboard</a><a class="admin-nav" href="/admin/sync" data-page="sync"><span>⟳</span>Sinkronisasi</a><a class="admin-nav" href="/admin/background" data-page="background"><span>▣</span>Pekerjaan Background</a><a class="admin-nav" href="/admin/series" data-page="series"><span>▤</span>Kelola Series</a><a class="admin-nav" href="/admin/metadata" data-page="metadata"><span>✦</span>Metadata & Media</a><a class="admin-nav" href="/admin/media" data-page="media"><span>▨</span>Media Library</a><a class="admin-nav" href="/admin/slider" data-page="slider"><span>▣</span>Slider Beranda</a><a class="admin-nav" href="/admin/ads" data-page="ads"><span>▧</span>Ads Management</a><a class="admin-nav" href="/admin/postingan" data-page="postingan"><span>▤</span>Postingan</a><a class="admin-nav" href="/admin/users" data-page="users"><span>◉</span>Pengguna &amp; Email</a><a class="admin-nav" href="/admin/settings" data-page="settings"><span>⚙</span>Pengaturan</a><a class="admin-nav" href="/admin/logs" data-page="logs"><span>☷</span>Riwayat Aktivitas</a>
+      <div class="admin-sidebar-bottom"><a href="/" target="_blank" rel="noopener">↗ Lihat Website</a><small>AnimeStream AutoSite v1.100.0</small></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Postingan &amp; Akses</span></div></header>
+      <div class="admin-content">
+        <section class="admin-intro"><div><span class="eyebrow">KONTROL AKSES</span><h1>Postingan &amp; Akses</h1><p>Atur anime mana yang postingannya khusus member, dan episode mana yang tombol download-nya khusus member. Pengunjung biasa tetap bisa menonton kecuali postingan ditandai member-only.</p></div></section>
+
+        <div class="admin-card">
+          <div class="provider-health-heading"><div><h2>Daftar anime</h2><p>Pilih kategori di atas, lalu pilih anime. Tombol di kanan mengatur akses per postingan/episode.</p></div></div>
+          <div class="season-tabs" id="genre-tabs" role="tablist" aria-label="Kategori anime"></div>
+          <div class="postingan-layout">
+            <div class="postingan-list" id="anime-list"><p class="muted">Memuat anime…</p></div>
+            <div class="postingan-detail" id="detail-panel"><p class="muted">Pilih satu anime untuk mengatur akses.</p></div>
+          </div>
+          <div id="postingan-pesan" class="message" aria-live="polite"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function pesan(teks, jenis) { var el = $('postingan-pesan'); el.textContent = teks || ''; el.className = 'message ' + (jenis || ''); }
+    function minta(path, opsi) {
+      return fetch(path, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, opsi || {}, {
+        headers: Object.assign({}, (opsi && opsi.headers) || {}, (opsi && opsi.body ? { 'content-type': 'application/json' } : {}))
+      })).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok || d.success === false) throw new Error(d.error || ('HTTP ' + r.status));
+          return d;
+        });
+      });
+    }
+
+    var semua = [], genres = [], aktif = 'Semua', dipilih = '', detail = null;
+
+    function renderGenre() {
+      var tabs = ['Semua'].concat(genres);
+      $('genre-tabs').innerHTML = tabs.map(function (g) {
+        return '<button class="season-tab ' + (g === aktif ? 'active' : '') + '" type="button" data-genre="' + esc(g) + '">' + esc(g) + '</button>';
+      }).join('');
+    }
+
+    function renderList() {
+      var items = semua.filter(function (a) { return aktif === 'Semua' || a.genres.indexOf(aktif) !== -1; });
+      if (!items.length) { $('anime-list').innerHTML = '<p class="muted">Tidak ada anime di kategori ini.</p>'; return; }
+      $('anime-list').innerHTML = items.map(function (a) {
+        return '<button class="postingan-item ' + (dipilih === a.slug ? 'active' : '') + '" type="button" data-slug="' + esc(a.slug) + '">'
+          + '<strong>' + esc(a.title) + '</strong>'
+          + '<small>' + a.episode_count + ' episode · ' + esc((a.genres || []).slice(0, 3).join(', ') || 'tanpa genre') + '</small>'
+          + '<span class="tanda ' + (a.post_member_only ? 'posting' : 'biasa') + '">' + (a.post_member_only ? 'Post member-only' : 'Post publik') + '</span>'
+          + '</button>';
+      }).join('');
+    }
+
+    function renderDetail() {
+      if (!detail) { $('detail-panel').innerHTML = '<p class="muted">Pilih satu anime untuk mengatur akses.</p>'; return; }
+      var a = detail.anime;
+      var episodeHtml = detail.episodes.length ? detail.episodes.map(function (e, i) {
+        return '<div class="postingan-episode">'
+          + '<span class="nama"><b>' + esc(e.label || ('Episode ' + e.number)) + '</b> · ' + esc(e.season) + '</span>'
+          + '<button class="tombol-akses ' + (e.download_member_only ? '' : 'publik') + '" type="button" data-ep="' + i + '">'
+          + (e.download_member_only ? 'Download: Member' : 'Download: Publik') + '</button>'
+          + '</div>';
+      }).join('') : '<p class="muted">Belum ada episode.</p>';
+      $('detail-panel').innerHTML = '<h2>' + esc(a.title) + '</h2>'
+        + '<p class="muted" style="font-size:12px;margin:0 0 8px">' + esc((a.genres || []).join(', ') || 'tanpa genre') + ' · ' + detail.episodes.length + ' episode</p>'
+        + '<div class="postingan-toolbar">'
+        + '<button class="tombol-akses ' + (a.post_member_only ? '' : 'publik') + '" type="button" data-toggle-post>'
+        + (a.post_member_only ? 'Post: Member-only' : 'Post: Publik') + '</button>'
+        + '<button class="button secondary" type="button" data-all-download="member">Semua download → Member</button>'
+        + '<button class="button secondary" type="button" data-all-download="publik">Semua download → Publik</button>'
+        + '</div>'
+        + '<div>' + episodeHtml + '</div>'
+        + '<div style="margin-top:12px"><button class="button primary" type="button" id="simpan-postingan">Simpan pengaturan</button></div>';
+    }
+
+    function muat() {
+      minta('/api/admin/postingan').then(function (d) {
+        semua = d.items || []; genres = d.genres || [];
+        renderGenre(); renderList();
+      }).catch(function (e) { $('anime-list').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+
+    function pilih(slug) {
+      dipilih = slug; renderList();
+      $('detail-panel').innerHTML = '<p class="muted">Memuat episode…</p>';
+      minta('/api/admin/postingan/' + encodeURIComponent(slug)).then(function (d) {
+        detail = { anime: d.anime, episodes: d.episodes || [] };
+        renderDetail();
+      }).catch(function (e) { $('detail-panel').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+    }
+
+    $('genre-tabs').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-genre]'); if (!t) return;
+      aktif = t.getAttribute('data-genre'); renderGenre(); renderList();
+    });
+
+    $('anime-list').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-slug]'); if (!t) return;
+      pilih(t.getAttribute('data-slug'));
+    });
+
+    $('detail-panel').addEventListener('click', function (e) {
+      if (!detail) return;
+      var post = e.target.closest('[data-toggle-post]');
+      if (post) { detail.anime.post_member_only = !detail.anime.post_member_only; renderDetail(); return; }
+      var ep = e.target.closest('[data-ep]');
+      if (ep) { var i = Number(ep.getAttribute('data-ep')); if (detail.episodes[i]) { detail.episodes[i].download_member_only = !detail.episodes[i].download_member_only; renderDetail(); } return; }
+      var all = e.target.closest('[data-all-download]');
+      if (all) { var member = all.getAttribute('data-all-download') === 'member'; detail.episodes.forEach(function (x) { x.download_member_only = member; }); renderDetail(); return; }
+      if (e.target.closest('#simpan-postingan')) {
+        var b = e.target.closest('#simpan-postingan'); b.disabled = true; pesan('Menyimpan…');
+        minta('/api/admin/postingan/' + encodeURIComponent(detail.anime.slug), {
+          method: 'POST', body: JSON.stringify({
+            post_member_only: detail.anime.post_member_only,
+            episodes: detail.episodes.map(function (x) { return { id: x.id, download_member_only: x.download_member_only }; })
+          })
+        }).then(function (d) {
+          pesan(d.message || 'Tersimpan.', 'success');
+          semua = semua.map(function (a) { return a.slug === detail.anime.slug ? Object.assign({}, a, { post_member_only: detail.anime.post_member_only }) : a; });
+          renderList();
+        }).catch(function (err) { pesan(err.message, 'error'); }).then(function () { b.disabled = false; });
+      }
+    });
+
+    muat();
+  })();
+  </script>
+  <script src="/assets/js/admin.js?v=1.22" defer></script>
+</body>
+</html>

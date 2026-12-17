@@ -120,8 +120,11 @@
   const normalizeBatchText = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const R2_DRIVE_PAGE_BASE = 'https://drive.animekuid.com/?id=';
   const r2DrivePageUrl = id => `${R2_DRIVE_PAGE_BASE}${encodeURIComponent(String(id || ''))}`;
-  function renderDownloadPanel(title, id, libraryDownloadUrl = '') {
+  function renderDownloadPanel(title, id, libraryDownloadUrl = '', memberOnly = false) {
     const safeTitle = String(title || 'File Download').trim();
+    if (memberOnly && !isMember) {
+      return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>Download ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><p style="margin:10px 0 0;color:#a9b2c1">Tombol download episode ini khusus <b>member</b>. Kamu tetap bisa menonton episodenya, tetapi untuk mengunduh perlu <a href="/cara-jadi-member" style="color:#58a6ff">paket member</a>.</p></div></section>`;
+    }
     const driveUrl = urlSafe(libraryDownloadUrl) || r2DrivePageUrl(id);
     return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>Download ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><div class="batch-download-tabs"><span class="active">All</span><a href="${esc(driveUrl)}" target="_blank" rel="noopener noreferrer">Animeku Drive</a></div></div></section>`;
   }
@@ -829,6 +832,7 @@
 
   async function renderDetail(data) {
     const anime = data.anime;
+    const lockedPost = anime.post_member_only === true && !isMember;
     const episodes = Array.isArray(data.episodes) ? data.episodes : [];
     const seasons = Array.isArray(data.seasons) && data.seasons.length ? [...data.seasons] : [...new Set(episodes.map(ep => ep.season_label || 'Season 1'))];
     const seasonSort = value => { const match = String(value).match(/Season\s*(\d+)(?:\s+Part\s*(\d+))?/i); return match ? Number(match[1]) * 100 + Number(match[2] || 0) : 0; };
@@ -860,7 +864,7 @@
       return { season, batch: canUseUnnumbered ? (unnumbered[0] || null) : null };
     }).filter(entry => entry.batch);
 
-    const batchSection = batchForSeason.length ? `
+    const batchSection = !lockedPost && batchForSeason.length ? `
       <section class="section-box series-batch-box">
         <div class="section-heading blue"><span>Download Batch ${esc(anime.title)}</span><span class="series-episode-total">${batchForSeason.length} Season</span></div>
         <div class="season-tabs batch-season-tabs" aria-label="Download batch per season">
@@ -877,7 +881,7 @@
       const match = label.match(/(?:episode|episodes|ep|eps|e)\s*0*(\d+(?:\.\d+)?)/i);
       return match ? Number(match[1]) : null;
     };
-    const seasonPanels = seasons.map(season => {
+    const seasonPanels = lockedPost ? `<div class="empty-state"><strong>Postingan ini khusus member.</strong><p>Daftar episode dan tautan unduhan hanya tersedia untuk member. <a href="/cara-jadi-member" style="color:#58a6ff">Lihat paket member</a> untuk membuka akses.</p></div>` : seasons.map(season => {
       const items = episodes.filter(ep => (ep.season_label || 'Season 1') === season).sort((a, b) => {
         const na = episodeNumber(a), nb = episodeNumber(b);
         if (na !== null && nb !== null && na !== nb) return episodeOrder === 'asc' ? na - nb : nb - na;
@@ -969,9 +973,14 @@
 
   function renderWatch(data) {
     const ep = data.episode;
+    if (ep.anime_post_member_only === true && !isMember) {
+      main.innerHTML = pageTitle(ep.anime_title, 'Postingan ini khusus member') + '<div class="empty-state"><strong>Episode ini terkunci untuk member.</strong><p>Postingan anime ini ditandai khusus member. <a href="/cara-jadi-member" style="color:#58a6ff">Lihat paket member</a> untuk membuka akses.</p></div>';
+      markNav('/anime');
+      return;
+    }
     const episodeTitle = `${ep.anime_title} ${ep.label || ep.title}`.trim();
     const navigation = renderEpisodeNavigation(ep, data.navigation || []);
-    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame">${litePlayerHtml({ src: urlSafe(ep.embed_url), poster: ep.anime_poster_url || ep.poster_url, title: `${ep.anime_title} · ${ep.label || ep.title}`, label: ep.season_label || 'Season 1' })}<div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url)}`;
+    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame">${litePlayerHtml({ src: urlSafe(ep.embed_url), poster: ep.anime_poster_url || ep.poster_url, title: `${ep.anime_title} · ${ep.label || ep.title}`, label: ep.season_label || 'Season 1' })}<div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url, ep.download_member_only)}`;
     renderInlineAds();
     setPageSeo(`${ep.anime_title} ${ep.label || ep.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${ep.anime_title} ${ep.season_label || 'Season 1'} ${ep.label || ep.title}.`, '', { '@type': 'TVEpisode', name: `${ep.anime_title} ${ep.label || ep.title}`, partOfSeries: { '@type': 'TVSeries', name: ep.anime_title }, episodeNumber: Number(ep.number || 0) || undefined });
     markNav('/anime');

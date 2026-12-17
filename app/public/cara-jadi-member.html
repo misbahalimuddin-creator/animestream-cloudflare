@@ -322,9 +322,16 @@
 
     fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paket = d.paket || []; cara = d.cara_bayar || []; usaha = d.usaha || {};
-      // Pilihan awal: paket berbayar pertama (paket gratis tidak punya alur bayar).
-      dipilih = paket.findIndex(function (p) { return !p.gratis && Number(p.harga) > 0; });
-      renderPaket(); renderTagihan(); renderBayar(); renderKontak();
+      // Paket Gratis 7 Hari tidak ditampilkan lagi untuk akun yang sudah
+      // berlangganan atau sudah pernah memakai masa gratis 7 hari.
+      return fetch('/api/user/me', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (me) {
+        if (me && me.masuk && (me.member === true || Number(me.member_days || 0) > 0)) {
+          paket = paket.filter(function (p) { return !(p.gratis && p.permanen !== true); });
+        }
+        // Pilihan awal: paket berbayar pertama (paket gratis tidak punya alur bayar).
+        dipilih = paket.findIndex(function (p) { return !p.gratis && Number(p.harga) > 0; });
+        renderPaket(); renderTagihan(); renderBayar(); renderKontak();
+      });
     }).catch(function () {
       $('paket-grid').innerHTML = '<p class="catatan">Gagal memuat harga. Muat ulang halaman ini.</p>';
       $('bayar-grid').innerHTML = '<p class="catatan">Gagal memuat cara pembayaran.</p>';

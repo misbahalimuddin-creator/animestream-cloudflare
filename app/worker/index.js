@@ -1684,7 +1684,8 @@ function mapAnime(row) {
     manual_metadata: Number(row.manual_metadata || 0) === 1,
     episode_count: Number(row.episode_count || 0),
     latest_episode: row.latest_episode || '',
-    has_batch: Boolean(row.has_batch)
+    has_batch: Boolean(row.has_batch),
+    post_member_only: Number(row.post_member_only || 0) === 1
   };
 }
 
@@ -1705,6 +1706,8 @@ function mapEpisode(row) {
     slug: episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title),
     poster_url: row.poster_url || '',
     anime_poster_url: row.anime_poster_url || '',
+    download_member_only: Number(row.download_member_only || 0) === 1,
+    anime_post_member_only: Number(row.anime_post_member_only || 0) === 1,
     created_at: row.created_at || '',
     updated_at: row.updated_at || ''
   };
@@ -2584,6 +2587,73 @@ async function handleApi(request, env, ctx) {
       url: nilai.url, webhook_siap: Boolean(String(env.TRAKTEER_WEBHOOK_TOKEN || '').trim()) });
   }
 
+  // ---- Panel: kontrol akses postingan & tombol download ----
+  if (path === '/api/admin/postingan' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const rows = await env.DB.prepare(`SELECT a.slug, a.title, a.genres_json, a.post_member_only,
+        COUNT(e.r2_id) AS episode_count
+      FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug
+      GROUP BY a.slug ORDER BY a.title COLLATE NOCASE LIMIT 300`).all();
+    const genreSet = new Set();
+    const items = (rows.results || []).map(a => {
+      const genres = parseGenres(a.genres_json);
+      genres.forEach(g => { if (g) genreSet.add(g); });
+      return {
+        slug: a.slug, title: a.title, genres,
+        episode_count: Number(a.episode_count || 0),
+        post_member_only: Number(a.post_member_only || 0) === 1
+      };
+    });
+    return json({ success: true, items, genres: [...genreSet].sort((a, b) => a.localeCompare(b)) });
+  }
+
+  if (path.startsWith('/api/admin/postingan/') && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const slug = decodeURIComponent(path.slice('/api/admin/postingan/'.length)).trim();
+    if (!slug) return json({ success: false, error: 'Slug anime kosong.' }, 400);
+    const anime = await env.DB.prepare('SELECT slug, title, genres_json, post_member_only FROM anime WHERE slug = ?').bind(slug).first();
+    if (!anime) return json({ success: false, error: 'Anime tidak ditemukan.' }, 404);
+    const episodes = await env.DB.prepare(`SELECT r2_id, title, episode_label, episode_number, season_label, download_member_only
+      FROM episodes WHERE anime_slug = ? ORDER BY episode_number ASC, created_at ASC`).bind(slug).all();
+    return json({
+      success: true,
+      anime: {
+        slug: anime.slug, title: anime.title, genres: parseGenres(anime.genres_json),
+        post_member_only: Number(anime.post_member_only || 0) === 1
+      },
+      episodes: (episodes.results || []).map(e => ({
+        id: e.r2_id,
+        title: e.title || e.episode_label || '',
+        label: e.episode_label || e.title || '',
+        number: Number(e.episode_number || 0),
+        season: e.season_label || 'Season 1',
+        download_member_only: Number(e.download_member_only || 0) === 1
+      }))
+    });
+  }
+
+  if (path.startsWith('/api/admin/postingan/') && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const slug = decodeURIComponent(path.slice('/api/admin/postingan/'.length)).trim();
+    if (!slug) return json({ success: false, error: 'Slug anime kosong.' }, 400);
+    const body = await request.json().catch(() => ({}));
+    const exists = await env.DB.prepare('SELECT slug FROM anime WHERE slug = ?').bind(slug).first();
+    if (!exists) return json({ success: false, error: 'Anime tidak ditemukan.' }, 404);
+    await env.DB.prepare('UPDATE anime SET post_member_only = ? WHERE slug = ?')
+      .bind(body.post_member_only === true ? 1 : 0, slug).run();
+    const daftar = Array.isArray(body.episodes) ? body.episodes : [];
+    for (const ep of daftar) {
+      const id = text(ep.id || '', 120);
+      if (!id) continue;
+      await env.DB.prepare('UPDATE episodes SET download_member_only = ? WHERE r2_id = ? AND anime_slug = ?')
+        .bind(ep.download_member_only === true ? 1 : 0, id, slug).run();
+    }
+    return json({ success: true, message: `Pengaturan postingan ${slug} disimpan.` });
+  }
+
   // ---- Panel: daftar pengguna ----
   if (path === '/api/admin/users' && method === 'GET') {
     const unauthorized = await requireAdmin(request, env);
@@ -3016,9 +3086,21 @@ async function handleApi(request, env, ctx) {
         EXISTS(SELECT 1 FROM batches b WHERE lower(b.title) LIKE '%' || lower(a.title) || '%') AS has_batch
       FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug WHERE a.slug = ? GROUP BY a.slug HAVING COUNT(e.r2_id) > 0`).bind(slug).first();
     if (!anime) return json({ success: false, error: 'Anime tidak ditemukan.' }, 404);
+    // Postingan member-only: jangan kirim daftar episode ke pengunjung biasa.
+    const anggotaDetail = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
+    if (Number(anime.post_member_only || 0) === 1 && !anggotaDetail) {
+      return new Response(JSON.stringify({ success: true, anime: mapAnime(anime), seasons: [], episodes: [], locked: true }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
     const episodes = await env.DB.prepare(`SELECT * FROM episodes WHERE anime_slug = ? ORDER BY episode_number DESC, created_at DESC`).bind(slug).all();
     const mappedEpisodes = (episodes.results ?? []).map(mapEpisode);
     const seasons = [...new Set(mappedEpisodes.map(item => item.season_label || 'Season 1'))];
+    if (Number(anime.post_member_only || 0) === 1) {
+      return new Response(JSON.stringify({ success: true, anime: mapAnime(anime), seasons, episodes: mappedEpisodes }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
     return publicJson({ success: true, anime: mapAnime(anime), seasons, episodes: mappedEpisodes }, 200, 60);
   }
 
@@ -3027,12 +3109,19 @@ async function handleApi(request, env, ctx) {
     const parsed = parseEpisodeSlug(requestedSlug);
     if (!parsed) return json({ success: false, error: 'Permalink episode tidak valid.' }, 400);
     // Return the full series episode sequence so Prev/Next can cross season boundaries.
-    const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url
+    const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.post_member_only AS anime_post_member_only
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
       WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(parsed.animeSlug).all();
     const mapped = (rows.results || []).map(mapEpisode);
     const episode = mapped.find(item => item.slug === requestedSlug);
     if (!episode) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
+    const anggota = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
+    if (episode.download_member_only && !anggota) episode.download_url = '';
+    if (episode.anime_post_member_only && !anggota) {
+      return new Response(JSON.stringify({ success: true, episode: { ...episode, embed_url: '', download_url: '' }, navigation: [], locked: true }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
     const navigation = mapped.map(item => ({
       slug: item.slug,
       number: item.number,
@@ -3041,17 +3130,30 @@ async function handleApi(request, env, ctx) {
       season_label: item.season_label,
       anime_slug: item.anime_slug
     }));
+    if (episode.download_member_only || episode.anime_post_member_only) {
+      return new Response(JSON.stringify({ success: true, episode, navigation }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
     return publicJson({ success: true, episode, navigation }, 200, 30);
   }
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/watch/'.length));
-    const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
+    const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url, a.post_member_only AS anime_post_member_only FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
     if (!row) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
-    const siblings = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url
+    const siblings = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.post_member_only AS anime_post_member_only
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
       WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(row.anime_slug).all();
     const mapped = (siblings.results || []).map(mapEpisode);
+    const anggota = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
+    const episode = mapEpisode(row);
+    if (episode.download_member_only && !anggota) episode.download_url = '';
+    if (episode.anime_post_member_only && !anggota) {
+      return new Response(JSON.stringify({ success: true, episode: { ...episode, embed_url: '', download_url: '' }, navigation: [], locked: true }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
     const navigation = mapped.map(item => ({
       slug: item.slug,
       number: item.number,
@@ -3060,7 +3162,12 @@ async function handleApi(request, env, ctx) {
       season_label: item.season_label,
       anime_slug: item.anime_slug
     }));
-    return publicJson({ success: true, episode: mapEpisode(row), navigation }, 200, 30);
+    if (episode.download_member_only || episode.anime_post_member_only) {
+      return new Response(JSON.stringify({ success: true, episode, navigation }), {
+        status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
+      });
+    }
+    return publicJson({ success: true, episode, navigation }, 200, 30);
   }
 
   if (path === '/api/batches' && method === 'GET') {
@@ -4870,6 +4977,7 @@ export default {
       '/admin/media': '/admin/media.html',
       '/admin/slider': '/admin/slider.html',
       '/admin/ads': '/admin/ads.html',
+      '/admin/postingan': '/admin/postingan.html',
       '/admin/users': '/admin/users.html',
       '/admin/settings': '/admin/settings.html',
       '/admin/logs': '/admin/logs.html'

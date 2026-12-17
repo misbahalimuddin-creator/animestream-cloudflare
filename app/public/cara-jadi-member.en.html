@@ -337,9 +337,15 @@
 
     fetch('/api/legal', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       paket = d.paket || []; cara = d.cara_bayar || []; usaha = d.usaha || {};
-      // Default selection: the first paid plan (free plans have no payment flow).
-      dipilih = paket.findIndex(function (p) { return !p.gratis && Number(p.harga) > 0; });
-      renderPaket(); renderTagihan(); renderBayar(); renderKontak();
+      // Hide Free 7 Days for accounts that already subscribed or used the trial.
+      return fetch('/api/user/me', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (me) {
+        if (me && me.masuk && (me.member === true || Number(me.member_days || 0) > 0)) {
+          paket = paket.filter(function (p) { return !(p.gratis && p.permanen !== true); });
+        }
+        // Default selection: the first paid plan (free plans have no payment flow).
+        dipilih = paket.findIndex(function (p) { return !p.gratis && Number(p.harga) > 0; });
+        renderPaket(); renderTagihan(); renderBayar(); renderKontak();
+      });
     }).catch(function () {
       $('paket-grid').innerHTML = '<p class="catatan">Failed to load prices. Reload this page.</p>';
       $('bayar-grid').innerHTML = '<p class="catatan">Failed to load payment methods.</p>';
