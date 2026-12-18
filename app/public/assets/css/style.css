@@ -115,6 +115,7 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .latest-style-9 .anime-card-title{font-size:10px;height:30px}
 .ad-slot{position:relative;z-index:2;max-width:100%;min-width:0;overflow:hidden;margin:0 0 14px;text-align:center}
 .ad-slot[hidden],.ad-floating[hidden]{display:none!important}
+.ad-item[hidden],.ad-item img[hidden]{display:none!important}
 .ad-slot-inner{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .ad-slot-inner img,.ad-slot-inner iframe{max-width:100%;height:auto}
 .ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 15px}
