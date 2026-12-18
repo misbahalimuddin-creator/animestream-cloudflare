@@ -24,6 +24,13 @@
 <form class="admin-card settings-form" id="general-settings-form">
 <label>Nama Website<input id="site-name" maxlength="80" value="AnimeStream"/></label>
 <label class="wide">Deskripsi Website<input id="site-description" maxlength="320" value="Tempat menonton anime dengan pembaruan episode otomatis."/></label>
+<div class="settings-subheading"><h3>Identitas Visual — Logo &amp; Icon Website</h3><p>Logo tampil di header, icon tampil di tab browser dan bookmark.</p></div>
+<label>Logo Teks (cadangan bila URL logo kosong)<input id="site-logo-text" maxlength="80" placeholder="Animeku ID"/></label>
+<label class="wide">URL Logo Website (https)<input id="site-logo-url" type="url" placeholder="https://.../logo.png"/></label>
+<p class="form-note">Pratinjau logo: <img alt="Pratinjau logo" id="site-logo-preview" hidden style="max-height:56px;max-width:240px;vertical-align:middle;background:#0d1017;padding:4px;border-radius:6px"/></p>
+<label class="wide">URL Icon Website / Favicon (https)<input id="site-favicon-url" type="url" placeholder="https://.../favicon.png"/></label>
+<p class="form-note">Pratinjau icon: <img alt="Pratinjau favicon" id="site-favicon-preview" hidden style="width:32px;height:32px;object-fit:contain;vertical-align:middle;background:#0d1017;padding:4px;border-radius:6px"/></p>
+<p class="form-note">Boleh memakai berkas dari <b>Media Library</b> — buka gambarnya di sana lalu salin tautannya. Gunakan PNG/SVG/WebP untuk logo dan PNG/ICO/SVG untuk favicon.</p>
 <div class="settings-subheading"><h3>SEO & Google Search Console</h3><p>Atur alamat canonical, verifikasi kepemilikan Google Search Console, dan pengindeksan mesin pencari.</p></div>
 <label class="wide">Canonical Website URL<input id="site-canonical-url" type="url" placeholder="https://domainkamu.com"/></label>
 <p class="form-note">Kosongkan jika ingin memakai domain aktif yang sedang dibuka. Gunakan domain utama HTTPS, tanpa path halaman.</p>
@@ -58,6 +65,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js?v=1.25" defer></script>
+  <script src="/assets/js/admin.js?v=1.26" defer></script>
 </body>
 </html>

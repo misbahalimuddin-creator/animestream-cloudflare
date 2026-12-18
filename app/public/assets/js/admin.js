@@ -66,6 +66,21 @@
     if (layoutTwo) theme.value = 'darkmode';
   }
 
+  function updateBrandPreviews() {
+    const logoUrl = String($('site-logo-url')?.value || '').trim();
+    const faviconUrl = String($('site-favicon-url')?.value || '').trim();
+    const logo = $('site-logo-preview');
+    if (logo) {
+      logo.hidden = !/^https:\/\//i.test(logoUrl);
+      if (!logo.hidden) logo.src = logoUrl;
+    }
+    const favicon = $('site-favicon-preview');
+    if (favicon) {
+      favicon.hidden = !/^https:\/\//i.test(faviconUrl);
+      if (!favicon.hidden) favicon.src = faviconUrl;
+    }
+  }
+
   function applyAdminBranding(settings = {}) {
     const brand = document.querySelector('.admin-brand');
     if (!brand) return;
@@ -479,6 +494,7 @@
     homeSlidesDraft = Array.isArray(s.home_slides) ? s.home_slides : [];
     renderHomeSlides();
     applyAdminBranding(s);
+    updateBrandPreviews();
   }
 
   async function saveSettings(event) {
@@ -524,6 +540,7 @@
       const result = await call('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
       settingsCache = { ...settingsCache, ...body };
       applyAdminBranding(body);
+      updateBrandPreviews();
       if (target && target.id === 'metadata-message' && ((!result.tmdb_token_configured && body.use_tmdb) || (!result.mal_client_configured && body.use_mal) || (!result.jikan_base_configured && body.use_jikan))) {
         message(target, 'Pengaturan tersimpan. Provider yang dipilih tetapi belum memiliki kredensial/URL akan ditampilkan sebagai Belum dikonfigurasi saat pengujian.', '');
       } else if (target) {
@@ -929,6 +946,8 @@
     try { await saveAdsSettings(); message(target, 'Pengaturan umum iklan disimpan.', 'success'); }
     catch (error) { message(target, error.message, 'error'); }
   });
+  on('site-logo-url', 'input', updateBrandPreviews);
+  on('site-favicon-url', 'input', updateBrandPreviews);
   on('ad-form', 'submit', submitAdForm);
   on('ad-kind', 'change', adKindSwitch);
   on('ad-image-url', 'input', adKindSwitch);
