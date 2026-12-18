@@ -2577,7 +2577,7 @@ async function handleApi(request, env, ctx) {
         const sampaiGratis = new Date(Date.now() + HARI_PAKET_GRATIS * 86400000).toISOString();
         const hasil = await env.DB.prepare(`INSERT INTO users (username, email, pass_hash, display_name, avatar_url, google_sub, member_plan, member_until, member_days, member_permanent)
           VALUES (?, ?, 'google', ?, ?, ?, ?, ?, ?, 0)`)
-          .bind(namaPengguna, email, nama || namaPengguna, foto, String(info.sub), NAMA_PAKET_GRATIS_7, sampaiGratis, HARI_PAKET_GRATIS, 0).run();
+          .bind(namaPengguna, email, nama || namaPengguna, foto, String(info.sub), NAMA_PAKET_GRATIS_7, sampaiGratis, HARI_PAKET_GRATIS).run();
         user = { id: Number(hasil.meta?.last_row_id || 0), username: namaPengguna };
       }
 
