@@ -533,7 +533,8 @@
       use_tmdb: checked('use-tmdb', settingsCache.use_tmdb === true),
       use_mal: checked('use-mal', settingsCache.use_mal === true),
       use_anilist: checked('use-anilist', settingsCache.use_anilist !== false),
-      use_jikan: checked('use-jikan', settingsCache.use_jikan === true)
+      use_jikan: checked('use-jikan', settingsCache.use_jikan === true),
+      nav_menu: navMenuDraft.map(item => ({ ...item }))
     };
     const target = event.target.id === 'metadata-settings-form' ? $('metadata-message') : $('settings-message');
     try {

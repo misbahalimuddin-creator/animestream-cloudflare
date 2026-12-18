@@ -3484,6 +3484,7 @@ async function handleApi(request, env, ctx) {
       metadata_per_sync: String(perSync),
       ...enabled
     };
+    if (Array.isArray(body.nav_menu)) settings.nav_menu_json = JSON.stringify(normalizePublicNavigation(body.nav_menu));
     const statements = Object.entries(settings).map(([key, value]) => env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`).bind(key, value));
     await env.DB.batch(statements);
     return json({ success: true, message: 'Pengaturan berhasil disimpan.', settings, ai_translation_available: Boolean(env.AI && typeof env.AI.run === 'function'), google_translate_configured: Boolean(String(env.GOOGLE_TRANSLATE_API_KEY || '').trim()), tmdb_token_configured: Boolean(String(env.TMDB_ACCESS_TOKEN || '').trim()), mal_client_configured: Boolean(String(env.MAL_CLIENT_ID || '').trim()), jikan_base_configured: Boolean(String(env.JIKAN_API_BASE_URL || '').trim()), tenrai_key_configured: Boolean(String(env.TENRAI_SERVER_KEY || '').trim()) });
