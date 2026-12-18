@@ -997,7 +997,8 @@
     // harus diisi di sini — tanpa ini, ${previousControl}/${nextControl} tampil mentah.
     return t('t_previouscontrol_semua_episode_nextcontrol')
       .split('${previousControl}').join(previousControl)
-      .split('${nextControl}').join(nextControl);
+      .split('${nextControl}').join(nextControl)
+      .split('${encodeURIComponent(ep.anime_slug)}').join(encodeURIComponent(ep.anime_slug));
   }
 
   function renderWatch(data) {
@@ -1032,7 +1033,7 @@
   async function loadHome() {
     showLoading();
     try { renderHome(await api('/api/home')); }
-    catch (error) { main.innerHTML = t('t_data_belum_dapat_dimuat_esc_error_message_'); }
+    catch (error) { main.innerHTML = t('t_data_belum_dapat_dimuat_esc_error_message_').split('${esc(error.message)}').join(esc(error.message)); }
   }
 
   async function loadAnime(type = 'tv', query = '') {
@@ -1049,7 +1050,7 @@
   async function loadAnimeDetail(slug) {
     showLoading();
     try { renderDetail(await api(`/api/anime/${encodeURIComponent(slug)}`)); }
-    catch (error) { main.innerHTML = t('t_anime_tidak_ditemukan_esc_error_message'); }
+    catch (error) { main.innerHTML = t('t_anime_tidak_ditemukan_esc_error_message').split('${esc(error.message)}').join(esc(error.message)); }
   }
 
   async function loadWatch(id, legacyPath = false) {
