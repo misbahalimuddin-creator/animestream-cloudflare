@@ -3940,8 +3940,8 @@ async function handleApi(request, env, ctx) {
 // begitu gambar yang diunggah dari sini langsung muncul di My Drive, dan sebaliknya
 // berkas yang diunggah lewat aplikasi itu terbaca di sini. Awalan lama tetap dibaca
 // supaya gambar yang sudah ada tidak hilang.
-const MEDIA_PREFIX_LAMA = 'media library/';
-const MEDIA_PREFIX = 'Anime/' + MEDIA_PREFIX_LAMA;
+const MEDIA_PREFIX_LAMA = 'Anime/media library/';
+const MEDIA_PREFIX = 'media library/';
 // Alamat aplikasi drive: tautan gambar memakai domain ini, bukan domain animestream.
 const MEDIA_DRIVE_BASE = 'https://drive.animekuid.com/';
 const MEDIA_MAX_BYTES = 8 * 1024 * 1024;
@@ -3986,7 +3986,9 @@ async function mediaPublicUrl(request, r2Key, env) {
 // Jalur publik sebuah berkas: folder "media library/" dilepas dan tiap bagian
 // namanya di-encode, supaya nama berkas boleh memuat spasi (enak dibaca di My Drive).
 function mediaPublicPath(r2Key) {
-  const sisa = String(r2Key || '').startsWith(MEDIA_PREFIX) ? String(r2Key).slice(MEDIA_PREFIX.length) : String(r2Key || '');
+  const kunci = String(r2Key || '');
+  const awalan = [MEDIA_PREFIX, MEDIA_PREFIX_LAMA].find(prefix => kunci.startsWith(prefix));
+  const sisa = awalan ? kunci.slice(awalan.length) : kunci;
   return '/media/' + sisa.split('/').map(bagian => encodeURIComponent(bagian)).join('/');
 }
 
@@ -4009,11 +4011,10 @@ async function mediaFingerprint(bytes) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
-// Pemindahan sekali jalan: gambar yang dulu disimpan di "media library/" disalin ke
-// "Anime/media library/" supaya ikut tampil sebagai folder media library di aplikasi
-// R2 Cloud Drive. Penandanya di app_settings membuatnya hanya berjalan sekali; kalau
-// terhenti di tengah, penandanya belum ditulis sehingga percobaan berikutnya
-// melanjutkan (berkas yang sudah ada dilewati).
+// Pemindahan sekali jalan: gambar yang dulu disimpan di "Anime/media library/"
+// disalin ke "media library/" di root bucket. Penandanya di app_settings membuatnya
+// hanya berjalan sekali; kalau terhenti di tengah, penandanya belum ditulis sehingga
+// percobaan berikutnya melanjutkan (berkas yang sudah ada dilewati).
 async function pindahkanMediaLama(env) {
   if (!env.MEDIA) return;
   if (String(await appSetting(env.DB, 'media_prefix_dipindah', '')) === 'ya') return;
