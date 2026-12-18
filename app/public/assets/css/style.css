@@ -203,6 +203,22 @@ img,video,iframe,canvas,svg{max-width:100%}
   .watch-controls a{max-width:100%;overflow-wrap:anywhere}
   .ad-slot{margin-bottom:10px}
 }
+/* HP & tablet: banner tidak dipaksa melebar sampai kehilangan proporsi.
+   max-height menjaga tiga banner header tidak mendorong konten terlalu jauh. */
+@media(max-width:1000px){
+  .ad-slot-header img,
+  .ad-slot-inline img{width:auto!important;max-width:100%!important;max-height:120px!important;margin-left:auto!important;margin-right:auto!important}
+  .ad-slot-header .ad-item,
+  .ad-slot-inline .ad-item{display:flex;justify-content:center}
+  .ad-slot-header{padding:0 10px}
+  .ad-float-center{box-sizing:border-box;padding:12px}
+  .ad-float-center .ad-floating-card{max-width:min(92vw,520px)}
+}
+@media(max-width:760px){
+  .ad-slot-header img,
+  .ad-slot-inline img{max-height:100px!important}
+  .ad-slot-header{padding:0 8px}
+}
 @media(max-width:380px){
   .header-inner{gap:5px;padding-left:7px;padding-right:7px}
   .brand{font-size:14px;letter-spacing:-.8px;max-width:31vw}

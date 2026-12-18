@@ -323,6 +323,32 @@
     });
   }
 
+  function pasangPenjagaIklan(target) {
+    if (!target) return;
+    const periksa = () => {
+      target.querySelectorAll('img').forEach(img => {
+        if (img.dataset.penjagaIklan === '1') return;
+        img.dataset.penjagaIklan = '1';
+        const gagal = () => {
+          const item = img.closest('.ad-item');
+          if (item) item.hidden = true; else img.hidden = true;
+          const masihAdaGambar = [...target.querySelectorAll('.ad-item:not([hidden])')]
+            .some(el => el.querySelector('img'));
+          const adaKontenLain = target.querySelector('iframe, script, video, ins, canvas');
+          if (!masihAdaGambar && !adaKontenLain) {
+            target.hidden = true;
+            const floating = target.closest('.ad-floating');
+            if (floating) floating.hidden = true;
+          }
+        };
+        if (img.complete && img.naturalWidth === 0) gagal();
+        else img.addEventListener('error', gagal, { once: true });
+      });
+    };
+    periksa();
+    setTimeout(periksa, 2500);
+  }
+
   function injectAd(target, key, className = '') {
     if (!target) return false;
     // Anggota tidak dipasangi iklan, termasuk bila posisinya sudah terlanjur dipasang.
@@ -334,6 +360,7 @@
     if (className) target.classList.add(...className.split(/\s+/).filter(Boolean));
     target.innerHTML = `<div class="ad-slot-inner">${slot.html}</div>`;
     activateAdScripts(target);
+    pasangPenjagaIklan(target);
     return true;
   }
 
