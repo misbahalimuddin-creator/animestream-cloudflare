@@ -1,0 +1,118 @@
+name: Pindahkan objek R2
+
+# Alat bantu sekali pakai: memindahkan seluruh objek dari satu prefix R2 ke prefix lain.
+# Dipakai untuk memindahkan "Anime/media library/" ke "media library/".
+# Mode "list" hanya menampilkan objek; mode "move" menyalin lalu menghapus sumber
+# setelah salinan tujuan terverifikasi.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Prefix sumber (contoh: Anime/media library/)'
+        required: true
+        default: 'Anime/media library/'
+      destination:
+        description: 'Prefix tujuan (contoh: media library/)'
+        required: true
+        default: 'media library/'
+      mode:
+        description: 'list = hanya daftar, move = salin lalu hapus sumber'
+        type: choice
+        options:
+          - list
+          - move
+        default: list
+
+permissions:
+  contents: read
+
+jobs:
+  r2-move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Proses objek R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SOURCE: ${{ inputs.source }}
+          DESTINATION: ${{ inputs.destination }}
+          MODE: ${{ inputs.mode }}
+          BUCKET: animeku
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.parse, urllib.request
+
+          account = os.environ['CLOUDFLARE_ACCOUNT_ID']
+          token = os.environ['CLOUDFLARE_API_TOKEN']
+          bucket = os.environ['BUCKET']
+          source = os.environ['SOURCE']
+          destination = os.environ['DESTINATION']
+          mode = os.environ['MODE']
+          base = f'https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/{bucket}/objects'
+
+          def request(method, url, data=None, headers=None):
+              h = {'Authorization': f'Bearer {token}'}
+              if headers:
+                  h.update(headers)
+              req = urllib.request.Request(url, data=data, method=method, headers=h)
+              with urllib.request.urlopen(req, timeout=120) as resp:
+                  return resp.read(), resp.headers
+
+          def object_url(key):
+              return base + '/' + urllib.parse.quote(key, safe='')
+
+          def list_objects(prefix):
+              items = []
+              cursor = None
+              while True:
+                  query = {'prefix': prefix, 'per_page': '1000'}
+                  if cursor:
+                      query['cursor'] = cursor
+                  url = base + '?' + urllib.parse.urlencode(query)
+                  body, _ = request('GET', url)
+                  payload = json.loads(body)
+                  if not payload.get('success'):
+                      raise RuntimeError(json.dumps(payload.get('errors') or payload))
+                  items.extend(payload.get('result') or [])
+                  info = payload.get('result_info') or {}
+                  cursor = info.get('cursor') or payload.get('cursor')
+                  if not cursor:
+                      break
+              return items
+
+          src = list_objects(source)
+          dst = list_objects(destination)
+          print(f'SUMBER {source!r}: {len(src)} objek')
+          for item in src:
+              print(f'  {item.get("key")}  {item.get("size", "?")} byte')
+          print(f'TUJUAN {destination!r}: {len(dst)} objek')
+          for item in dst:
+              print(f'  {item.get("key")}  {item.get("size", "?")} byte')
+
+          if mode != 'move':
+              print('Mode list: tidak ada yang diubah.')
+              sys.exit(0)
+
+          if not src:
+              print('Tidak ada objek sumber; tidak ada yang dipindahkan.')
+              sys.exit(0)
+
+          for item in src:
+              key = item['key']
+              if not key.startswith(source):
+                  raise RuntimeError(f'Key di luar prefix sumber: {key}')
+              relative = key[len(source):]
+              target = destination + relative
+              body, headers = request('GET', object_url(key))
+              content_type = headers.get('Content-Type') or 'application/octet-stream'
+              request('PUT', object_url(target), data=body, headers={'Content-Type': content_type})
+              check, check_headers = request('GET', object_url(target))
+              if len(check) != len(body):
+                  raise RuntimeError(f'Ukuran tujuan tidak cocok untuk {target}: {len(check)} != {len(body)}')
+              request('DELETE', object_url(key))
+              print(f'OK {key} -> {target} ({len(body)} byte, {content_type})')
+
+          print('Selesai. Semua objek sumber sudah disalin ke tujuan dan dihapus dari sumber.')
+          PY
