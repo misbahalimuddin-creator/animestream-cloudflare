@@ -168,14 +168,27 @@ function adAttr(value) {
     .replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function adVideoMime(url) {
+  const bersih = String(url || '').split('?')[0].toLowerCase();
+  if (bersih.endsWith('.webm')) return 'video/webm';
+  if (bersih.endsWith('.ogv') || bersih.endsWith('.ogg')) return 'video/ogg';
+  if (bersih.endsWith('.mov')) return 'video/quicktime';
+  return 'video/mp4';
+}
+
 function adItemHtml(item) {
   const penanda = adAttr(item.id || '');
-  if (item.jenis === 'image') {
-    return `<div class="ad-item ad-item-image" data-ad-item="${penanda}" style="margin:10px auto">`
-      + `<a href="${adAttr(item.tautan)}" target="_blank" rel="noopener sponsored nofollow">`
-      + `<img src="${adAttr(item.gambar)}" alt="${adAttr(item.judul || 'Iklan')}" loading="lazy" decoding="async" `
-      + `referrerpolicy="no-referrer" style="max-width:100%;height:auto;display:block;margin:0 auto">`
-      + `</a></div>`;
+  const layout = ['auto', 'single', 'dual', 'grid'].includes(item.layout) ? item.layout : 'auto';
+  if (item.jenis === 'image' || item.jenis === 'video') {
+    const batas = [];
+    if (item.lebar > 0) batas.push(`max-width:min(${item.lebar}px,100%)!important`);
+    if (item.tinggi > 0) batas.push(`max-height:${item.tinggi}px!important`);
+    const gayaMedia = `display:block;width:auto;max-width:100%;height:auto;object-fit:contain;margin:0 auto;border:0;${batas.join(';')}`;
+    const media = item.jenis === 'video'
+      ? `<video autoplay muted loop playsinline preload="metadata" aria-label="${adAttr(item.judul || 'Iklan')}" title="${adAttr(item.judul || 'Iklan')}" style="${gayaMedia}"><source src="${adAttr(item.gambar)}" type="${adVideoMime(item.gambar)}"></video>`
+      : `<img src="${adAttr(item.gambar)}" alt="${adAttr(item.judul || 'Iklan')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="${gayaMedia}">`;
+    return `<div class="ad-item ad-item-${item.jenis} ad-layout-${layout}" data-ad-item="${penanda}" data-ad-layout="${layout}" style="margin:10px auto">`
+      + `<a href="${adAttr(item.tautan)}" target="_blank" rel="noopener sponsored nofollow">${media}</a></div>`;
   }
   // Iklan berbentuk kode disisipkan APA ADANYA — tanpa bungkus, tanpa atribut,
   // tanpa tombol. Yang tersimpan adalah kode itu sendiri, persis seperti yang
@@ -202,7 +215,16 @@ function normalizeAdItems(value) {
     const gambar = safeHttpsUrl(raw?.gambar);
     const tautan = safeHttpsUrl(raw?.tautan);
     if (!gambar || !tautan) continue;
-    keluar.push({ id, jenis: 'image', posisi, gambar, tautan, judul: text(raw?.judul || '', 120), aktif: raw?.aktif !== false });
+    const jenis = raw?.jenis === 'video' ? 'video' : 'image';
+    const layout = ['auto', 'single', 'dual', 'grid'].includes(raw?.layout) ? raw.layout : 'auto';
+    const lebar = Math.min(3000, Math.max(0, Number.parseInt(raw?.lebar, 10) || 0));
+    const tinggi = Math.min(3000, Math.max(0, Number.parseInt(raw?.tinggi, 10) || 0));
+    keluar.push({
+      id, jenis, posisi, gambar, tautan,
+      judul: text(raw?.judul || '', 120),
+      layout, lebar, tinggi,
+      aktif: raw?.aktif !== false
+    });
   }
   return keluar;
 }

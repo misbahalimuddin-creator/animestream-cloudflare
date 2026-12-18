@@ -10,8 +10,15 @@
     .ads-kind-row button.active { outline: 2px solid var(--accent, #58a6ff); }
     .ads-field-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
     .ads-field-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .ads-field-grid label[hidden] { display: none !important; }
     .ads-field-grid input, .ads-field-grid select, .ads-field-grid textarea { width: 100%; }
     .ads-preview-img { max-width: 100%; max-height: 180px; border-radius: 8px; background: #0d1017; padding: 6px; }
+    .ads-preview-stage { display:flex; align-items:center; justify-content:center; min-height:80px; padding:10px; border:1px dashed #2a2f3a; border-radius:8px; background:#0d1017; }
+    .ads-preview-stage img, .ads-preview-stage video { max-width:100%; max-height:220px; object-fit:contain; border-radius:6px; }
+    .ads-inline-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+    .ads-url-status { font-size:12px; line-height:1.4; }
+    .ads-url-status.ok { color:#3fb950; }
+    .ads-url-status.bad { color:#f85149; }
     .ads-list-grid { display: grid; gap: 12px; }
     .ads-item-card { display: flex; align-items: center; gap: 14px; border: 1px solid #2a2f3a; border-radius: 10px; padding: 10px 12px; background: #161a22; flex-wrap: wrap; }
     .ads-item-card.is-off { opacity: .5; }
@@ -40,7 +47,7 @@
     <main class="admin-main">
       <header class="admin-topbar"><div><span class="topbar-title">Control Panel</span><span class="topbar-sub"> / Ads Management</span></div><div class="topbar-actions"><span class="topbar-status"><i></i> Cloudflare Workers</span><button id="logout-button" class="button secondary" type="button">Keluar</button></div></header>
       <div class="admin-content">
-        <section class="admin-intro"><div><span class="eyebrow">ADVERTISEMENT CONTROL</span><h1>Ads Management</h1><p>Tambahkan iklan dalam dua bentuk — <b>gambar dengan tautan tujuan</b>, atau <b>kode iklan Adsterra/Monetag</b> — lalu pilih posisinya. Beberapa iklan pada posisi yang sama ditampilkan berurutan, dan iklan berbentuk kode selalu punya tombol tutup.</p></div></section>
+        <section class="admin-intro"><div><span class="eyebrow">ADVERTISEMENT CONTROL</span><h1>Ads Management</h1><p>Tambahkan iklan dari <b>link tujuan + gambar/video</b>, atau tempel <b>kode Adsterra/Monetag</b>. Ukuran mengikuti kreatif aslinya dan menyesuaikan layar HP/tablet secara otomatis.</p></div></section>
 
         <form class="admin-card ads-form" id="ads-settings-form">
           <div class="check-row"><label><input type="checkbox" id="ads-enabled" checked> Aktifkan seluruh iklan</label><label><input type="checkbox" id="ads-float-mobile"> Tampilkan floating ads di perangkat mobile</label></div>
@@ -54,14 +61,15 @@
 
           <div class="ads-kind-row">
             <button class="button secondary" type="button" data-ad-kind-btn="image">🖼 Gambar + Tautan</button>
+            <button class="button secondary" type="button" data-ad-kind-btn="video">🎬 Video + Tautan</button>
             <button class="button secondary" type="button" data-ad-kind-btn="script">⌨ Kode Script (Adsterra/Monetag)</button>
           </div>
-          <select id="ad-kind" hidden><option value="image">image</option><option value="script">script</option></select>
+          <select id="ad-kind" hidden><option value="image">image</option><option value="video">video</option><option value="script">script</option></select>
 
           <div id="ad-image-fields">
             <div class="ads-field-grid">
-              <label>Alamat gambar (https)
-                <input type="url" id="ad-image-url" placeholder="https://contoh.com/banner.png"/>
+              <label>Alamat gambar / video (https)
+                <input type="url" id="ad-image-url" placeholder="https://contoh.com/banner.png / banner.webm"/>
               </label>
               <label>Alamat tujuan saat diklik (https)
                 <input type="url" id="ad-link-url" placeholder="https://tujuan-iklan.com"/>
@@ -70,8 +78,34 @@
                 <input type="text" id="ad-title" maxlength="120" placeholder="Misal: Promo Anime Merchandise"/>
               </label>
             </div>
-            <p class="form-note">Pratinjau: <span id="ad-image-preview-wrap"><img id="ad-image-preview" class="ads-preview-img" alt="pratinjau" hidden/></span></p>
-            <p class="form-note">Boleh memakai gambar dari <b>Media Library</b> — buka gambarnya di sana lalu salin tautannya.</p>
+            <div class="ads-field-grid">
+              <label>Susunan
+                <select id="ad-layout">
+                  <option value="auto">Otomatis</option>
+                  <option value="single">1 kolom</option>
+                  <option value="dual">2 kolom</option>
+                  <option value="grid">Grid 3 kolom</option>
+                </select>
+              </label>
+              <label>Ukuran
+                <select id="ad-size-mode">
+                  <option value="auto">Otomatis (mengikuti kreatif)</option>
+                  <option value="manual">Manual (batas maksimal)</option>
+                </select>
+              </label>
+              <label id="ad-max-width-wrap" hidden>Lebar maksimal (px)
+                <input type="number" id="ad-max-width" min="1" max="3000" placeholder="728"/>
+              </label>
+              <label id="ad-max-height-wrap" hidden>Tinggi maksimal (px)
+                <input type="number" id="ad-max-height" min="1" max="3000" placeholder="90"/>
+              </label>
+            </div>
+            <div class="ads-inline-row">
+              <button class="button secondary" id="ad-check-url" type="button">Cek tautan media</button>
+              <span class="ads-url-status" id="ad-url-status">Belum dicek.</span>
+            </div>
+            <div class="ads-preview-stage" id="ad-image-preview-wrap"><span class="muted">Pratinjau gambar/video muncul di sini.</span></div>
+            <p class="form-note">Boleh memakai gambar dari <b>Media Library</b> — buka gambarnya di sana lalu salin tautannya. Ukuran otomatis tidak akan memotong teks banner.</p>
           </div>
 
           <div id="ad-script-fields" hidden>
@@ -101,6 +135,7 @@
               <option value="floatbottom">Floating — bawah</option>
             </select>
           </label>
+          <p class="form-note" id="ad-position-hint">Ukuran mengikuti kreatif dan layar secara otomatis.</p>
 
           <div class="ads-form-actions">
             <button class="button primary" id="ad-submit" type="submit">Tambah iklan</button>
@@ -120,6 +155,6 @@
       </div>
     </main>
   </div>
-  <script src="/assets/js/admin.js?v=1.24" defer></script>
+  <script src="/assets/js/admin.js?v=1.25" defer></script>
 </body>
 </html>

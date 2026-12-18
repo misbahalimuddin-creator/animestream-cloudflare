@@ -545,23 +545,85 @@
     ['floatcenter', 'Floating Tengah'], ['floattop', 'Floating Atas'], ['floatleft', 'Floating Kiri'],
     ['floatright', 'Floating Kanan'], ['floatbottom', 'Floating Bawah']
   ];
+  const AD_POSITION_HINTS = {
+    toprec: 'Header: banner horizontal di bawah navigasi. Lebar mengikuti kreatif, maksimal selebar konten.',
+    topf: 'Top Hot Series: banner selebar kolom, tinggi mengikuti kreatif.',
+    tople: 'Top Latest: banner selebar kolom, tinggi mengikuti kreatif.',
+    reader1: 'Single Post atas: banner selebar area baca.',
+    reader2: 'Single Post bawah: banner selebar area baca.',
+    overplay: 'Overlay player: kreatif diperkecil agar muat di dalam pemutar.',
+    floatcenter: 'Floating tengah: kreatif di tengah layar, maksimal 92% lebar layar.',
+    floattop: 'Floating atas: menempel di atas, lebar mengikuti kreatif.',
+    floatleft: 'Floating kiri: kolom samping; otomatis disembunyikan di HP.',
+    floatright: 'Floating kanan: kolom samping; otomatis disembunyikan di HP.',
+    floatbottom: 'Floating bawah: menempel di bawah, lebar mengikuti kreatif.'
+  };
   const adPositionLabel = key => (AD_POSITIONS.find(item => item[0] === key) || [key, key])[1];
+  const adIsVideo = url => /\.(webm|mp4|ogv|ogg|mov)(\?|#|$)/i.test(String(url || ''));
+  const adClampSize = value => Math.min(3000, Math.max(0, Number.parseInt(value, 10) || 0));
+
+  function adStatus(text, ok) {
+    const el = $('ad-url-status');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'ads-url-status' + (ok === true ? ' ok' : ok === false ? ' bad' : '');
+  }
+
+  function adRenderPreview() {
+    const wrap = $('ad-image-preview-wrap');
+    if (!wrap) return;
+    const alamat = $('ad-image-url')?.value.trim() || '';
+    const jenis = $('ad-kind')?.value === 'script' ? 'script' : ($('ad-kind')?.value === 'video' ? 'video' : 'image');
+    wrap.innerHTML = '';
+    if (jenis === 'script') { wrap.innerHTML = '<span class="muted">Kode script tidak memiliki pratinjau gambar.</span>'; adStatus('', null); return; }
+    if (!/^https:\/\//i.test(alamat)) {
+      wrap.innerHTML = '<span class="muted">Pratinjau gambar/video muncul di sini.</span>';
+      adStatus(alamat ? 'URL harus https://' : 'Belum dicek.', alamat ? false : null);
+      return;
+    }
+    if (jenis === 'video' || adIsVideo(alamat)) {
+      const video = document.createElement('video');
+      video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'metadata'; video.src = alamat;
+      video.addEventListener('loadedmetadata', () => adStatus(`Video ${video.videoWidth}×${video.videoHeight}px — siap.`, true));
+      video.addEventListener('error', () => adStatus('Gagal memuat video. Cek URL/format (webm, mp4, ogv).', false));
+      wrap.appendChild(video);
+      adStatus('Memuat video…', null);
+      return;
+    }
+    const img = new Image();
+    img.alt = 'Pratinjau iklan';
+    img.onload = () => adStatus(`Gambar ${img.naturalWidth}×${img.naturalHeight}px — siap.`, true);
+    img.onerror = () => adStatus('Gagal memuat gambar (404/CORS). Cek URL gambar.', false);
+    img.src = alamat;
+    wrap.appendChild(img);
+    adStatus('Memuat gambar…', null);
+  }
+
+  function toggleAdSizeUI() {
+    const manual = $('ad-size-mode')?.value === 'manual';
+    const w = $('ad-max-width-wrap'); if (w) w.hidden = !manual;
+    const h = $('ad-max-height-wrap'); if (h) h.hidden = !manual;
+  }
+
+  function updateAdPositionHint() {
+    const hint = $('ad-position-hint');
+    if (!hint) return;
+    const posisi = $('ad-position')?.value || 'toprec';
+    hint.textContent = AD_POSITION_HINTS[posisi] || 'Ukuran mengikuti kreatif dan layar secara otomatis.';
+  }
 
   function adKindSwitch() {
-    const jenis = $('ad-kind')?.value === 'script' ? 'script' : 'image';
-    const gambar = $('ad-image-fields'); if (gambar) gambar.hidden = jenis !== 'image';
-    const script = $('ad-script-fields'); if (script) script.hidden = jenis !== 'script';
+    const jenis = $('ad-kind')?.value === 'script' ? 'script' : ($('ad-kind')?.value === 'video' ? 'video' : 'image');
+    const media = jenis !== 'script';
+    const gambar = $('ad-image-fields'); if (gambar) gambar.hidden = !media;
+    const script = $('ad-script-fields'); if (script) script.hidden = media;
     document.querySelectorAll('[data-ad-kind-btn]').forEach(button => {
       button.classList.toggle('active', button.dataset.adKindBtn === jenis);
     });
     const tombol = $('ad-submit');
     if (tombol) tombol.textContent = $('ad-edit-id')?.value ? 'Simpan perubahan' : 'Tambah iklan';
-    const pratinjau = $('ad-image-preview');
-    if (pratinjau) {
-      const alamat = $('ad-image-url')?.value.trim() || '';
-      pratinjau.hidden = !/^https:\/\//i.test(alamat);
-      if (!pratinjau.hidden) pratinjau.src = alamat;
-    }
+    toggleAdSizeUI();
+    adRenderPreview();
   }
 
   function renderAdsList() {
@@ -572,10 +634,15 @@
       return;
     }
     holder.innerHTML = adsItems.map((item, index) => {
-      const isi = item.jenis === 'image'
-        ? '<img src="' + esc(item.gambar) + '" alt="" loading="lazy" style="max-width:120px;max-height:70px;object-fit:contain">'
-        : '<span class="muted">' + esc(item.jaringan || 'kode script') + '</span>';
-      const keterangan = item.jenis === 'image' ? (item.judul || item.tautan) : 'kode script';
+      const media = item.jenis === 'image' || item.jenis === 'video';
+      const isi = !media
+        ? '<span class="muted">' + esc(item.jaringan || 'kode script') + '</span>'
+        : (item.jenis === 'video'
+          ? '<video src="' + esc(item.gambar) + '" muted loop playsinline preload="metadata" style="max-width:120px;max-height:70px;object-fit:contain"></video>'
+          : '<img src="' + esc(item.gambar) + '" alt="" loading="lazy" style="max-width:120px;max-height:70px;object-fit:contain">');
+      const keterangan = media
+        ? [item.jenis === 'video' ? 'Video' : 'Gambar', item.layout || 'auto', item.lebar || item.tinggi ? `${item.lebar || 'auto'}×${item.tinggi || 'auto'}px` : 'otomatis', item.judul || item.tautan].filter(Boolean).join(' · ')
+        : 'kode script';
       return '<div class="ads-item-card' + (item.aktif === false ? ' is-off' : '') + '">'
         + '<div class="ads-item-preview">' + isi + '</div>'
         + '<div class="ads-item-meta"><strong>' + esc(adPositionLabel(item.posisi)) + '</strong><small>' + esc(keterangan) + '</small></div>'
@@ -588,23 +655,30 @@
   }
 
   function adFormReset() {
-    ['ad-edit-id', 'ad-image-url', 'ad-link-url', 'ad-title', 'ad-code', 'ad-network'].forEach(id => setValue(id, ''));
+    ['ad-edit-id', 'ad-image-url', 'ad-link-url', 'ad-title', 'ad-code', 'ad-network', 'ad-max-width', 'ad-max-height'].forEach(id => setValue(id, ''));
+    setValue('ad-layout', 'auto');
+    setValue('ad-size-mode', 'auto');
     const jenis = $('ad-kind'); if (jenis) jenis.value = 'image';
+    adStatus('Belum dicek.', null);
     adKindSwitch();
   }
 
   function adItemFromForm() {
-    const jenis = $('ad-kind')?.value === 'script' ? 'script' : 'image';
+    const jenis = $('ad-kind')?.value === 'script' ? 'script' : ($('ad-kind')?.value === 'video' ? 'video' : 'image');
     const posisi = $('ad-position')?.value || '';
     if (!posisi) throw new Error('Pilih posisi iklan dulu.');
     const editId = $('ad-edit-id')?.value || '';
     const id = editId || ('ad-' + Date.now().toString(36));
-    if (jenis === 'image') {
+    if (jenis !== 'script') {
       const gambar = $('ad-image-url')?.value.trim() || '';
       const tautan = $('ad-link-url')?.value.trim() || '';
-      if (!/^https:\/\//i.test(gambar)) throw new Error('Alamat gambar harus dimulai dengan https://');
+      if (!/^https:\/\//i.test(gambar)) throw new Error('Alamat gambar/video harus dimulai dengan https://');
       if (!/^https:\/\//i.test(tautan)) throw new Error('Alamat tujuan harus dimulai dengan https://');
-      return { id, jenis: 'image', posisi, gambar, tautan, judul: $('ad-title')?.value.trim() || '' };
+      const layout = ['auto', 'single', 'dual', 'grid'].includes($('ad-layout')?.value) ? $('ad-layout').value : 'auto';
+      const manual = $('ad-size-mode')?.value === 'manual';
+      const lebar = manual ? adClampSize($('ad-max-width')?.value) : 0;
+      const tinggi = manual ? adClampSize($('ad-max-height')?.value) : 0;
+      return { id, jenis, posisi, gambar, tautan, judul: $('ad-title')?.value.trim() || '', layout, lebar, tinggi };
     }
     const kode = $('ad-code')?.value.trim() || '';
     if (!kode) throw new Error('Tempelkan kode iklan dulu.');
@@ -622,6 +696,7 @@
       adsItems = Array.isArray(settings.items) ? settings.items : [];
       renderAdsList();
       adKindSwitch();
+      updateAdPositionHint();
       if (holder) message(holder, 'Pengaturan iklan berhasil dimuat.', 'success');
     } catch (error) { if (holder) message(holder, error.message, 'error'); }
   }
@@ -683,14 +758,19 @@
       }
       if (aksi === 'edit') {
         setValue('ad-edit-id', item.id);
-        setValue('ad-kind', item.jenis === 'script' ? 'script' : 'image');
+        setValue('ad-kind', item.jenis === 'script' ? 'script' : (item.jenis === 'video' ? 'video' : 'image'));
         setValue('ad-position', item.posisi);
         setValue('ad-image-url', item.gambar || '');
         setValue('ad-link-url', item.tautan || '');
         setValue('ad-title', item.judul || '');
         setValue('ad-code', item.kode || '');
         setValue('ad-network', item.jaringan || '');
+        setValue('ad-layout', item.layout || 'auto');
+        setValue('ad-size-mode', item.lebar || item.tinggi ? 'manual' : 'auto');
+        setValue('ad-max-width', item.lebar || '');
+        setValue('ad-max-height', item.tinggi || '');
         adKindSwitch();
+        updateAdPositionHint();
         message(target, 'Sedang mengubah iklan. Tekan "Simpan perubahan" bila sudah selesai.', '');
       }
     } catch (error) { message(target, error.message, 'error'); }
@@ -852,10 +932,14 @@
   on('ad-form', 'submit', submitAdForm);
   on('ad-kind', 'change', adKindSwitch);
   on('ad-image-url', 'input', adKindSwitch);
+  on('ad-size-mode', 'change', toggleAdSizeUI);
+  on('ad-position', 'change', updateAdPositionHint);
+  on('ad-check-url', 'click', adRenderPreview);
   on('ad-cancel-edit', 'click', () => { adFormReset(); message($('ads-message'), 'Formulir dikosongkan.', ''); });
   on('ads-reload', 'click', loadAdsSettings);
   document.querySelectorAll('[data-ad-kind-btn]').forEach(button => button.addEventListener('click', () => {
-    const jenis = $('ad-kind'); if (jenis) jenis.value = button.dataset.adKindBtn === 'script' ? 'script' : 'image';
+    const jenis = $('ad-kind');
+    if (jenis) jenis.value = ['script', 'video'].includes(button.dataset.adKindBtn) ? button.dataset.adKindBtn : 'image';
     adKindSwitch();
   }));
   const adsList = $('ads-list');

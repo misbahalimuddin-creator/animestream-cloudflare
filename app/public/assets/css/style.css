@@ -117,16 +117,17 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .ad-slot[hidden],.ad-floating[hidden]{display:none!important}
 .ad-item[hidden],.ad-item img[hidden]{display:none!important}
 .ad-slot-inner{max-width:100%;overflow-x:auto;overflow-y:hidden}
-.ad-slot-inner img,.ad-slot-inner iframe{max-width:100%;height:auto}
-.ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 15px}
-/* Iklan mengisi penuh lebar kolomnya untuk semua posisi tampilan — header, topf, tople,
-   reader1, reader2 — dengan tinggi mengikuti rasio aslinya. Posisi mengambang (float*)
-   dan overlay pemutar sengaja TIDAK ikut: keduanya mengikuti ukuran kreatifnya sendiri.
-   Hanya gambar; iframe iklan kode dibiarkan murni supaya tata letak jaringan tidak tergeser. */
+.ad-slot-inner img,.ad-slot-inner video,.ad-slot-inner iframe{max-width:100%;height:auto}
+.ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 15px;--ad-max-h:180px}
+/* Ukuran mengikuti kreatif aslinya: tidak dipaksa melebar, tidak dipotong.
+   object-fit:contain menjaga teks/tombol pada banner tetap utuh. */
 .ad-slot-header img,
-.ad-slot-inline img{width:100%!important;height:auto!important}
+.ad-slot-header video,
+.ad-slot-inline img,
+.ad-slot-inline video{width:auto!important;max-width:100%!important;height:auto!important;max-height:var(--ad-max-h,220px)!important;object-fit:contain!important}
 .ad-slot-header .ad-item,
 .ad-slot-inline .ad-item{max-width:100%}
+.ad-slot-inline{--ad-max-h:220px}
 .ad-home-hot,.ad-home-latest,.ad-reader-top,.ad-reader-bottom{padding:0 1px}
 .ad-player-overlay{position:absolute;z-index:30;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:20px;color:#fff}
 .ad-player-overlay:empty{display:none}
@@ -142,10 +143,12 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .ad-floating .ad-close{position:absolute!important;display:flex!important;align-items:center!important;justify-content:center!important;top:5px!important;right:5px!important;z-index:2147483647!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;margin:0!important;border:2px solid #fff!important;border-radius:50%!important;background:#151515!important;color:#fff!important;font:700 26px/1 Arial,sans-serif!important;text-align:center!important;text-decoration:none!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;pointer-events:auto!important;box-shadow:0 2px 8px #000b!important}
 .ad-floating .ad-close:hover,.ad-floating .ad-close:focus-visible{background:#d62828!important;outline:2px solid #fff!important;outline-offset:1px!important}
 .ad-floating .ad-slot-inner{max-width:100%;overflow:auto}
-.ad-floating img,.ad-floating iframe{max-width:100%}
+.ad-floating img,.ad-floating video,.ad-floating iframe{max-width:100%}
 /* Gambar iklan menyesuaikan lebar perangkat tanpa mengubah rasionya. */
-.ad-item{max-width:100%}
-.ad-item img,.ad-floating img,.ad-player-overlay img{max-width:100%;height:auto}
+.ad-item{max-width:100%;vertical-align:top}
+.ad-item[data-ad-layout="dual"]{display:inline-block;width:calc(50% - 12px);margin:6px 5px}
+.ad-item[data-ad-layout="grid"]{display:inline-block;width:calc(33.333% - 12px);margin:6px 5px}
+.ad-item img,.ad-item video,.ad-floating img,.ad-floating video,.ad-player-overlay img,.ad-player-overlay video{max-width:100%;height:auto}
 .ad-float-center{inset:0;max-width:none;max-height:none;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.66);padding:24px;overflow:auto}
 .ad-float-center .ad-floating-card{width:max-content;max-width:min(94vw,600px);max-height:85vh;padding:0;background:transparent;border:0;border-radius:0}
 .ad-float-center .ad-floating-content{max-width:min(94vw,580px);max-height:85vh;overflow:auto}
@@ -203,21 +206,25 @@ img,video,iframe,canvas,svg{max-width:100%}
   .watch-shell{padding:8px}
   .watch-controls a{max-width:100%;overflow-wrap:anywhere}
   .ad-slot{margin-bottom:10px}
+  .ad-item[data-ad-layout="dual"],
+  .ad-item[data-ad-layout="grid"]{display:block;width:100%;margin:8px auto}
 }
 /* HP & tablet: banner tidak dipaksa melebar sampai kehilangan proporsi.
    max-height menjaga tiga banner header tidak mendorong konten terlalu jauh. */
 @media(max-width:1000px){
   .ad-slot-header img,
-  .ad-slot-inline img{width:auto!important;max-width:100%!important;max-height:120px!important;margin-left:auto!important;margin-right:auto!important}
-  .ad-slot-header .ad-item,
-  .ad-slot-inline .ad-item{display:flex;justify-content:center}
+  .ad-slot-header video,
+  .ad-slot-inline img,
+  .ad-slot-inline video{width:auto!important;max-width:100%!important;max-height:140px!important;margin-left:auto!important;margin-right:auto!important}
   .ad-slot-header{padding:0 10px}
   .ad-float-center{box-sizing:border-box;padding:12px}
   .ad-float-center .ad-floating-card{max-width:min(92vw,520px)}
 }
 @media(max-width:760px){
   .ad-slot-header img,
-  .ad-slot-inline img{max-height:100px!important}
+  .ad-slot-header video,
+  .ad-slot-inline img,
+  .ad-slot-inline video{max-height:120px!important}
   .ad-slot-header{padding:0 8px}
 }
 @media(max-width:380px){
