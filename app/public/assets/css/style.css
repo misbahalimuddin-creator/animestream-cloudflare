@@ -118,14 +118,19 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .ad-item[hidden],.ad-item img[hidden]{display:none!important}
 .ad-slot-inner{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .ad-slot-inner img,.ad-slot-inner video,.ad-slot-inner iframe{max-width:100%;height:auto}
-.ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 15px;--ad-max-h:180px}
-/* Ukuran mengikuti kreatif aslinya: tidak dipaksa melebar, tidak dipotong.
-   object-fit:contain menjaga teks/tombol pada banner tetap utuh. */
+.ad-slot-header{max-width:1220px;margin:10px auto 0;padding:0 20px;--ad-max-h:180px}
+/* Header banner disamakan lebarnya agar semua iklan sejajar rapi,
+   sedangkan tinggi mengikuti rasio asli gambar (tidak terpotong). */
+.ad-slot-header .ad-item{max-width:100%}
+.ad-slot-header .ad-item[data-ad-layout="auto"],
+.ad-slot-header .ad-item[data-ad-layout="single"]{width:100%}
+.ad-slot-header .ad-item>a{display:block;width:100%}
 .ad-slot-header img,
-.ad-slot-header video,
+.ad-slot-header video{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:var(--ad-max-h,180px)!important;object-fit:contain!important}
+/* Ukuran iklan inline mengikuti kreatif aslinya: tidak dipaksa melebar, tidak dipotong.
+   object-fit:contain menjaga teks/tombol pada banner tetap utuh. */
 .ad-slot-inline img,
 .ad-slot-inline video{width:auto!important;max-width:100%!important;height:auto!important;max-height:var(--ad-max-h,220px)!important;object-fit:contain!important}
-.ad-slot-header .ad-item,
 .ad-slot-inline .ad-item{max-width:100%}
 .ad-slot-inline{--ad-max-h:220px}
 .ad-home-hot,.ad-home-latest,.ad-reader-top,.ad-reader-bottom{padding:0 1px}
@@ -213,10 +218,10 @@ img,video,iframe,canvas,svg{max-width:100%}
    max-height menjaga tiga banner header tidak mendorong konten terlalu jauh. */
 @media(max-width:1000px){
   .ad-slot-header img,
-  .ad-slot-header video,
+  .ad-slot-header video{width:100%!important;max-width:100%!important;max-height:140px!important;margin-left:auto!important;margin-right:auto!important}
   .ad-slot-inline img,
   .ad-slot-inline video{width:auto!important;max-width:100%!important;max-height:140px!important;margin-left:auto!important;margin-right:auto!important}
-  .ad-slot-header{padding:0 10px}
+  .ad-slot-header{padding:0 12px}
   .ad-float-center{box-sizing:border-box;padding:12px}
   .ad-float-center .ad-floating-card{max-width:min(92vw,520px)}
 }
@@ -225,7 +230,7 @@ img,video,iframe,canvas,svg{max-width:100%}
   .ad-slot-header video,
   .ad-slot-inline img,
   .ad-slot-inline video{max-height:120px!important}
-  .ad-slot-header{padding:0 8px}
+  .ad-slot-header{padding:0 12px}
 }
 @media(max-width:380px){
   .header-inner{gap:5px;padding-left:7px;padding-right:7px}
