@@ -1079,6 +1079,45 @@ function looksIndonesianSynopsis(value) {
   return (idMatches >= 3 || (words.length >= 8 && idMatches >= 2)) && idMatches > enMatches;
 }
 
+function pertahankanKreditSinopsis(original, translated, target = 'en') {
+  const src = String(original || '');
+  let out = String(translated || '').trim();
+  if (!out) return out;
+  const tagRegex = /(\[(?:Written by|Ditulis oleh)\s+[^\]]+\]|\((?:Source|Sumber):\s*[^)]+\))/gi;
+  const srcTags = src.match(tagRegex) || [];
+  if (!srcTags.length) return out;
+
+  const normalisasiTag = (raw) => {
+    if (target === 'id') {
+      return raw
+        .replace(/^\[Written by\s+/i, '[Ditulis oleh ')
+        .replace(/^\(Source:\s*/i, '(Sumber: ');
+    }
+    return raw
+      .replace(/^\[Ditulis oleh\s+/i, '[Written by ')
+      .replace(/^\(Sumber:\s*/i, '(Source: ');
+  };
+
+  for (const rawTag of srcTags) {
+    const expected = normalisasiTag(rawTag);
+    const isi = rawTag.replace(/^\[(?:Written by|Ditulis oleh)\s+|^\((?:Source|Sumber):\s*|[\]\)]$/gi, '').trim();
+    const kunci = isi.toLowerCase().slice(0, 12);
+    const punyaTagSama = (out.match(tagRegex) || []).some(tag => tag.toLowerCase().includes(kunci));
+    if (!punyaTagSama) {
+      out = `${out} ${expected}`.trim();
+    } else if (target === 'id') {
+      out = out
+        .replace(/\[Written by\s+/gi, '[Ditulis oleh ')
+        .replace(/\(Source:\s*/gi, '(Sumber: ');
+    } else {
+      out = out
+        .replace(/\[Ditulis oleh\s+/gi, '[Written by ')
+        .replace(/\(Sumber:\s*/gi, '(Source: ');
+    }
+  }
+  return out;
+}
+
 function validasiHasilTerjemahan(original, translated, target = 'en') {
   const src = cleanDescription(original, 6000);
   let out = cleanDescription(translated, 6000);
@@ -1096,6 +1135,7 @@ function validasiHasilTerjemahan(original, translated, target = 'en') {
   if (target === 'en' && out.length >= 40 && looksIndonesianSynopsis(out)) {
     return { ok: false, reason: 'Hasil terjemahan ke Bahasa Inggris masih berbahasa Indonesia.' };
   }
+  out = pertahankanKreditSinopsis(src, out, target);
   return { ok: true, text: out };
 }
 
@@ -1110,7 +1150,7 @@ async function translateWithCloudflareAI(env, original, target = 'en') {
   const messages = [
     {
       role: 'system',
-      content: `Kamu adalah penerjemah profesional sinopsis anime. Terjemahkan seluruh teks sumber secara lengkap ke ${namaTarget} yang alami, jelas, dan setia pada makna asli. Jangan meringkas, memotong, menambah informasi, atau membuat fakta baru. Pertahankan nama karakter, judul anime, nama tempat, organisasi, istilah khusus, dan keterangan sumber di akhir teks. Jika teks sudah berbahasa ${namaTarget}, kembalikan tanpa perubahan. Keluarkan hanya hasil terjemahan utuh tanpa pengantar, catatan tambahan, atau tanda kutip pembungkus.`
+      content: `Kamu adalah penerjemah profesional sinopsis anime. Terjemahkan seluruh teks sumber kalimat demi kalimat secara setia, akurat, dan alami ke ${namaTarget}. Jangan mengubah makna, jangan meringkas, jangan memotong, dan jangan menambahkan fakta baru. Pertahankan nama karakter, judul anime, nama tempat, organisasi, istilah khusus, serta keterangan penulis atau sumber di akhir teks (ubah "[Written by ...]" menjadi "[Ditulis oleh ...]" dan "(Source: ...)" menjadi "(Sumber: ...)" untuk Bahasa Indonesia, atau sebaliknya untuk Bahasa Inggris). Jika teks sudah berbahasa ${namaTarget}, kembalikan tanpa perubahan. Keluarkan hanya hasil terjemahan utuh tanpa pengantar, catatan tambahan, atau tanda kutip pembungkus.`
     },
     {
       role: 'user',
