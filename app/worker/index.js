@@ -3928,7 +3928,7 @@ async function handleApi(request, env, ctx) {
     const genres = await env.DB.prepare(`SELECT genres_json FROM anime WHERE genres_json != '[]' LIMIT 200`).all();
     const genreSet = new Set();
     for (const row of genres.results ?? []) for (const genre of parseGenres(row.genres_json)) genreSet.add(genre);
-    return publicJson({
+    return json({
       success: true,
       ...siteSettings,
       latest: (latest.results ?? []).map(siteSettings.latest_release_mode === 'series' ? mapAnime : mapEpisode),
