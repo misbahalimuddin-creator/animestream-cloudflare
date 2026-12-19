@@ -21,9 +21,6 @@ JIKAN_API_BASE_URL = ""
 # Alamat publik situs: dipakai untuk URL poster dan ikon yang disimpan di Media Library.
 MEDIA_BASE_URL = "https://animestream.animekuid.com"
 
-[ai]
-binding = "AI"
-
 # Media Library: gambar disimpan pada bucket yang sama dengan pustaka video,
 # tetapi di bawah prefix "media/" agar tidak bertabrakan dengan folder Anime/.
 [[r2_buckets]]

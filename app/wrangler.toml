@@ -28,6 +28,3 @@ crons = ["* * * * *"]
     "SITE_NAME": "AnimeStream"
   },
   // ...
-
-[ai]
-binding = "AI"

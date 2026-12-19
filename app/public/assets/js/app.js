@@ -9,8 +9,9 @@
       if (v !== 'en' && v !== 'id') v = (String(document.cookie).match(/animeku_bahasa=(id|en)/) || [])[1];
       // Bahasa bawaan situs: Inggris. Indonesia hanya bila pengunjung memilihnya.
       return v === 'id' ? 'id' : 'en';
-    } catch (e) { return 'id'; }
+    } catch (e) { return 'en'; }
   }
+  try { document.documentElement.lang = bahasaAktif(); } catch (e) {}
   function t(kunci, bawaan) {
     if (!_kamus) _kamus = BAHASA[bahasaAktif()] || BAHASA.id;
     var nilai = _kamus[kunci];

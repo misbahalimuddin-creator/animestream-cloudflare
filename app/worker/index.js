@@ -313,11 +313,11 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
   let siteSearchDesc = truncateSeoText(defaultDesc, 160);
   if (path === '/' || path === '/anime' || path === '/movies' || path === '/batch') {
     try {
-      const rnd = await env.DB.prepare(`SELECT title, synopsis_id, synopsis FROM anime
-        WHERE COALESCE(NULLIF(TRIM(synopsis_id), ''), NULLIF(TRIM(synopsis), '')) IS NOT NULL
+      const rnd = await env.DB.prepare(`SELECT title, synopsis, synopsis_id FROM anime
+        WHERE COALESCE(NULLIF(TRIM(synopsis), ''), NULLIF(TRIM(synopsis_id), '')) IS NOT NULL
         ORDER BY RANDOM() LIMIT 1`).first();
       if (rnd) {
-        const syn = String(rnd.synopsis_id || rnd.synopsis || '').trim();
+        const syn = String(rnd.synopsis || rnd.synopsis_id || '').trim();
         if (syn) {
           siteSearchDesc = truncateSeoText(`${defaultDesc} — ${rnd.title}: ${syn}`, 160);
         }
@@ -418,8 +418,8 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
     }
     const epsRes = await env.DB.prepare('SELECT r2_id, season_label, episode_number, episode_label, title FROM episodes WHERE anime_slug = ? ORDER BY episode_number ASC, created_at ASC').bind(slug).all();
     const eps = epsRes.results || [];
-    const syn = String(anime.synopsis_id || anime.synopsis || '').trim();
-    const desc = truncateSeoText(syn || `Nonton streaming dan download ${anime.title} subtitle Indonesia lengkap di ${siteName}.`, 160);
+    const syn = String(anime.synopsis || anime.synopsis_id || '').trim();
+    const desc = truncateSeoText(syn || `Watch and download ${anime.title} online at ${siteName}.`, 160);
     const poster = canonicalMediaUrl(anime.poster_url || anime.cover_url || '', origin) || defaultImage;
     const canonical = `${origin}/anime/${encodeURIComponent(anime.slug)}`;
     let genres = [];
@@ -476,8 +476,8 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
     const epLabel = found.episode_label || found.title;
     const seasonPart = found.season_label && found.season_label !== 'Season 1' ? `${found.season_label} ` : '';
     const fullTitle = `${found.anime_title} ${seasonPart}${epLabel}`.trim();
-    const syn = String(found.synopsis_id || found.synopsis || '').trim();
-    const desc = truncateSeoText(`Nonton streaming dan download ${fullTitle} Sub Indo di ${siteName}. ${syn}`, 160);
+    const syn = String(found.synopsis || found.synopsis_id || '').trim();
+    const desc = truncateSeoText(`Watch ${fullTitle} online at ${siteName}. ${syn}`, 160);
     const poster = canonicalMediaUrl(found.anime_poster_url || found.poster_url || found.anime_cover_url || '', origin) || defaultImage;
     const canonical = `${origin}/episode/${encodeURIComponent(epSlug)}`;
     const epSchema = {
@@ -1057,225 +1057,20 @@ function looksIndonesianSynopsis(value) {
   return (idMatches >= 3 || (words.length >= 8 && idMatches >= 2)) && idMatches > enMatches;
 }
 
-function validasiHasilTerjemahan(original, translated, target = 'en') {
-  const src = cleanDescription(original, 6000);
-  let out = cleanDescription(translated, 6000);
-  if ((out.startsWith('"') && out.endsWith('"') && !src.startsWith('"')) || (out.startsWith('“') && out.endsWith('”') && !src.startsWith('“'))) {
-    out = out.slice(1, -1).trim();
-  }
-  if (!out) return { ok: false, reason: 'Hasil terjemahan kosong.' };
-  const minRatio = target === 'id' ? 0.6 : 0.55;
-  if (src.length >= 120 && out.length < Math.floor(src.length * minRatio)) {
-    return { ok: false, reason: `Hasil terjemahan terlalu pendek (${out.length}/${src.length} karakter), kemungkinan terpotong.` };
-  }
-  if (target === 'id' && out.length >= 40 && !looksIndonesianSynopsis(out)) {
-    return { ok: false, reason: 'Hasil terjemahan ke Bahasa Indonesia masih belum berbahasa Indonesia.' };
-  }
-  if (target === 'en' && out.length >= 40 && looksIndonesianSynopsis(out)) {
-    return { ok: false, reason: 'Hasil terjemahan ke Bahasa Inggris masih berbahasa Indonesia.' };
-  }
-  return { ok: true, text: out };
-}
-
-function decodeGoogleTranslatedText(value) {
-  return String(value ?? '')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_, code) => {
-      const point = Number(code);
-      return Number.isFinite(point) && point >= 0 && point <= 0x10ffff ? String.fromCodePoint(point) : _;
-    })
-    .replace(/&#x([\da-f]+);/gi, (_, code) => {
-      const point = parseInt(code, 16);
-      return Number.isFinite(point) && point >= 0 && point <= 0x10ffff ? String.fromCodePoint(point) : _;
-    });
-}
-
-async function translateWithGoogleCloud(env, original, target = 'en') {
-  const apiKey = String(env.GOOGLE_TRANSLATE_API_KEY || '').trim();
-  if (!apiKey) throw new Error('Google Cloud Translation belum dikonfigurasi. Tambahkan Secret GOOGLE_TRANSLATE_API_KEY pada Worker Production.');
-
-  const endpoint = 'https://translation.googleapis.com/language/translate/v2';
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8', accept: 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({ q: original.slice(0, 5000), target: target === 'id' ? 'id' : 'en', format: 'text' }),
-    signal: AbortSignal.timeout(15000)
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = payload?.error?.message || `Google Cloud Translation mengembalikan HTTP ${response.status}.`;
-    throw new Error(text(message, 240));
-  }
-  const first = payload?.data?.translations?.[0];
-  const translated = cleanDescription(decodeGoogleTranslatedText(first?.translatedText || ''), 6000);
-  if (!translated) throw new Error('Google Cloud Translation tidak mengembalikan teks terjemahan.');
-  return {
-    text: translated,
-    sourceLanguage: text(first?.detectedSourceLanguage || detectSynopsisSourceLanguage(original), 12),
-    provider: 'google_translate'
-  };
-}
-
-async function translateWithWorkersAI(env, original, target = 'en') {
-  if (!env.AI || typeof env.AI.run !== 'function') {
-    throw new Error('Cloudflare Workers AI belum tersedia. Periksa binding [ai] binding = "AI".');
-  }
-  const namaTarget = target === 'id' ? 'Bahasa Indonesia' : 'Bahasa Inggris';
-  const messages = [
-    {
-      role: 'system',
-      content: `Kamu adalah penerjemah profesional sinopsis anime. Terjemahkan seluruh teks sumber secara lengkap ke ${namaTarget} yang alami, jelas, dan setia pada makna asli. Jangan meringkas, memotong, menambah informasi, atau membuat fakta baru. Pertahankan nama karakter, judul anime, nama tempat, organisasi, istilah khusus, dan keterangan sumber di akhir teks. Jika teks sudah berbahasa ${namaTarget}, kembalikan tanpa perubahan. Keluarkan hanya hasil terjemahan utuh tanpa pengantar, catatan tambahan, atau tanda kutip pembungkus.`
-    },
-    {
-      role: 'user',
-      content: `Terjemahkan sinopsis berikut secara utuh ke ${namaTarget}. Jangan memotong kalimat.\n\n${original.slice(0, 5000)}`
-    }
-  ];
-  const kandidatModel = [
-    { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', params: { messages, max_tokens: 2048, temperature: 0.1, top_p: 0.85 } },
-    { id: '@cf/zai-org/glm-4.7-flash', params: { messages, max_completion_tokens: 4096, temperature: 0.1, top_p: 0.85 } }
-  ];
-  const errors = [];
-  for (const model of kandidatModel) {
-    try {
-      const result = await env.AI.run(model.id, model.params);
-      const finishReason = String(result?.choices?.[0]?.finish_reason || '').toLowerCase();
-      if (finishReason === 'length') {
-        throw new Error(`Terjemahan terpotong batas token (${model.id}).`);
-      }
-      const generated = result?.choices?.[0]?.message?.content || result?.response || result?.translated_text || '';
-      const cek = validasiHasilTerjemahan(original, generated, target);
-      if (!cek.ok) throw new Error(`${model.id}: ${cek.reason}`);
-      return {
-        text: cek.text,
-        sourceLanguage: detectSynopsisSourceLanguage(original),
-        provider: 'cloudflare_ai'
-      };
-    } catch (error) {
-      errors.push(`${model.id}: ${text(error?.message || 'Gagal.', 120)}`);
-    }
-  }
-  throw new Error(text(errors.join(' | ') || 'Cloudflare Workers AI gagal menerjemahkan.', 240));
-}
-
-async function translateWithProvider(env, provider, original, target = 'en') {
-  if (provider === 'google_translate') return translateWithGoogleCloud(env, original, target);
-  if (provider === 'cloudflare_ai') return translateWithWorkersAI(env, original, target);
-  throw new Error('Provider terjemahan tidak dikenal.');
-}
-
-async function translationProviderOrder(db) {
-  const primarySaved = await appSetting(db, 'translation_primary_provider', 'cloudflare_ai');
-  const primary = primarySaved === 'google_translate' ? 'google_translate' : 'cloudflare_ai';
-  const fallbackEnabled = (await appSetting(db, 'translation_fallback_enabled', '1')) !== '0';
-  const fallback = primary === 'google_translate' ? 'cloudflare_ai' : 'google_translate';
-  return fallbackEnabled ? [primary, fallback] : [primary];
-}
-
-
-// Terjemahkan sinopsis ke bahasa yang diminta ('en' bawaan, atau 'id') dan
-// simpan hasilnya di database. Dipanggil sekali saja per judul supaya pemanggilan
-// AI (Cloudflare / Google) tidak berulang.
-async function terjemahkanSinopsisKe(env, value, arah = 'en') {
-  const original = cleanDescription(value, 6000);
-  const kosong = { text: '', status: 'empty', provider: '' };
-  if (!original) return kosong;
-  const sudahBenar = arah === 'id'
-    ? looksIndonesianSynopsis(original)
-    : (detectSynopsisSourceLanguage(original) === 'en' && !looksIndonesianSynopsis(original));
-  if (sudahBenar) return { text: original, status: arah === 'id' ? 'already_id' : 'already_en', provider: 'none' };
-  const order = await translationProviderOrder(env.DB);
-  const errors = [];
-  for (const provider of order) {
-    try {
-      const hasil = await translateWithProvider(env, provider, original, arah);
-      const cek = validasiHasilTerjemahan(original, hasil.text, arah);
-      if (!cek.ok) throw new Error(cek.reason);
-      return { text: cek.text, status: 'translated', provider: hasil.provider || provider };
-    } catch (error) {
-      errors.push(`${provider}: ${text(error?.message || 'Terjemahan gagal.', 160)}`);
-    }
-  }
-  return { text: '', status: 'failed', provider: order[0] || '', error: text(errors.join(' | '), 300) };
-}
-
-// Isi kolom sinopsis dua bahasa (synopsis_id dari synopsis EN, dan synopsis EN dari synopsis_id)
-// untuk judul yang belum lengkap. Dijalankan bertahap oleh cron.
-async function lengkapiSinopsisIndonesia(env, batas = 3) {
-  if ((await appSetting(env.DB, 'translate_synopsis_enabled', '1')) === '0') return { diperiksa: 0, terisi: 0, gagal: 0, sisa: 0 };
-  const kuota = Math.min(6, Math.max(1, batas));
-  let diperiksa = 0, terisi = 0, gagal = 0;
-
-  const barisId = await env.DB.prepare(`SELECT slug, synopsis FROM anime
-    WHERE synopsis != '' AND synopsis_id = '' ORDER BY updated_at ASC LIMIT ?`).bind(kuota).all();
-  for (const row of barisId.results || []) {
-    diperiksa++;
-    const hasil = await terjemahkanSinopsisKe(env, row.synopsis, 'id');
-    if (hasil.text) {
-      await env.DB.prepare(`UPDATE anime SET synopsis_id = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`).bind(hasil.text, row.slug).run();
-      terisi++;
-    } else { gagal++; }
-  }
-
-  const sisaKuota = kuota - diperiksa;
-  if (sisaKuota > 0) {
-    const barisEn = await env.DB.prepare(`SELECT slug, synopsis_id FROM anime
-      WHERE synopsis = '' AND synopsis_id != '' ORDER BY updated_at ASC LIMIT ?`).bind(sisaKuota).all();
-    for (const row of barisEn.results || []) {
-      diperiksa++;
-      const hasil = await terjemahkanSinopsisKe(env, row.synopsis_id, 'en');
-      if (hasil.text) {
-        await env.DB.prepare(`UPDATE anime SET synopsis = ?, synopsis_translation_status = ?, synopsis_translation_language = 'en', synopsis_translation_provider = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
-          .bind(hasil.text, hasil.status, hasil.provider || '', row.slug).run();
-        terisi++;
-      } else { gagal++; }
-    }
-  }
-
-  const sisa = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime
-    WHERE (synopsis != '' AND synopsis_id = '') OR (synopsis = '' AND synopsis_id != '')`).first();
-  return { diperiksa, terisi, gagal, sisa: Number(sisa?.n || 0) };
-}
-
-async function translateSynopsisToEnglish(env, value, enabled = true) {
+// Terjemahan AI di Worker sudah dihapus; terjemahan sinopsis (EN <-> ID)
+// ditangani secara eksternal oleh Antigravity. Worker menyimpan sinopsis bawaan
+// (bahasa Inggris dari sumber metadata) apa adanya tanpa memanggil AI.
+function prepareDefaultSynopsis(value) {
   const original = cleanDescription(value, 6000);
   if (!original) return { text: '', original: '', status: 'empty', sourceLanguage: '', provider: '' };
-  if (!enabled) return { text: original, original, status: 'disabled', sourceLanguage: detectSynopsisSourceLanguage(original), provider: '' };
-  // Sudah bahasa Inggris (dan bukan Indonesia): tidak perlu diterjemahkan lagi.
-  if (detectSynopsisSourceLanguage(original) === 'en' && !looksIndonesianSynopsis(original)) {
-    return { text: original, original, status: 'already_en', sourceLanguage: 'en', provider: 'none' };
-  }
-
-  const order = await translationProviderOrder(env.DB);
-  const errors = [];
-  for (const provider of order) {
-    try {
-      const result = await translateWithProvider(env, provider, original, 'en');
-      const cek = validasiHasilTerjemahan(original, result.text, 'en');
-      if (!cek.ok) throw new Error(cek.reason);
-      return {
-        text: cek.text,
-        original,
-        status: cek.text === original ? 'unchanged' : 'translated',
-        sourceLanguage: result.sourceLanguage || detectSynopsisSourceLanguage(original),
-        provider: result.provider || provider,
-        error: ''
-      };
-    } catch (error) {
-      errors.push(`${provider}: ${text(error?.message || 'Terjemahan gagal.', 180)}`);
-    }
-  }
+  const lang = detectSynopsisSourceLanguage(original);
+  const isEnglish = lang === 'en' && !looksIndonesianSynopsis(original);
   return {
     text: original,
     original,
-    status: 'failed',
-    sourceLanguage: detectSynopsisSourceLanguage(original),
-    provider: order[0] || '',
-    error: text(errors.join(' | ') || 'Semua provider terjemahan gagal.', 400)
+    status: isEnglish ? 'already_en' : 'pending',
+    sourceLanguage: isEnglish ? 'en' : lang,
+    provider: 'external'
   };
 }
 
@@ -1877,7 +1672,6 @@ async function enrichPendingMetadata(env, maxItems = 10, priority = '', onlySlug
   const items = pending.results ?? [];
   let updated = 0;
   const providerSettings = await loadMetadataProviderSettings(env.DB, env);
-  const translationEnabled = (await appSetting(env.DB, 'translate_synopsis_enabled', '1')) !== '0';
   const activePriority = priority ? parseMetadataPriority(priority).join(',') : providerSettings.priority;
   for (const [index, item] of items.entries()) {
     // AniList may be temporarily rate-limited; spacing metadata jobs reduces bursts.
@@ -1887,7 +1681,7 @@ async function enrichPendingMetadata(env, maxItems = 10, priority = '', onlySlug
     if (metadata) {
       const status = metadata.poster ? 'done' : 'partial';
       const metadataError = metadata.poster ? '' : (detail.errors.join(' | ') || 'Metadata ditemukan, tetapi sumber tidak mengembalikan URL poster.');
-      const synopsisTranslation = await translateSynopsisToEnglish(env, metadata.synopsis || '', translationEnabled);
+      const synopsisTranslation = prepareDefaultSynopsis(metadata.synopsis || '');
       await env.DB.prepare(`UPDATE anime SET synopsis = CASE WHEN ? != '' THEN ? ELSE synopsis END,
         synopsis_original = CASE WHEN ? != '' THEN ? ELSE synopsis_original END,
         synopsis_translation_status = CASE WHEN ? != '' THEN ? ELSE synopsis_translation_status END,
@@ -2177,8 +1971,6 @@ async function cleanupBackgroundHistory(env) {
 }
 
 async function processBackgroundSyncQueue(env, scheduledTime = Date.now()) {
-  // Isi versi sinopsis dua bahasa (ID/EN) yang belum lengkap, bertahap per menit.
-  try { await lengkapiSinopsisIndonesia(env, 3); } catch { /* jangan ganggu sinkronisasi */ }
   // Keep the event table bounded. Delete at most 1,000 old entries per Cron run.
   await env.DB.prepare(`DELETE FROM sync_job_events WHERE id IN (
     SELECT id FROM sync_job_events WHERE created_at < datetime('now', '-60 days') ORDER BY id LIMIT 1000
@@ -4368,11 +4160,6 @@ async function handleApi(request, env, ctx) {
       home_slider_autoplay: saved.home_slider_autoplay !== '0',
       home_slider_interval: Math.min(20, Math.max(3, Number(saved.home_slider_interval || 6))),
       auto_sync_enabled: saved.auto_sync_enabled !== '0',
-      translate_synopsis_enabled: saved.translate_synopsis_enabled !== '0',
-      translation_primary_provider: saved.translation_primary_provider === 'google_translate' ? 'google_translate' : 'cloudflare_ai',
-      translation_fallback_enabled: saved.translation_fallback_enabled !== '0',
-      ai_translation_available: Boolean(env.AI && typeof env.AI.run === 'function'),
-      google_translate_configured: Boolean(String(env.GOOGLE_TRANSLATE_API_KEY || '').trim()),
       metadata_priority: providerSettings.priority,
       metadata_per_sync: Math.min(20, Math.max(1, Number(saved.metadata_per_sync || env.METADATA_PER_SYNC || 10))),
       use_kitsu: providerSettings.enabled.kitsu,
@@ -4475,9 +4262,6 @@ async function handleApi(request, env, ctx) {
       episode_sort_order: body.episode_sort_order === 'desc' ? 'desc' : 'asc',
       latest_release_mode: body.latest_release_mode === 'series' ? 'series' : 'episode',
       auto_sync_enabled: body.auto_sync_enabled === false ? '0' : '1',
-      translate_synopsis_enabled: body.translate_synopsis_enabled === false ? '0' : '1',
-      translation_primary_provider: body.translation_primary_provider === 'google_translate' ? 'google_translate' : 'cloudflare_ai',
-      translation_fallback_enabled: body.translation_fallback_enabled === false ? '0' : '1',
       metadata_priority: priority,
       metadata_per_sync: String(perSync),
       ...enabled
@@ -4485,7 +4269,7 @@ async function handleApi(request, env, ctx) {
     if (Array.isArray(body.nav_menu)) settings.nav_menu_json = JSON.stringify(normalizePublicNavigation(body.nav_menu));
     const statements = Object.entries(settings).map(([key, value]) => env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`).bind(key, value));
     await env.DB.batch(statements);
-    return json({ success: true, message: 'Pengaturan berhasil disimpan.', settings, ai_translation_available: Boolean(env.AI && typeof env.AI.run === 'function'), google_translate_configured: Boolean(String(env.GOOGLE_TRANSLATE_API_KEY || '').trim()), tmdb_token_configured: Boolean(String(env.TMDB_ACCESS_TOKEN || '').trim()), mal_client_configured: Boolean(String(env.MAL_CLIENT_ID || '').trim()), jikan_base_configured: Boolean(String(env.JIKAN_API_BASE_URL || '').trim()), tenrai_key_configured: Boolean(String(env.TENRAI_SERVER_KEY || '').trim()) });
+    return json({ success: true, message: 'Pengaturan berhasil disimpan.', settings, tmdb_token_configured: Boolean(String(env.TMDB_ACCESS_TOKEN || '').trim()), mal_client_configured: Boolean(String(env.MAL_CLIENT_ID || '').trim()), jikan_base_configured: Boolean(String(env.JIKAN_API_BASE_URL || '').trim()), tenrai_key_configured: Boolean(String(env.TENRAI_SERVER_KEY || '').trim()) });
   }
 
   if (path === '/api/admin/series' && method === 'GET') {
@@ -4516,8 +4300,7 @@ async function handleApi(request, env, ctx) {
     const coverUrl = safeHttpsUrl(body.cover_url);
     const trailerUrl = safeHttpsUrl(body.trailer_url);
     const submittedSynopsis = cleanDescription(body.synopsis, 6000);
-    const translationEnabled = (await appSetting(env.DB, 'translate_synopsis_enabled', '1')) !== '0';
-    const synopsisTranslation = await translateSynopsisToEnglish(env, submittedSynopsis, translationEnabled);
+    const synopsisTranslation = prepareDefaultSynopsis(submittedSynopsis);
     const synopsis = synopsisTranslation.text;
     const score = body.score === '' || body.score === null || body.score === undefined ? null : Math.min(10, Math.max(0, Number(body.score)));
     const year = body.year === '' || body.year === null || body.year === undefined ? null : Math.min(2100, Math.max(1900, Number(body.year)));
@@ -4692,63 +4475,13 @@ async function handleApi(request, env, ctx) {
   if (path === '/api/admin/metadata-diagnostics' && method === 'GET') {
     const unauthorized = await requireAdmin(request, env);
     if (unauthorized) return unauthorized;
-    const [totals, missing, samples, translationTotals, translationPending] = await Promise.all([
+    const [totals, missing, samples, missingId] = await Promise.all([
       env.DB.prepare(`SELECT metadata_status, COUNT(*) AS n FROM anime GROUP BY metadata_status`).all(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE poster_url = '' AND manual_metadata = 0`).first(),
       env.DB.prepare(`SELECT title, metadata_status, metadata_source, metadata_error FROM anime WHERE poster_url = '' AND manual_metadata = 0 ORDER BY updated_at DESC LIMIT 12`).all(),
-      env.DB.prepare(`SELECT synopsis_translation_status AS status, COUNT(*) AS n FROM anime WHERE synopsis_original != '' GROUP BY synopsis_translation_status`).all(),
-      env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE synopsis_original != '' AND synopsis_translation_status = 'pending'`).first(),
-      env.DB.prepare(`SELECT synopsis_translation_provider AS provider, COUNT(*) AS n FROM anime WHERE synopsis_translation_status = 'translated' GROUP BY synopsis_translation_provider`).all()
+      env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE synopsis != '' AND synopsis_id = ''`).first()
     ]);
-    return json({ success: true, by_status: totals.results || [], missing_posters: Number(missing?.n || 0), samples: samples.results || [], synopsis_translation: { by_status: translationTotals.results || [], by_provider: translationProviders.results || [], pending: Number(translationPending?.n || 0), ai_available: Boolean(env.AI && typeof env.AI.run === 'function'), google_available: Boolean(String(env.GOOGLE_TRANSLATE_API_KEY || '').trim()), primary_provider: await appSetting(env.DB, 'translation_primary_provider', 'cloudflare_ai'), fallback_enabled: (await appSetting(env.DB, 'translation_fallback_enabled', '1')) !== '0' } });
-  }
-
-  if (path === '/api/admin/test-translation' && method === 'POST') {
-    const unauthorized = await requireAdmin(request, env);
-    if (unauthorized) return unauthorized;
-    const body = await request.json().catch(() => ({}));
-    const sample = cleanDescription(body.text || 'The story follows a young hero who discovers a mysterious power and sets out to protect the people he cares about.', 1200);
-    const providers = ['cloudflare_ai', 'google_translate'];
-    const results = await Promise.all(providers.map(async provider => {
-      const started = Date.now();
-      try {
-        const result = await translateWithProvider(env, provider, sample);
-        return { provider, success: true, latency_ms: Date.now() - started, translated_text: result.text, source_language: result.sourceLanguage || '', message: 'Provider berhasil menerjemahkan teks uji.' };
-      } catch (error) {
-        return { provider, success: false, latency_ms: Date.now() - started, translated_text: '', message: text(error?.message || 'Pengujian provider gagal.', 240) };
-      }
-    }));
-    return json({ success: results.some(item => item.success), results, note: 'Pengujian mengirim satu teks pendek ke setiap provider yang diuji. Pemakaian dapat menggunakan kuota atau menimbulkan biaya provider.' });
-  }
-
-  if (path === '/api/admin/translate-synopses' && method === 'POST') {
-    const unauthorized = await requireAdmin(request, env);
-    if (unauthorized) return unauthorized;
-    const enabled = (await appSetting(env.DB, 'translate_synopsis_enabled', '1')) !== '0';
-    if (!enabled) return json({ success: false, error: 'Terjemahan sinopsis sedang dinonaktifkan di Pengaturan Website.' }, 409);
-    const body = await request.json().catch(() => ({}));
-    if (body.retry_failed === true) {
-      await env.DB.prepare(`UPDATE anime SET synopsis_translation_status = 'pending' WHERE synopsis_original != '' AND synopsis_translation_status IN ('failed','ai_unavailable','unchanged','disabled','provider_unavailable')`).run();
-    }
-    const isiIndonesia = await lengkapiSinopsisIndonesia(env, 3);
-  const limit = Math.min(5, Math.max(1, Number(body.limit || 3)));
-    const rows = await env.DB.prepare(`SELECT slug, synopsis, synopsis_original FROM anime
-      WHERE synopsis_original != '' AND synopsis_translation_status = 'pending'
-      ORDER BY updated_at ASC LIMIT ?`).bind(limit).all();
-    let translated = 0, alreadyEnglish = 0, failed = 0, processed = 0;
-    const errors = [];
-    for (const row of rows.results || []) {
-      const source = row.synopsis_original || row.synopsis || '';
-      const result = await translateSynopsisToEnglish(env, source, true);
-      await env.DB.prepare(`UPDATE anime SET synopsis = ?, synopsis_original = ?, synopsis_translation_status = ?, synopsis_translation_language = ?, synopsis_translation_provider = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
-        .bind(result.text || source, source, result.status, result.sourceLanguage || '', result.provider || '', row.slug).run();
-      processed++;
-      if (result.status === 'translated') translated++;
-      else if (result.status === 'already_en') alreadyEnglish++;
-      else if (result.status === 'failed' || result.status === 'ai_unavailable') { failed++; if (result.error) errors.push(`${row.slug}: ${result.error}`); }
-    }
-    const remaining = await env.DB.prepare(`SELECT COUNT(*) AS n FROM anime WHERE synopsis_original != '' AND synopsis_translation_status = 'pending'`).first();
-    return json({ success: true, versi_indonesia: isiIndonesia, processed, translated, already_english: alreadyEnglish, failed, remaining: Number(remaining?.n || 0), has_more: Number(remaining?.n || 0) > 0, errors, message: `${processed} sinopsis diproses: ${translated} diterjemahkan, ${alreadyEnglish} sudah berbahasa Inggris, ${failed} gagal. Sisa antrean: ${Number(remaining?.n || 0)}.` });
+    return json({ success: true, by_status: totals.results || [], missing_posters: Number(missing?.n || 0), samples: samples.results || [], synopsis_id_pending: Number(missingId?.n || 0) });
   }
 
   if (path === '/api/admin/retry-metadata' && method === 'POST') {
