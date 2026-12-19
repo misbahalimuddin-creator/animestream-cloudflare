@@ -1,4 +1,22 @@
-# AnimeStream AutoSite v1.29
+# AnimeStream AutoSite
+
+## R2 Cloud Drive (Backend VPS — Paket Instalasi Awal)
+
+Repository ini menyertakan paket instalasi awal **R2 Cloud Drive v3.24** (`r2-cloud-drive-v3.24-fresh-install.zip`) tanpa data pribadi, kredensial, atau file konfigurasi runtime.
+
+> **Persyaratan Server (Wajib):**
+> - **VPS:** aaPanel
+> - **OS:** Ubuntu 24.04 LTS
+> - **PHP:** 8.3
+> - **Database:** MySQL versi terbaru (MySQL 8.x)
+
+### Ringkasan Instalasi Awal R2 Cloud Drive
+1. Buat website dan database MySQL di aaPanel (Ubuntu 24.04 + PHP 8.3).
+2. Unggah dan ekstrak `r2-cloud-drive-v3.24-fresh-install.zip` ke direktori root website.
+3. Buka domain R2 Cloud Drive melalui browser untuk menjalankan installer awal (pengisian kredensial database, akun admin, dan Cloudflare R2/S3).
+4. Setelah terpasang, buat API Key sinkronisasi di menu **WordPress Sync** pada R2 Cloud Drive, lalu pasang sebagai `R2_SYNC_API_URL` dan secret `R2_SYNC_API_KEY` di Cloudflare Workers.
+
+---
 
 ## Pembaruan v1.29: navigasi episode
 
