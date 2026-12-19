@@ -460,6 +460,21 @@ function cleanQualities(items) {
   return output;
 }
 
+function cleanStreamSources(items) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  const output = [];
+  for (const item of items) {
+    const value = text(item?.value, 8);
+    const label = text(item?.label, 16);
+    const rawKey = String(item?.r2_key ?? '').replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    if (!value || !label || !rawKey || rawKey.length > 512 || rawKey.includes('..') || seen.has(value)) continue;
+    seen.add(value);
+    output.push({ value, label, r2_key: rawKey });
+  }
+  return output;
+}
+
 function placeholders(rowCount, columnCount) {
   const row = `(${Array(columnCount).fill('?').join(',')})`;
   return Array(rowCount).fill(row).join(',');
@@ -1518,7 +1533,8 @@ async function runSync(env, onProgress = null, existingRunId = null) {
         season_label: parsed.seasonLabel,
         embed_url: embedUrl,
         download_url: downloadUrl,
-        qualities_json: JSON.stringify(cleanQualities(raw?.qualities))
+        qualities_json: JSON.stringify(cleanQualities(raw?.qualities)),
+        stream_sources_json: JSON.stringify(cleanStreamSources(raw?.stream_sources))
       });
     }
 
@@ -1548,18 +1564,19 @@ async function runSync(env, onProgress = null, existingRunId = null) {
     await emit(21, 'seasons', 'Menggabungkan data season ke series induk…');
     await consolidateSeasonRows(env.DB, new Set(animeMap.keys()));
 
-    const episodeRows = [...videoMap.values()].map(item => [item.r2_id, item.anime_slug, item.title, item.episode_number, item.episode_label, item.season_label, item.embed_url, item.download_url, item.qualities_json]);
+    const episodeRows = [...videoMap.values()].map(item => [item.r2_id, item.anime_slug, item.title, item.episode_number, item.episode_label, item.season_label, item.embed_url, item.download_url, item.qualities_json, item.stream_sources_json]);
     await emit(24, 'episodes', `Menyimpan ${episodeRows.length} episode…`, 0, episodeRows.length);
     const episodeResult = await bulkUpsert(env.DB, {
       table: 'episodes', keyColumn: 'r2_id', keyIndex: 0,
-      columns: ['r2_id', 'anime_slug', 'title', 'episode_number', 'episode_label', 'season_label', 'embed_url', 'download_url', 'qualities_json'],
+      columns: ['r2_id', 'anime_slug', 'title', 'episode_number', 'episode_label', 'season_label', 'embed_url', 'download_url', 'qualities_json', 'stream_sources_json'],
       onConflict: `ON CONFLICT(r2_id) DO UPDATE SET anime_slug = excluded.anime_slug, title = excluded.title,
         episode_number = excluded.episode_number, episode_label = excluded.episode_label, season_label = excluded.season_label,
         embed_url = excluded.embed_url, download_url = excluded.download_url, qualities_json = excluded.qualities_json,
+        stream_sources_json = excluded.stream_sources_json,
         updated_at = CASE WHEN episodes.anime_slug != excluded.anime_slug OR episodes.title != excluded.title
           OR episodes.episode_number != excluded.episode_number OR episodes.season_label != excluded.season_label
           OR episodes.embed_url != excluded.embed_url OR episodes.download_url != excluded.download_url
-          OR episodes.qualities_json != excluded.qualities_json
+          OR episodes.qualities_json != excluded.qualities_json OR episodes.stream_sources_json != excluded.stream_sources_json
           THEN CURRENT_TIMESTAMP ELSE episodes.updated_at END`
     }, episodeRows, async progress => emit(24 + (progress.total ? (progress.done / progress.total) * 50 : 50), 'episodes', `Menyimpan episode (${progress.done}/${progress.total} kelompok SQL)…`, progress.done, progress.total));
 
@@ -1793,6 +1810,47 @@ async function sessionSignature(payload, env) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
   return base64UrlEncodeBytes(new Uint8Array(signature));
+}
+
+const STREAM_URL_TTL_MS = 6 * 3600 * 1000;
+
+async function buildSignedStreamSources(row, origin, env) {
+  let rawSources = [];
+  try { rawSources = JSON.parse(row?.stream_sources_json || '[]'); } catch { rawSources = []; }
+  const cleaned = cleanStreamSources(rawSources);
+  if (!cleaned.length || !validId(row?.r2_id)) return [];
+  const secret = String(env.ADMIN_SESSION_SECRET || env.ADMIN_PASSWORD || '');
+  if (secret.length < 16) return [];
+  const exp = Date.now() + STREAM_URL_TTL_MS;
+  const result = [];
+  for (const item of cleaned) {
+    const sig = await sessionSignature(`stream\n${row.r2_id}\n${item.value}\n${exp}`, env);
+    result.push({
+      value: item.value,
+      label: item.label,
+      url: `${origin}/api/stream/${encodeURIComponent(row.r2_id)}?q=${encodeURIComponent(item.value)}&exp=${exp}&sig=${encodeURIComponent(sig)}`
+    });
+  }
+  return result;
+}
+
+function parseStreamRangeHeader(headerValue) {
+  const raw = String(headerValue || '').trim();
+  if (!raw) return { hasRange: false, valid: true, r2Range: undefined };
+  if (raw.length > 128) return { hasRange: true, valid: false };
+  const match = raw.match(/^bytes=(?:(\d+)-(\d*)|-(\d+))$/);
+  if (!match) return { hasRange: true, valid: false };
+  if (match[3] !== undefined) {
+    const suffix = Number(match[3]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return { hasRange: true, valid: false };
+    return { hasRange: true, valid: true, r2Range: { suffix } };
+  }
+  const start = Number(match[1]);
+  if (!Number.isSafeInteger(start) || start < 0) return { hasRange: true, valid: false };
+  if (match[2] === '') return { hasRange: true, valid: true, r2Range: { offset: start }, start };
+  const end = Number(match[2]);
+  if (!Number.isSafeInteger(end) || end < start) return { hasRange: true, valid: false };
+  return { hasRange: true, valid: true, r2Range: { offset: start, length: end - start + 1 }, start, end };
 }
 
 function getCookie(request, name) {
@@ -3229,16 +3287,19 @@ async function handleApi(request, env, ctx) {
     const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.post_member_only AS anime_post_member_only
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
       WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(parsed.animeSlug).all();
-    const mapped = (rows.results || []).map(mapEpisode);
-    const episode = mapped.find(item => item.slug === requestedSlug);
-    if (!episode) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
+    const rawRows = rows.results || [];
+    const mapped = rawRows.map(mapEpisode);
+    const epIndex = mapped.findIndex(item => item.slug === requestedSlug);
+    if (epIndex < 0) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
+    const episode = mapped[epIndex];
     const anggota = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
     if (episode.download_member_only && !anggota) episode.download_url = '';
     if (episode.anime_post_member_only && !anggota) {
-      return new Response(JSON.stringify({ success: true, episode: { ...episode, embed_url: '', download_url: '' }, navigation: [], locked: true }), {
+      return new Response(JSON.stringify({ success: true, episode: { ...episode, embed_url: '', download_url: '', stream_sources: [] }, navigation: [], locked: true }), {
         status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
       });
     }
+    episode.stream_sources = await buildSignedStreamSources(rawRows[epIndex], url.origin, env);
     const navigation = mapped.map(item => ({
       slug: item.slug,
       number: item.number,
@@ -3255,6 +3316,113 @@ async function handleApi(request, env, ctx) {
     return publicJson({ success: true, episode, navigation }, 200, 30);
   }
 
+  if (path.startsWith('/api/stream/') && (method === 'GET' || method === 'HEAD')) {
+    if (!env.MEDIA) return new Response('R2 storage belum dikonfigurasi.', { status: 503 });
+    const id = decodeURIComponent(path.slice('/api/stream/'.length));
+    if (!validId(id)) return new Response('ID video tidak valid.', { status: 400 });
+    const q = String(url.searchParams.get('q') || '').trim();
+    const exp = Number(url.searchParams.get('exp') || 0);
+    const sig = String(url.searchParams.get('sig') || '').trim();
+    if (!q || !Number.isFinite(exp) || exp <= Date.now() || !sig) {
+      return new Response('Tautan stream tidak valid atau kedaluwarsa.', { status: 403 });
+    }
+    try {
+      const expectedSig = await sessionSignature(`stream\n${id}\n${q}\n${exp}`, env);
+      if (!constantTimeEqual(expectedSig, sig)) {
+        return new Response('Tanda tangan stream tidak valid.', { status: 403 });
+      }
+    } catch {
+      return new Response('Konfigurasi penandatangan stream belum siap.', { status: 503 });
+    }
+    const referer = request.headers.get('referer');
+    if (referer) {
+      try {
+        const refHost = new URL(referer).hostname.toLowerCase();
+        const curHost = url.hostname.toLowerCase();
+        if (refHost !== curHost && refHost !== 'animekuid.com' && !refHost.endsWith('.animekuid.com') && !refHost.endsWith('.workers.dev')) {
+          return new Response('Hotlink tidak diizinkan.', { status: 403 });
+        }
+      } catch {
+        return new Response('Referer tidak valid.', { status: 403 });
+      }
+    }
+    const row = await env.DB.prepare(`SELECT e.r2_id, e.stream_sources_json, a.post_member_only AS anime_post_member_only
+      FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
+    if (!row) return new Response('Video tidak ditemukan.', { status: 404 });
+    if (Number(row.anime_post_member_only || 0) === 1) {
+      const anggota = penggunaAnggota(await bacaPengguna(request, env)) || Boolean(await readMember(request, env));
+      if (!anggota) return new Response('Khusus member.', { status: 403 });
+    }
+    let sources = [];
+    try { sources = JSON.parse(row.stream_sources_json || '[]'); } catch { sources = []; }
+    const matched = cleanStreamSources(sources).find(item => item.value === q);
+    if (!matched) return new Response('Kualitas stream tidak tersedia.', { status: 404 });
+
+    const parsedRange = parseStreamRangeHeader(request.headers.get('range'));
+    if (!parsedRange.valid) return new Response('Range tidak valid.', { status: 416 });
+
+    if (method === 'HEAD') {
+      const headObj = await env.MEDIA.head(matched.r2_key);
+      if (!headObj) return new Response('Objek video tidak ditemukan di R2.', { status: 404 });
+      const headers = new Headers();
+      headObj.writeHttpMetadata(headers);
+      if (!headers.get('content-type')) headers.set('content-type', 'video/mp4');
+      headers.set('accept-ranges', 'bytes');
+      headers.set('content-disposition', 'inline');
+      headers.set('content-length', String(headObj.size));
+      headers.set('x-content-type-options', 'nosniff');
+      headers.set('cache-control', 'private, max-age=3600');
+      if (headObj.httpEtag) headers.set('etag', headObj.httpEtag);
+      return new Response(null, { status: 200, headers });
+    }
+
+    const obj = await env.MEDIA.get(matched.r2_key, parsedRange.hasRange ? { range: parsedRange.r2Range } : undefined);
+    if (!obj) return new Response('Objek video tidak ditemukan di R2.', { status: 404 });
+
+    if (parsedRange.hasRange && parsedRange.start !== undefined && parsedRange.start >= obj.size) {
+      return new Response('Range melewati ukuran berkas.', {
+        status: 416,
+        headers: { 'content-range': `bytes */${obj.size}` }
+      });
+    }
+
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    if (!headers.get('content-type')) headers.set('content-type', 'video/mp4');
+    headers.set('accept-ranges', 'bytes');
+    headers.set('content-disposition', 'inline');
+    headers.set('x-content-type-options', 'nosniff');
+    headers.set('cache-control', 'private, max-age=3600');
+    if (obj.httpEtag) headers.set('etag', obj.httpEtag);
+
+    let status = 200;
+    if (parsedRange.hasRange && obj.range) {
+      let start = 0;
+      let len = obj.size;
+      if (typeof obj.range.suffix === 'number') {
+        start = Math.max(0, obj.size - obj.range.suffix);
+        len = obj.size - start;
+      } else {
+        start = Number(obj.range.offset || 0);
+        len = obj.range.length !== undefined ? Number(obj.range.length) : (obj.size - start);
+      }
+      if (len <= 0 || start >= obj.size) {
+        return new Response('Range tidak memadai.', {
+          status: 416,
+          headers: { 'content-range': `bytes */${obj.size}` }
+        });
+      }
+      const end = Math.min(obj.size - 1, start + len - 1);
+      const actualLen = end - start + 1;
+      headers.set('content-range', `bytes ${start}-${end}/${obj.size}`);
+      headers.set('content-length', String(actualLen));
+      status = 206;
+    } else {
+      headers.set('content-length', String(obj.size));
+    }
+    return new Response(obj.body, { status, headers });
+  }
+
   if (path.startsWith('/api/watch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/watch/'.length));
     const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url, a.post_member_only AS anime_post_member_only FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
@@ -3267,10 +3435,11 @@ async function handleApi(request, env, ctx) {
     const episode = mapEpisode(row);
     if (episode.download_member_only && !anggota) episode.download_url = '';
     if (episode.anime_post_member_only && !anggota) {
-      return new Response(JSON.stringify({ success: true, episode: { ...episode, embed_url: '', download_url: '' }, navigation: [], locked: true }), {
+      return new Response(JSON.stringify({ success: true, episode: { ...episode, embed_url: '', download_url: '', stream_sources: [] }, navigation: [], locked: true }), {
         status: 200, headers: { ...JSON_HEADERS, 'cache-control': 'private, no-store, max-age=0' }
       });
     }
+    episode.stream_sources = await buildSignedStreamSources(row, url.origin, env);
     const navigation = mapped.map(item => ({
       slug: item.slug,
       number: item.number,

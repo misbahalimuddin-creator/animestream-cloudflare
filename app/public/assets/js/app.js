@@ -946,7 +946,7 @@
       <section class="series-info-strip"><span><b>Series</b> ${esc(anime.title)}</span><span><b>Jumlah season</b> ${seasons.length}</span><span><b>Jumlah episode</b> ${episodes.length}</span><span><b>Metadata</b> ${esc(anime.metadata_status || 'pending')}</span></section>
     </div>
     <section class="section-box series-episodes-box"><div class="section-heading blue"><span>Daftar Episode ${esc(anime.title)}</span><span class="series-episode-total">${episodes.length} Episode</span></div>
-      <div class="season-tabs" role="tablist" aria-label=t('t_pilih_season')>${seasonTabs}</div>
+      <div class="season-tabs" role="tablist" aria-label="${esc(t('t_pilih_season'))}">${seasonTabs}</div>
       <div class="season-panels">${seasonPanels || t('t_episode_belum_tersedia')}</div>
     </section>
     ${batchSection}`;
@@ -1001,6 +1001,231 @@
       .split('${encodeURIComponent(ep.anime_slug)}').join(encodeURIComponent(ep.anime_slug));
   }
 
+  let activeDirectPlayer = null;
+  let activeDirectKeyHandler = null;
+
+  function destroyDirectStreamPlayer() {
+    if (activeDirectKeyHandler) {
+      document.removeEventListener('keydown', activeDirectKeyHandler);
+      activeDirectKeyHandler = null;
+    }
+    if (activeDirectPlayer && typeof activeDirectPlayer.destroy === 'function') {
+      try { activeDirectPlayer.destroy(); } catch (e) { /* abaikan */ }
+    }
+    activeDirectPlayer = null;
+  }
+
+  function directStreamPlayerHtml(ep) {
+    const sources = Array.isArray(ep?.stream_sources) ? ep.stream_sources.filter(s => s && s.url && s.value) : [];
+    if (!sources.length) return '';
+    const sorted = [...sources].sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
+    const autoPick = sorted.find(s => String(s.value) === '720') || sorted[0];
+    const posterUrl = urlSafe(mediaUrl(ep.anime_poster_url || ep.poster_url || '')) || '';
+    const isId = bahasaAktif() === 'id';
+    const btnText = isId ? `Kualitas (Auto · ${autoPick.label}) ▾` : `Quality (Auto · ${autoPick.label}) ▾`;
+    const autoLabel = `Auto (${autoPick.label})`;
+    const menuItems = [
+      `<button type="button" class="as-quality-item active" data-q-value="auto">${esc(autoLabel)}</button>`,
+      `<div class="as-quality-separator"></div>`,
+      ...sorted.map(s => `<button type="button" class="as-quality-item" data-q-value="${esc(s.value)}">${esc(s.label)}</button>`)
+    ].join('');
+    return `<div class="direct-player-shell" id="as-direct-shell">
+      <div class="as-quality-wrap" id="as-quality-wrap">
+        <button type="button" class="as-quality-btn" id="as-quality-btn" aria-expanded="false">${esc(btnText)}</button>
+        <div class="as-quality-menu" id="as-quality-menu" hidden>${menuItems}</div>
+      </div>
+      <video id="as-direct-player" class="direct-player-video" playsinline controls controlsList="nodownload" preload="metadata"${posterUrl ? ` poster="${esc(posterUrl)}"` : ''}></video>
+      <div class="as-player-toast" id="as-player-toast" hidden></div>
+    </div>`;
+  }
+
+  function mountDirectStreamPlayer(ep) {
+    destroyDirectStreamPlayer();
+    const shell = document.getElementById('as-direct-shell');
+    const video = document.getElementById('as-direct-player');
+    const sources = Array.isArray(ep?.stream_sources) ? ep.stream_sources.filter(s => s && s.url && s.value) : [];
+    if (!shell || !video || !sources.length) return;
+
+    const sorted = [...sources].sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
+    const autoPick = sorted.find(s => String(s.value) === '720') || sorted[0];
+    const isId = bahasaAktif() === 'id';
+    const toastEl = document.getElementById('as-player-toast');
+    let toastTimer = null;
+    const showPlayerToast = msg => {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1300);
+    };
+
+    const VOL_KEY = 'animestream_player_volume';
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let savedVol = 0.5;
+    try {
+      const v = Number(localStorage.getItem(VOL_KEY));
+      if (Number.isFinite(v) && v >= 0 && v <= 1) savedVol = v;
+    } catch (e) { /* abaikan */ }
+
+    let currentSource = autoPick;
+    let fallbackDone = false;
+
+    const applyVideoSrc = (srcObj, seekTo = 0, autoPlay = false) => {
+      currentSource = srcObj;
+      video.src = srcObj.url;
+      video.load();
+      if (seekTo > 0 || autoPlay) {
+        const onMeta = () => {
+          if (seekTo > 0 && Number.isFinite(video.duration)) {
+            video.currentTime = Math.min(seekTo, Math.max(0, video.duration - 0.5));
+          }
+          if (autoPlay) video.play().catch(() => {});
+        };
+        video.addEventListener('loadedmetadata', onMeta, { once: true });
+      }
+    };
+
+    video.addEventListener('error', () => {
+      if (fallbackDone || !ep.embed_url) return;
+      fallbackDone = true;
+      destroyDirectStreamPlayer();
+      const frame = shell.parentElement;
+      if (frame) {
+        const overlay = frame.querySelector('[data-ad-slot="overplay"]');
+        frame.innerHTML = litePlayerHtml({ src: urlSafe(ep.embed_url), poster: ep.anime_poster_url || ep.poster_url, title: `${ep.anime_title} · ${ep.label || ep.title}`, label: ep.season_label || 'Season 1' });
+        if (overlay) frame.appendChild(overlay);
+      }
+    });
+
+    applyVideoSrc(autoPick, 0, false);
+
+    if (typeof window.Plyr === 'function') {
+      const plyr = new window.Plyr(video, {
+        controls: ['play-large', 'play', 'progress', 'current-time', 'duration', 'mute', 'volume', 'pip', 'fullscreen'],
+        storage: { enabled: false },
+        keyboard: { focused: false, global: false },
+        seekTime: 10,
+        invertTime: false,
+        clickToPlay: true,
+        tooltips: { controls: true, seek: true }
+      });
+      activeDirectPlayer = plyr;
+      const applyVol = () => {
+        if (!isIOS) {
+          plyr.volume = savedVol;
+          const range = shell.querySelector('.plyr__volume input[type="range"]');
+          if (range) {
+            const pct = Math.round(savedVol * 100);
+            range.style.background = `linear-gradient(to right,#0c70de 0%,#0c70de ${pct}%,rgba(255,255,255,.3) ${pct}%,rgba(255,255,255,.3) 100%)`;
+          }
+        } else {
+          const range = shell.querySelector('.plyr__volume input[type="range"]');
+          if (range) range.disabled = true;
+        }
+      };
+      plyr.on('ready', applyVol);
+      video.addEventListener('loadedmetadata', applyVol);
+      plyr.on('volumechange', () => {
+        if (isIOS) return;
+        savedVol = Math.max(0, Math.min(1, Number(plyr.volume) || 0));
+        try { localStorage.setItem(VOL_KEY, String(savedVol)); } catch (e) { /* abaikan */ }
+        const range = shell.querySelector('.plyr__volume input[type="range"]');
+        if (range) {
+          const pct = Math.round(savedVol * 100);
+          range.style.background = `linear-gradient(to right,#0c70de 0%,#0c70de ${pct}%,rgba(255,255,255,.3) ${pct}%,rgba(255,255,255,.3) 100%)`;
+        }
+      });
+    } else if (!isIOS) {
+      video.volume = savedVol;
+    }
+
+    const qWrap = document.getElementById('as-quality-wrap');
+    const qBtn = document.getElementById('as-quality-btn');
+    const qMenu = document.getElementById('as-quality-menu');
+    if (qWrap && qBtn && qMenu) {
+      qBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        const open = !qMenu.hidden;
+        qMenu.hidden = open;
+        qBtn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      });
+      qMenu.addEventListener('click', ev => {
+        const item = ev.target.closest('.as-quality-item');
+        if (!item) return;
+        const val = item.getAttribute('data-q-value');
+        qMenu.querySelectorAll('.as-quality-item').forEach(b => b.classList.remove('active'));
+        item.classList.add('active');
+        qMenu.hidden = true;
+        qBtn.setAttribute('aria-expanded', 'false');
+        const target = val === 'auto' ? autoPick : (sorted.find(s => String(s.value) === String(val)) || autoPick);
+        qBtn.textContent = val === 'auto'
+          ? (isId ? `Kualitas (Auto · ${target.label}) ▾` : `Quality (Auto · ${target.label}) ▾`)
+          : (isId ? `Kualitas (${target.label}) ▾` : `Quality (${target.label}) ▾`);
+        if (target.url !== currentSource.url) {
+          const wasPlaying = !video.paused;
+          const tNow = video.currentTime || 0;
+          applyVideoSrc(target, tNow, wasPlaying);
+          showPlayerToast(val === 'auto' ? `Auto (${target.label})` : target.label);
+        }
+      });
+      document.addEventListener('click', ev => {
+        if (!qWrap.contains(ev.target)) {
+          qMenu.hidden = true;
+          qBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    let lastTap = { time: 0, side: '', x: 0, y: 0 };
+    shell.addEventListener('touchend', ev => {
+      if (ev.target.closest('.plyr__controls,.plyr__menu,.as-quality-wrap,.as-player-toast')) return;
+      const touch = ev.changedTouches && ev.changedTouches[0];
+      if (!touch) return;
+      const rect = shell.getBoundingClientRect();
+      const relX = (touch.clientX - rect.left) / Math.max(1, rect.width);
+      const side = relX < 0.35 ? 'left' : (relX > 0.65 ? 'right' : '');
+      if (!side) return;
+      const now = Date.now();
+      const dist = Math.hypot(touch.clientX - lastTap.x, touch.clientY - lastTap.y);
+      if (lastTap.side === side && (now - lastTap.time) <= 340 && dist <= 90) {
+        const delta = side === 'left' ? -10 : 10;
+        video.currentTime = Math.max(0, Math.min(video.duration || 1e9, (video.currentTime || 0) + delta));
+        showPlayerToast(delta < 0 ? '-10 detik' : '+10 detik');
+        lastTap.time = 0;
+      } else {
+        lastTap = { time: now, side, x: touch.clientX, y: touch.clientY };
+      }
+    }, { passive: true });
+
+    if (!window.matchMedia('(pointer: coarse)').matches) {
+      activeDirectKeyHandler = ev => {
+        if (!document.body.contains(video)) return;
+        const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
+        if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+          showPlayerToast('-10s');
+        } else if (ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          video.currentTime = Math.min(video.duration || 1e9, (video.currentTime || 0) + 10);
+          showPlayerToast('+10s');
+        } else if (ev.key === 'ArrowUp' && !isIOS) {
+          ev.preventDefault();
+          const v = Math.min(1, (activeDirectPlayer ? activeDirectPlayer.volume : video.volume) + 0.05);
+          if (activeDirectPlayer) activeDirectPlayer.volume = v; else video.volume = v;
+          showPlayerToast(`Volume ${Math.round(v * 100)}%`);
+        } else if (ev.key === 'ArrowDown' && !isIOS) {
+          ev.preventDefault();
+          const v = Math.max(0, (activeDirectPlayer ? activeDirectPlayer.volume : video.volume) - 0.05);
+          if (activeDirectPlayer) activeDirectPlayer.volume = v; else video.volume = v;
+          showPlayerToast(`Volume ${Math.round(v * 100)}%`);
+        }
+      };
+      document.addEventListener('keydown', activeDirectKeyHandler);
+    }
+  }
+
   function renderWatch(data) {
     const ep = data.episode;
     if (ep.anime_post_member_only === true && !isMember) {
@@ -1010,7 +1235,11 @@
     }
     const episodeTitle = `${ep.anime_title} ${ep.label || ep.title}`.trim();
     const navigation = renderEpisodeNavigation(ep, data.navigation || []);
-    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame">${litePlayerHtml({ src: urlSafe(ep.embed_url), poster: ep.anime_poster_url || ep.poster_url, title: `${ep.anime_title} · ${ep.label || ep.title}`, label: ep.season_label || 'Season 1' })}<div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url, ep.download_member_only)}`;
+    const directPlayer = directStreamPlayerHtml(ep);
+    const playerMarkup = directPlayer || litePlayerHtml({ src: urlSafe(ep.embed_url), poster: ep.anime_poster_url || ep.poster_url, title: `${ep.anime_title} · ${ep.label || ep.title}`, label: ep.season_label || 'Season 1' });
+    main.innerHTML = `<div class="page-title"><h1>${esc(ep.anime_title)}</h1><p>${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</p></div><div class="ad-slot ad-reader-top" data-ad-slot="reader1"></div><section class="watch-shell"><div class="watch-head"><h1>${esc(ep.anime_title)} · ${esc(ep.season_label || 'Season 1')} · ${esc(ep.label || ep.title)}</h1></div><div class="player-frame">${playerMarkup}<div class="ad-slot ad-player-overlay" data-ad-slot="overplay"></div></div></section><div class="ad-slot ad-reader-bottom" data-ad-slot="reader2"></div>${navigation}${renderDownloadPanel(episodeTitle, ep.id, ep.download_url, ep.download_member_only)}`;
+    if (directPlayer) mountDirectStreamPlayer(ep);
+    else destroyDirectStreamPlayer();
     renderInlineAds();
     setPageSeo(`${ep.anime_title} ${ep.label || ep.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${ep.anime_title} ${ep.season_label || 'Season 1'} ${ep.label || ep.title}.`, '', { '@type': 'TVEpisode', name: `${ep.anime_title} ${ep.label || ep.title}`, partOfSeries: { '@type': 'TVSeries', name: ep.anime_title }, episodeNumber: Number(ep.number || 0) || undefined });
     markNav('/anime');
@@ -1100,6 +1329,7 @@
     await publicConfigReady;
     if (heroSliderTimer) { clearInterval(heroSliderTimer); heroSliderTimer = null; }
     const path = location.pathname.replace(/\/+$/, '') || '/';
+    destroyDirectStreamPlayer();
     closeTrailerPreview();
     const params = new URLSearchParams(location.search);
     if (path === '/') {
