@@ -736,7 +736,9 @@
     const manual = Array.isArray(data.home_slides) ? data.home_slides.filter(item => item && item.enabled !== false && item.title && item.image_url) : [];
     if (manual.length) return manual;
     if (data.home_slider_enabled === false) return [];
-    return [...(data.hot || []).slice(0, 5), ...(data.movies || []).slice(0, 2)].map(item => ({
+    const movies = (data.movies || []).slice(0, 2);
+    const hot = (data.hot || []).slice(0, 10 - movies.length);
+    return [...hot, ...movies].map(item => ({
       eyebrow: item.media_type === 'movie' ? 'FEATURED MOVIE' : 'HOT SERIES UPDATE',
       title: item.title,
       description: sinopsisAnime(item) || `${item.year || 'Anime'} · ${item.status || 'Series'} · ${item.episode_count || 0} episode`,
