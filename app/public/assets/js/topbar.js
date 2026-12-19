@@ -82,7 +82,7 @@
       if (v !== 'en' && v !== 'id') v = (String(document.cookie).match(/animeku_bahasa=(id|en)/) || [])[1];
       // Bahasa bawaan situs: Inggris. Indonesia hanya bila pengunjung memilihnya.
       return v === 'id' ? 'id' : 'en';
-    } catch (e) { return 'id'; }
+    } catch (e) { return 'en'; }
   }
   function gantiBahasa(pilih) {
     try { localStorage.setItem('animestream-bahasa', pilih); } catch (e) {}
@@ -102,8 +102,8 @@
       '<button class="info-menu-toggle" id="translate-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">' +
       '<span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.5 2.4 14.7 0 17.2-2.4-2.5-2.4-14.7 0-17.2z"/></svg></span>Translate <span aria-hidden="true">▾</span></button>' +
       '<div class="info-menu-panel" role="menu" hidden>' +
-      '<a role="menuitem" href="#" data-bahasa="id"' + (kini === 'id' ? ' class="aktif"' : '') + '>\u{1F1EE}\u{1F1E9} Bahasa Indonesia</a>' +
       '<a role="menuitem" href="#" data-bahasa="en"' + (kini === 'en' ? ' class="aktif"' : '') + '>\u{1F1EC}\u{1F1E7} English</a>' +
+      '<a role="menuitem" href="#" data-bahasa="id"' + (kini === 'id' ? ' class="aktif"' : '') + '>\u{1F1EE}\u{1F1E9} Bahasa Indonesia</a>' +
       '</div>';
     wadah.appendChild(kotak);
     var tombol = kotak.querySelector('.info-menu-toggle');

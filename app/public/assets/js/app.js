@@ -663,8 +663,8 @@
       '<button class="info-menu-toggle" id="translate-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">' +
       ikonMenu({}, 'globe') + t('t_translate') + ' <span aria-hidden="true">▾</span></button>' +
       '<div class="info-menu-panel" id="translate-menu-panel" role="menu" hidden>' +
-      '<a role="menuitem" href="#" data-bahasa="id"' + (kini === 'id' ? ' class="aktif"' : '') + '>🇮🇩 Bahasa Indonesia</a>' +
       '<a role="menuitem" href="#" data-bahasa="en"' + (kini === 'en' ? ' class="aktif"' : '') + '>🇬🇧 English</a>' +
+      '<a role="menuitem" href="#" data-bahasa="id"' + (kini === 'id' ? ' class="aktif"' : '') + '>🇮🇩 Bahasa Indonesia</a>' +
       '</div>';
     wadah.appendChild(kotak);
     const tombol = kotak.querySelector('.info-menu-toggle');
