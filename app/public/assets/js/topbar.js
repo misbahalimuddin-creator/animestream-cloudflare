@@ -109,7 +109,8 @@
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') atur(false); });
     window.addEventListener('resize', function () { atur(false); });
   }
-  pasangMenuTranslate();
+  var minimalHeader = Boolean(document.querySelector('.topbar[data-topbar-minimal="1"]'));
+  if (!minimalHeader) pasangMenuTranslate();
 
   // --- mode gelap/terang: memakai kunci yang SAMA dengan beranda (animestream-theme),
   // jadi pilihan di salah satu halaman langsung berlaku di halaman lain.
@@ -143,7 +144,8 @@
     wadah.appendChild(tombol);
     pasangTema(temaTersimpan() || 'dark');
   }
-  pasangTombolTema();
+  if (!minimalHeader) pasangTombolTema();
+  else pasangTema(temaTersimpan() || 'dark');
 
   // --- menu Info ---
   var kotak = document.querySelector('.info-menu');
