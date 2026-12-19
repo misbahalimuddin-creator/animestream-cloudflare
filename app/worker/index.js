@@ -2727,16 +2727,68 @@ async function handleApi(request, env, ctx) {
     }), { status: 200, headers: { ...JSON_HEADERS, 'set-cookie': memberCookieHeader(nilai) } });
   }
 
+  if (path === '/api/user/register/otp' && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const email = text(body.email || '', 120).toLowerCase();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return json({ success: false, error: 'Masukkan alamat email yang valid.' }, 400);
+    }
+    const dipakai = await env.DB.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').bind(email).first();
+    if (dipakai) return json({ success: false, error: 'Email itu sudah terdaftar. Silakan masuk ke akunmu.' }, 409);
+    const baru = await env.DB.prepare(`SELECT created_at FROM email_otps WHERE lower(email) = ? AND used = 0 ORDER BY id DESC LIMIT 1`).bind(email).first();
+    if (baru?.created_at) {
+      const jeda = Date.now() - new Date(String(baru.created_at).replace(' ', 'T') + 'Z').getTime();
+      if (Number.isFinite(jeda) && jeda < 60000) {
+        return json({ success: false, error: 'Tunggu 60 detik sebelum meminta kode OTP baru.' }, 429);
+      }
+    }
+    const cfgEmail = await bacaPengaturanEmail(env);
+    if (!cfgEmail.aktif || !perlengkapanEmailAda(cfgEmail)) {
+      return json({ success: false, error: 'Pengiriman email OTP belum diaktifkan pengelola.' }, 503);
+    }
+    const kodeOtp = buatKodeOtp6();
+    const hashOtp = await hashOtpEmail(email, kodeOtp);
+    const berlaku = new Date(Date.now() + 10 * 60000).toISOString();
+    await env.DB.prepare(`INSERT INTO email_otps (email, code_hash, expires_at) VALUES (?, ?, ?)`)
+      .bind(email, hashOtp, berlaku).run();
+    const hasil = await kirimEmail(env, {
+      to: email,
+      subject: 'Kode OTP pendaftaran Animeku ID',
+      html: kerangkaEmail('Verifikasi email pendaftaran',
+        `Gunakan kode OTP berikut untuk menyelesaikan pendaftaran akunmu:<br/><br/>
+         <div style="font-size:28px;font-weight:800;letter-spacing:.22em;color:#58a6ff;margin:8px 0">${kodeOtp}</div><br/>
+         Kode berlaku selama <b>10 menit</b>. Jangan bagikan kode ini kepada siapa pun.`)
+    }, true);
+    if (!hasil.ok) return json({ success: false, error: 'Gagal mengirim kode OTP: ' + hasil.pesan }, 502);
+    return json({ success: true, message: 'Kode OTP telah dikirim ke emailmu. Periksa kotak masuk atau folder spam.' });
+  }
+
   if (path === '/api/user/register' && method === 'POST') {
     const body = await request.json().catch(() => ({}));
     const username = String(body.username || '').trim();
     const sandi = String(body.password || '');
+    const email = text(body.email || '', 120).toLowerCase();
+    const otp = String(body.otp || '').replace(/\D/g, '');
     if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, error: 'Nama pengguna 3–24 karakter, hanya huruf, angka, dan garis bawah.' }, 400);
     if (sandi.length < 8) return json({ success: false, error: 'Kata sandi minimal 8 karakter.' }, 400);
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ success: false, error: 'Email wajib diisi dan harus valid.' }, 400);
+    if (!/^\d{6}$/.test(otp)) return json({ success: false, error: 'Masukkan kode OTP 6 digit yang dikirim ke emailmu.' }, 400);
     const sudah = await env.DB.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(username).first();
     if (sudah) return json({ success: false, error: 'Nama pengguna itu sudah dipakai. Coba yang lain.' }, 409);
+    const emailDipakai = await env.DB.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').bind(email).first();
+    if (emailDipakai) return json({ success: false, error: 'Email itu sudah terdaftar di akun lain.' }, 409);
+    const barisOtp = await env.DB.prepare(`SELECT id, code_hash, expires_at, attempts FROM email_otps
+        WHERE lower(email) = ? AND used = 0 ORDER BY id DESC LIMIT 1`).bind(email).first();
+    if (!barisOtp || new Date(barisOtp.expires_at).getTime() < Date.now() || Number(barisOtp.attempts || 0) >= 5) {
+      return json({ success: false, error: 'Kode OTP kedaluwarsa atau belum diminta. Minta kode OTP baru.' }, 400);
+    }
+    const hashOtp = await hashOtpEmail(email, otp);
+    if (hashOtp !== barisOtp.code_hash) {
+      await env.DB.prepare('UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?').bind(barisOtp.id).run();
+      return json({ success: false, error: 'Kode OTP salah. Periksa kembali emailmu.' }, 400);
+    }
+    await env.DB.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').bind(barisOtp.id).run();
     const hash = await hashSandi(sandi);
-    const email = text(body.email || '', 120);
     // Pendaftaran biasa otomatis mendapat paket 'Gratis 7 Hari' (sekali saja,
     // tidak bisa diperpanjang). Setelah 7 hari habis, pengguna harus naik ke
     // paket berbayar minimal 1 bulan.
@@ -2788,7 +2840,7 @@ async function handleApi(request, env, ctx) {
       ? {
           success: true, masuk: true, username: user.username,
           display_name: user.display_name || user.username,
-          email: user.email || '', avatar_url: user.avatar_url || '',
+          email: user.email || '', whatsapp: user.whatsapp || '', avatar_url: user.avatar_url || '',
           lewat_google: Boolean(user.google_sub),
           member: penggunaAnggota(user), member_until: user.member_until || '',
           member_plan: user.member_plan || '',
@@ -2800,21 +2852,23 @@ async function handleApi(request, env, ctx) {
     });
   }
 
-  // Simpan perubahan profil sendiri (nama tampilan + email).
+  // Simpan perubahan profil sendiri (nama tampilan + email + WhatsApp).
   if (path === '/api/user/profile' && method === 'POST') {
     const user = await bacaPengguna(request, env);
     if (!user) return json({ success: false, error: 'Kamu belum masuk.' }, 401);
     const body = await request.json().catch(() => ({}));
     const nama = text(body.display_name || '', 60);
     const email = text(body.email || '', 120);
+    const whatsapp = normalisasiWhatsapp(body.whatsapp || '');
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ success: false, error: 'Alamat email tidak sah.' }, 400);
+    if (whatsapp === null) return json({ success: false, error: 'Nomor WhatsApp tidak sah. Gunakan format 08xxx atau 628xxx.' }, 400);
     if (email) {
       const dipakai = await env.DB.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE AND id <> ?')
         .bind(email, user.id).first();
       if (dipakai) return json({ success: false, error: 'Email itu sudah dipakai akun lain.' }, 409);
     }
-    await env.DB.prepare('UPDATE users SET display_name = ?, email = ? WHERE id = ?').bind(nama, email, user.id).run();
-    return json({ success: true, message: 'Profil disimpan.', display_name: nama || user.username, email });
+    await env.DB.prepare('UPDATE users SET display_name = ?, email = ?, whatsapp = ? WHERE id = ?').bind(nama, email, whatsapp, user.id).run();
+    return json({ success: true, message: 'Profil disimpan.', display_name: nama || user.username, email, whatsapp });
   }
 
   // Profil publik per nama pengguna. Email hanya dikembalikan kepada pemilik
@@ -2845,6 +2899,7 @@ async function handleApi(request, env, ctx) {
         member_until: u.member_until || '',
         milik_sendiri: milikSendiri,
         email: milikSendiri ? (pengunjung.email || '') : '',
+        whatsapp: milikSendiri ? (pengunjung.whatsapp || '') : '',
         // Rincian paket hanya untuk pemilik akun: harga dan sisa masa aktif
         // adalah urusan pribadi, bukan untuk dilihat pengunjung lain.
         member_plan: milikSendiri ? (u.member_plan || '') : '',
@@ -3604,6 +3659,65 @@ async function handleApi(request, env, ctx) {
         'Kalau kamu membaca ini, pengaturan email di panel sudah benar dan notifikasi siap dipakai.',
         'Email uji dari panel admin Animeku ID.')
     }, true);
+    return json({ success: hasil.ok, message: hasil.pesan, ...(hasil.ok ? {} : { error: hasil.pesan }) });
+  }
+
+  // ---- Panel: pengaturan WhatsApp (Fonnte) ----
+  if (path === '/api/admin/whatsapp' && method === 'GET') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const cfg = await bacaPengaturanWhatsapp(env);
+    return json({
+      success: true,
+      pengaturan: {
+        aktif: cfg.aktif,
+        kunci_terisi: Boolean(cfg.fonnte_key),
+        sumber_kunci: cfg.sumber_kunci,
+        admin_nomor: cfg.admin_nomor,
+        notif_daftar: cfg.notif_daftar,
+        notif_anggota: cfg.notif_anggota,
+        notif_admin: cfg.notif_admin
+      }
+    });
+  }
+
+  if (path === '/api/admin/whatsapp' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const adminNomor = normalisasiWhatsapp(body.admin_nomor || '');
+    if (adminNomor === null) return json({ success: false, error: 'Nomor WhatsApp pengelola tidak sah.' }, 400);
+    const lama = await bacaPengaturanWhatsapp(env, true);
+    const fonnteKey = String(body.fonnte_key || '').trim() || lama.fonnte_key;
+    const nilai = {
+      aktif: body.aktif === true,
+      fonnte_key: fonnteKey,
+      admin_nomor: adminNomor,
+      notif_daftar: body.notif_daftar !== false,
+      notif_anggota: body.notif_anggota !== false,
+      notif_admin: body.notif_admin === true
+    };
+    await env.DB.prepare(`INSERT INTO app_settings (setting_key, setting_value, updated_at)
+      VALUES ('whatsapp_settings_json', ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = CURRENT_TIMESTAMP`)
+      .bind(JSON.stringify(nilai)).run();
+    const efektif = await bacaPengaturanWhatsapp(env);
+    return json({
+      success: true,
+      message: 'Pengaturan WhatsApp (Fonnte) disimpan.',
+      kunci_terisi: Boolean(efektif.fonnte_key),
+      sumber_kunci: efektif.sumber_kunci
+    });
+  }
+
+  if (path === '/api/admin/whatsapp/uji' && method === 'POST') {
+    const unauthorized = await requireAdmin(request, env);
+    if (unauthorized) return unauthorized;
+    const body = await request.json().catch(() => ({}));
+    const tujuan = normalisasiWhatsapp(body.tujuan || '');
+    if (!tujuan) return json({ success: false, error: 'Isi nomor WhatsApp tujuan uji yang valid (08xxx / 628xxx).' }, 400);
+    const hasil = await kirimWhatsapp(env, tujuan,
+      'Uji pengiriman WhatsApp Animeku ID berhasil. Pengaturan Fonnte API sudah aktif.', true);
     return json({ success: hasil.ok, message: hasil.pesan, ...(hasil.ok ? {} : { error: hasil.pesan }) });
   }
 
@@ -5029,6 +5143,27 @@ async function cookiePengguna(env, id, expMs) {
   return `${dasar}.${await memberHmac(env, `user:${dasar}`)}`;
 }
 
+function normalisasiWhatsapp(value) {
+  const bersih = String(value ?? '').replace(/[^\d+]/g, '');
+  if (!bersih) return '';
+  let angka = bersih.replace(/\+/g, '');
+  if (angka.startsWith('0')) angka = '62' + angka.slice(1);
+  if (angka.length < 8 || angka.length > 15) return null;
+  return angka;
+}
+
+function buatKodeOtp6() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
+}
+
+async function hashOtpEmail(email, code) {
+  const bahan = `${String(email || '').trim().toLowerCase()}:${String(code || '').trim()}`;
+  const cap = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bahan));
+  return [...new Uint8Array(cap)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function bacaPengguna(request, env) {
   const cookie = request.headers.get('cookie') || '';
   const cocok = cookie.match(/(?:^|;\s*)animeku_user=([^;]+)/);
@@ -5039,7 +5174,7 @@ async function bacaPengguna(request, env) {
   if (await memberHmac(env, `user:${id}.${expMs}`) !== tanda) return null;
   const waktu = Number(expMs);
   if (!Number.isFinite(waktu) || waktu < Date.now()) return null;
-  const user = await env.DB.prepare(`SELECT id, username, email, display_name, avatar_url, google_sub,
+  const user = await env.DB.prepare(`SELECT id, username, email, whatsapp, display_name, avatar_url, google_sub,
       member_until, member_note, member_plan, member_days, member_permanent, active FROM users WHERE id = ?`).bind(Number(id) || 0).first();
   if (!user || !user.active) return null;
   return user;
@@ -5654,18 +5789,67 @@ async function kirimEmail(env, opsi, paksa = false) {
 // menit, dan dikosongkan lagi setiap kali masa aktif diperpanjang.
 const BATAS_PENGINGAT_HARI = 7;
 
+async function bacaPengaturanWhatsapp(env, hanyaPanel = false) {
+  const baris = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+    .bind('whatsapp_settings_json').first();
+  let data = {};
+  try { data = JSON.parse(baris?.setting_value || '{}') || {}; } catch { data = {}; }
+  const dariPanel = String(data.fonnte_key || '').trim();
+  const dariSecret = hanyaPanel ? '' : String(env.FONNTE_API_KEY || '').trim();
+  const fonnteKey = dariPanel || dariSecret;
+  return {
+    aktif: data.aktif === true,
+    fonnte_key: fonnteKey,
+    sumber_kunci: dariPanel ? 'panel' : (dariSecret ? 'secret' : ''),
+    admin_nomor: normalisasiWhatsapp(data.admin_nomor || '') || '',
+    notif_daftar: data.notif_daftar !== false,
+    notif_anggota: data.notif_anggota !== false,
+    notif_admin: data.notif_admin === true
+  };
+}
+
+async function kirimWhatsapp(env, target, message, paksa = false) {
+  const cfg = await bacaPengaturanWhatsapp(env);
+  if (!cfg.fonnte_key) return { ok: false, pesan: 'Fonnte API Key belum diisi.' };
+  if (!cfg.aktif && !paksa) return { ok: false, pesan: 'Pengiriman WhatsApp belum diaktifkan.' };
+  const nomor = normalisasiWhatsapp(target);
+  if (!nomor) return { ok: false, pesan: 'Nomor WhatsApp tujuan tidak sah.' };
+  const teks = String(message || '').trim();
+  if (!teks) return { ok: false, pesan: 'Pesan WhatsApp kosong.' };
+  try {
+    const resp = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: {
+        Authorization: cfg.fonnte_key,
+        'content-type': 'application/x-www-form-urlencoded'
+      },
+      body: new URLSearchParams({ target: nomor, message: teks, countryCode: '62' })
+    });
+    const jawab = await resp.json().catch(() => ({}));
+    if (!resp.ok || jawab.status === false) {
+      return { ok: false, pesan: String(jawab.reason || jawab.detail || jawab.message || `Fonnte menolak (${resp.status})`) };
+    }
+    return { ok: true, pesan: 'Pesan WhatsApp terkirim via Fonnte.' };
+  } catch (error) {
+    return { ok: false, pesan: 'Gagal menghubungi Fonnte: ' + (error?.message || error) };
+  }
+}
+
 async function kirimPengingatMasaAnggota(env) {
   const cfg = await bacaPengaturanEmail(env);
-  if (!cfg.aktif || !perlengkapanEmailAda(cfg) || !cfg.notif_anggota) return;
+  const waCfg = await bacaPengaturanWhatsapp(env);
+  const emailSiap = cfg.aktif && perlengkapanEmailAda(cfg) && cfg.notif_anggota;
+  const waSiap = waCfg.aktif && Boolean(waCfg.fonnte_key) && waCfg.notif_anggota;
+  if (!emailSiap && !waSiap) return;
   const sekarang = new Date().toISOString();
   const batas = new Date(Date.now() + BATAS_PENGINGAT_HARI * 86400000).toISOString();
   // Hanya paket berbayar yang diingatkan untuk memperpanjang. Paket 'Gratis 7
   // Hari' (member_days = 7) dan akun permanen sengaja dikecualikan: perpanjangan
   // 7 hari tidak boleh ditawarkan, dan akun permanen tak pernah berakhir.
-  const baris = await env.DB.prepare(`SELECT id, username, email, member_until, member_plan, member_harga, member_months
+  const baris = await env.DB.prepare(`SELECT id, username, email, whatsapp, member_until, member_plan, member_harga, member_months
       FROM users
       WHERE member_until IS NOT NULL AND member_until > ? AND member_until <= ?
-        AND member_reminder_at IS NULL AND email <> ''
+        AND member_reminder_at IS NULL AND (email <> '' OR whatsapp <> '')
         AND member_days = 0 AND member_permanent = 0
       ORDER BY member_until ASC LIMIT 25`).bind(sekarang, batas).all();
   for (const u of (baris.results || [])) {
@@ -5673,22 +5857,29 @@ async function kirimPengingatMasaAnggota(env) {
     const bulanPaket = Math.max(1, Number(u.member_months || 1));
     const paket = u.member_plan || (bulanPaket + ' Bulan');
     const harga = Number(u.member_harga || 0);
-    const hasil = await kirimEmail(env, {
-      to: u.email,
-      subject: `Masa aktif keanggotaanmu tinggal ${sisa} hari`,
-      html: kerangkaEmail('Masa aktifmu hampir berakhir',
-        `Halo <b>${escHtml(u.username)}</b>, masa aktif keanggotaanmu tinggal <b>${sisa} hari</b> lagi
-         (berakhir ${escHtml(String(u.member_until).slice(0, 10))}).<br/><br/>
-         Kamu bisa memperpanjang kapan saja dengan harga yang sama:
-         <b>${escHtml(paket)}${harga > 0 ? ' — ' + escHtml(rupiah(harga)) : ''}</b>.
-         Sisa masa aktifmu saat ini <b>tetap dihitung</b>, jadi perpanjangan tidak menghanguskan waktu yang tersisa.<br/><br/>
-         <a href="https://animestream.animekuid.com/cara-jadi-member" style="color:#58a6ff">Lihat cara perpanjang</a>
-         · <a href="https://animestream.animekuid.com/member" style="color:#58a6ff">Halaman akunmu</a>`,
-        'Email pengingat otomatis dari situs Animeku ID. Tidak perlu dibalas.'),
-    });
-    // Ditandai sudah diingatkan walau pengirimannya gagal, supaya tidak dicoba
-    // berulang setiap menit; kegagalannya tetap tercatat di log Worker.
-    if (!hasil.ok) console.warn('[pengingat anggota]', hasil.pesan);
+    if (emailSiap && u.email) {
+      const hasil = await kirimEmail(env, {
+        to: u.email,
+        subject: `Masa aktif keanggotaanmu tinggal ${sisa} hari`,
+        html: kerangkaEmail('Masa aktifmu hampir berakhir',
+          `Halo <b>${escHtml(u.username)}</b>, masa aktif keanggotaanmu tinggal <b>${sisa} hari</b> lagi
+           (berakhir ${escHtml(String(u.member_until).slice(0, 10))}).<br/><br/>
+           Kamu bisa memperpanjang kapan saja dengan harga yang sama:
+           <b>${escHtml(paket)}${harga > 0 ? ' — ' + escHtml(rupiah(harga)) : ''}</b>.
+           Sisa masa aktifmu saat ini <b>tetap dihitung</b>, jadi perpanjangan tidak menghanguskan waktu yang tersisa.<br/><br/>
+           <a href="https://animestream.animekuid.com/cara-jadi-member" style="color:#58a6ff">Lihat cara perpanjang</a>
+           · <a href="https://animestream.animekuid.com/member" style="color:#58a6ff">Halaman akunmu</a>`,
+          'Email pengingat otomatis dari situs Animeku ID. Tidak perlu dibalas.'),
+      });
+      // Ditandai sudah diingatkan walau pengirimannya gagal, supaya tidak dicoba
+      // berulang setiap menit; kegagalannya tetap tercatat di log Worker.
+      if (!hasil.ok) console.warn('[pengingat anggota email]', hasil.pesan);
+    }
+    if (waSiap && u.whatsapp) {
+      const hasilWa = await kirimWhatsapp(env, u.whatsapp,
+        `Halo *${u.username}*, masa aktif keanggotaan Animeku ID kamu tinggal *${sisa} hari* (berakhir ${String(u.member_until).slice(0, 10)}).\n\nPerpanjang kapan saja dengan harga yang sama: *${paket}${harga > 0 ? ' - ' + rupiah(harga) : ''}*.\nhttps://animestream.animekuid.com/cara-jadi-member`);
+      if (!hasilWa.ok) console.warn('[pengingat anggota wa]', hasilWa.pesan);
+    }
     await env.DB.prepare('UPDATE users SET member_reminder_at = CURRENT_TIMESTAMP WHERE id = ?').bind(u.id).run();
   }
 }
@@ -5719,94 +5910,146 @@ async function kirimTelegramAdmin(env, teks) {
 
 async function kirimNotifikasi(env, jenis, data) {
   const cfg = await bacaPengaturanEmail(env);
-  if (!cfg.aktif || !perlengkapanEmailAda(cfg)) return;
+  const waCfg = await bacaPengaturanWhatsapp(env);
+  const emailSiap = cfg.aktif && perlengkapanEmailAda(cfg);
+  const waSiap = waCfg.aktif && Boolean(waCfg.fonnte_key);
+  if (!emailSiap && !waSiap) return;
   const alamatSitus = 'https://animestream.animekuid.com';
 
-  if (jenis === 'daftar' && cfg.notif_daftar && data.email) {
-    await kirimEmail(env, { to: data.email, subject: 'Akun Animeku ID kamu sudah dibuat',
-      html: kerangkaEmail(`Selamat datang, ${escHtml(data.username)}!`,
-        `Akunmu sudah aktif dengan nama pengguna <b>${escHtml(data.username)}</b>.<br/><br/>
-         Pakai kode akses dari pembelian untuk membuka mode <b>bebas iklan</b>: masukkan kodenya di
-         <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a> saat kamu sudah masuk.`) });
+  let waTarget = normalisasiWhatsapp(data.whatsapp || '') || '';
+  if (!waTarget && waSiap && data.username) {
+    const u = await env.DB.prepare('SELECT whatsapp FROM users WHERE username = ? COLLATE NOCASE').bind(data.username).first();
+    waTarget = normalisasiWhatsapp(u?.whatsapp || '') || '';
   }
 
-  if (jenis === 'anggota' && data.email) {
-    if (cfg.notif_anggota) {
-      await kirimEmail(env, { to: data.email, subject: 'Kamu sekarang anggota — bebas iklan',
-        html: kerangkaEmail('Status anggota aktif',
-          `Terima kasih! Akun <b>${escHtml(data.username)}</b> kini anggota sampai
-           <b>${escHtml(String(data.sampai || '').slice(0, 10))}</b>.<br/><br/>
-           Selama kamu masuk, iklan tidak ditampilkan. Kalau status tidak berubah, muat ulang halaman.`) });
+  if (jenis === 'daftar') {
+    if (emailSiap && cfg.notif_daftar && data.email) {
+      await kirimEmail(env, { to: data.email, subject: 'Akun Animeku ID kamu sudah dibuat',
+        html: kerangkaEmail(`Selamat datang, ${escHtml(data.username)}!`,
+          `Akunmu sudah aktif dengan nama pengguna <b>${escHtml(data.username)}</b>.<br/><br/>
+           Pakai kode akses dari pembelian untuk membuka mode <b>bebas iklan</b>: masukkan kodenya di
+           <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a> saat kamu sudah masuk.`) });
     }
-    if (cfg.notif_admin && cfg.admin_email) {
-      await kirimEmail(env, { to: cfg.admin_email, subject: 'Anggota baru di Animeku ID',
-        html: kerangkaEmail('Ada anggota baru',
-          `Akun <b>${escHtml(data.username)}</b> (${escHtml(data.email)}) baru saja menjadi anggota
-           sampai ${escHtml(String(data.sampai || '').slice(0, 10))}. Kode yang dipakai: ${escHtml(data.label || 'tanpa keterangan')}.`,
-          'Pemberitahuan untuk pengelola situs.') });
+    if (waSiap && waCfg.notif_daftar && waTarget) {
+      await kirimWhatsapp(env, waTarget,
+        `Selamat datang, *${data.username}*! Akun Animeku ID kamu sudah aktif.\nMasukkan kode akses di ${alamatSitus}/member untuk mode bebas iklan.`);
+    }
+  }
+
+  if (jenis === 'anggota') {
+    if (emailSiap && data.email) {
+      if (cfg.notif_anggota) {
+        await kirimEmail(env, { to: data.email, subject: 'Kamu sekarang anggota — bebas iklan',
+          html: kerangkaEmail('Status anggota aktif',
+            `Terima kasih! Akun <b>${escHtml(data.username)}</b> kini anggota sampai
+             <b>${escHtml(String(data.sampai || '').slice(0, 10))}</b>.<br/><br/>
+             Selama kamu masuk, iklan tidak ditampilkan. Kalau status tidak berubah, muat ulang halaman.`) });
+      }
+      if (cfg.notif_admin && cfg.admin_email) {
+        await kirimEmail(env, { to: cfg.admin_email, subject: 'Anggota baru di Animeku ID',
+          html: kerangkaEmail('Ada anggota baru',
+            `Akun <b>${escHtml(data.username)}</b> (${escHtml(data.email)}) baru saja menjadi anggota
+             sampai ${escHtml(String(data.sampai || '').slice(0, 10))}. Kode yang dipakai: ${escHtml(data.label || 'tanpa keterangan')}.`,
+            'Pemberitahuan untuk pengelola situs.') });
+      }
+    }
+    if (waSiap) {
+      if (waCfg.notif_anggota && waTarget) {
+        await kirimWhatsapp(env, waTarget,
+          `Status anggota aktif! Akun *${data.username}* kini bebas iklan sampai *${String(data.sampai || '').slice(0, 10)}*.`);
+      }
+      if (waCfg.notif_admin && waCfg.admin_nomor) {
+        await kirimWhatsapp(env, waCfg.admin_nomor,
+          `Anggota baru: *${data.username}* (${data.email || '-'}) aktif sampai ${String(data.sampai || '').slice(0, 10)}. Kode: ${data.label || 'tanpa keterangan'}.`);
+      }
     }
   }
 
   // Kirim kode akses ke alamat pembeli. Dipakai saat pengelola membuat kode di
   // panel dan saat pembayaran PayPal berhasil — pada kasus kedua kode itu
   // berguna untuk memakai keanggotaan di perangkat lain tanpa masuk akun.
-  if (jenis === 'kode' && data.email && Array.isArray(data.codes) && data.codes.length) {
-    const daftarKode = data.codes.map(k => `<b style="font-size:16px;letter-spacing:.06em">${escHtml(k)}</b>`).join('<br/>');
-    return kirimEmail(env, {
-      to: data.email,
-      subject: data.codes.length > 1 ? `${data.codes.length} kode akses keanggotaan Animeku ID` : 'Kode akses keanggotaan Animeku ID',
-      html: kerangkaEmail('Kode aksesmu',
-        `${data.catatan ? escHtml(data.catatan) + '<br/><br/>' : ''}
-         Kode akses (berlaku <b>${escHtml(String(data.durasi || ((data.bulan || 1) + ' bulan')))}</b> sejak ditukar, satu kali pakai):<br/><br/>
-         ${daftarKode}<br/><br/>
-         Cara pakai: masuk ke akunmu di
-         <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a>,
-         lalu masukkan kodenya pada bagian kode akses. Status bebas iklan langsung aktif.<br/><br/>
-         Simpan email ini — kode hanya bisa dipakai sekali.`)
-    });
+  if (jenis === 'kode' && Array.isArray(data.codes) && data.codes.length) {
+    if (waSiap && waCfg.notif_anggota && waTarget) {
+      await kirimWhatsapp(env, waTarget,
+        `Kode akses Animeku ID (${data.durasi || ((data.bulan || 1) + ' bulan')}):\n${data.codes.join('\n')}\n\nMasukkan di ${alamatSitus}/member saat sudah masuk akun.`);
+    }
+    if (emailSiap && data.email) {
+      const daftarKode = data.codes.map(k => `<b style="font-size:16px;letter-spacing:.06em">${escHtml(k)}</b>`).join('<br/>');
+      return kirimEmail(env, {
+        to: data.email,
+        subject: data.codes.length > 1 ? `${data.codes.length} kode akses keanggotaan Animeku ID` : 'Kode akses keanggotaan Animeku ID',
+        html: kerangkaEmail('Kode aksesmu',
+          `${data.catatan ? escHtml(data.catatan) + '<br/><br/>' : ''}
+           Kode akses (berlaku <b>${escHtml(String(data.durasi || ((data.bulan || 1) + ' bulan')))}</b> sejak ditukar, satu kali pakai):<br/><br/>
+           ${daftarKode}<br/><br/>
+           Cara pakai: masuk ke akunmu di
+           <a href="${alamatSitus}/member" style="color:#58a6ff">${alamatSitus}/member</a>,
+           lalu masukkan kodenya pada bagian kode akses. Status bebas iklan langsung aktif.<br/><br/>
+           Simpan email ini — kode hanya bisa dipakai sekali.`)
+      });
+    }
   }
 
   // Keanggotaan dibatalkan atau dikembalikan oleh pengelola.
-  if ((jenis === 'anggota-batal' || jenis === 'anggota-refund') && data.email && cfg.notif_anggota) {
+  if (jenis === 'anggota-batal' || jenis === 'anggota-refund') {
     const refund = jenis === 'anggota-refund';
-    await kirimEmail(env, {
-      to: data.email,
-      subject: refund ? 'Pembayaranmu dikembalikan — keanggotaan dicabut' : 'Keanggotaanmu dibatalkan',
-      html: kerangkaEmail(refund ? 'Pembayaran dikembalikan' : 'Keanggotaan dibatalkan',
-        refund
-          ? `Pembayaran sebesar <b>${escHtml(data.jumlah || '-')}</b> untuk paket <b>${escHtml(data.paket || '-')}</b> sudah dikembalikan.
-             Masa keanggotaan yang berasal dari pembayaran itu ikut dicabut dari akun <b>${escHtml(data.username)}</b>.
-             ${data.sisa ? 'Masa aktif yang masih tersisa dari sumber lain tetap berlaku.' : 'Akunmu kembali menjadi pengunjung biasa.'}`
-          : `Paket pada akun <b>${escHtml(data.username)}</b> dibatalkan oleh pengelola.
-             ${data.catatan ? 'Alasan: ' + escHtml(data.catatan) + '.' : ''}
-             Iklan akan tampil lagi untuk akunmu.`,
-        'Pemberitahuan dari Animeku ID.')
-    });
+    if (emailSiap && data.email && cfg.notif_anggota) {
+      await kirimEmail(env, {
+        to: data.email,
+        subject: refund ? 'Pembayaranmu dikembalikan — keanggotaan dicabut' : 'Keanggotaanmu dibatalkan',
+        html: kerangkaEmail(refund ? 'Pembayaran dikembalikan' : 'Keanggotaan dibatalkan',
+          refund
+            ? `Pembayaran sebesar <b>${escHtml(data.jumlah || '-')}</b> untuk paket <b>${escHtml(data.paket || '-')}</b> sudah dikembalikan.
+               Masa keanggotaan yang berasal dari pembayaran itu ikut dicabut dari akun <b>${escHtml(data.username)}</b>.
+               ${data.sisa ? 'Masa aktif yang masih tersisa dari sumber lain tetap berlaku.' : 'Akunmu kembali menjadi pengunjung biasa.'}`
+            : `Paket pada akun <b>${escHtml(data.username)}</b> dibatalkan oleh pengelola.
+               ${data.catatan ? 'Alasan: ' + escHtml(data.catatan) + '.' : ''}
+               Iklan akan tampil lagi untuk akunmu.`,
+          'Pemberitahuan dari Animeku ID.')
+      });
+    }
+    if (waSiap && waCfg.notif_anggota && waTarget) {
+      await kirimWhatsapp(env, waTarget, refund
+        ? `Pembayaran ${data.jumlah || '-'} (${data.paket || '-'}) telah dikembalikan dan masa keanggotaan terkait pada akun *${data.username}* dicabut.`
+        : `Paket keanggotaan akun *${data.username}* dibatalkan oleh pengelola.${data.catatan ? ' Alasan: ' + data.catatan + '.' : ''}`);
+    }
   }
 
-  if (jenis === 'trakteer-admin' && cfg.notif_admin && cfg.admin_email) {
+  if (jenis === 'trakteer-admin') {
     const sukses = data.status === 'dibayar';
-    await kirimEmail(env, {
-      to: cfg.admin_email,
-      subject: sukses ? 'Trakteer BERHASIL: ' + (data.username || data.supporter || '') : 'Trakteer PERLU TINJAU',
-      html: kerangkaEmail(sukses ? 'Transaksi Trakteer berhasil' : 'Transaksi Trakteer perlu ditinjau',
-        `Status: <b>${escHtml(data.status || '-')}</b><br/>
-         Supporter: <b>${escHtml(data.supporter || '-')}</b><br/>
-         Akun: <b>${escHtml(data.username || '-')}</b><br/>
-         Nominal: <b>Rp${Number(data.jumlah || 0).toLocaleString('id-ID')}</b> (${Number(data.quantity || 0)} unit)<br/>
-         Paket: <b>${escHtml(data.paket || '-')}</b><br/>
-         Order: ${escHtml(data.order || '-')}<br/>
-         ${data.pesan ? 'Catatan: ' + escHtml(data.pesan) : ''}`,
-        'Pemberitahuan transaksi Trakteer untuk pengelola situs.')
-    });
+    if (emailSiap && cfg.notif_admin && cfg.admin_email) {
+      await kirimEmail(env, {
+        to: cfg.admin_email,
+        subject: sukses ? 'Trakteer BERHASIL: ' + (data.username || data.supporter || '') : 'Trakteer PERLU TINJAU',
+        html: kerangkaEmail(sukses ? 'Transaksi Trakteer berhasil' : 'Transaksi Trakteer perlu ditinjau',
+          `Status: <b>${escHtml(data.status || '-')}</b><br/>
+           Supporter: <b>${escHtml(data.supporter || '-')}</b><br/>
+           Akun: <b>${escHtml(data.username || '-')}</b><br/>
+           Nominal: <b>Rp${Number(data.jumlah || 0).toLocaleString('id-ID')}</b> (${Number(data.quantity || 0)} unit)<br/>
+           Paket: <b>${escHtml(data.paket || '-')}</b><br/>
+           Order: ${escHtml(data.order || '-')}<br/>
+           ${data.pesan ? 'Catatan: ' + escHtml(data.pesan) : ''}`,
+          'Pemberitahuan transaksi Trakteer untuk pengelola situs.')
+      });
+    }
+    if (waSiap && waCfg.notif_admin && waCfg.admin_nomor) {
+      await kirimWhatsapp(env, waCfg.admin_nomor,
+        `Trakteer ${sukses ? 'BERHASIL' : 'PERLU TINJAU'}: *${data.username || data.supporter || '-'}* · Rp${Number(data.jumlah || 0).toLocaleString('id-ID')} · ${data.paket || '-'}`);
+    }
   }
 
-  if (jenis === 'anggota-perangkat' && cfg.notif_admin && cfg.admin_email) {
-    await kirimEmail(env, { to: cfg.admin_email, subject: 'Kode akses dipakai di perangkat',
-      html: kerangkaEmail('Kode akses dipakai',
-        `Sebuah kode akses dipakai tanpa akun (menempel di perangkat), berlaku sampai
-         ${escHtml(String(data.sampai || '').slice(0, 10))}. Keterangan: ${escHtml(data.label || 'tanpa keterangan')}.`,
-        'Pemberitahuan untuk pengelola situs.') });
+  if (jenis === 'anggota-perangkat') {
+    if (emailSiap && cfg.notif_admin && cfg.admin_email) {
+      await kirimEmail(env, { to: cfg.admin_email, subject: 'Kode akses dipakai di perangkat',
+        html: kerangkaEmail('Kode akses dipakai',
+          `Sebuah kode akses dipakai tanpa akun (menempel di perangkat), berlaku sampai
+           ${escHtml(String(data.sampai || '').slice(0, 10))}. Keterangan: ${escHtml(data.label || 'tanpa keterangan')}.`,
+          'Pemberitahuan untuk pengelola situs.') });
+    }
+    if (waSiap && waCfg.notif_admin && waCfg.admin_nomor) {
+      await kirimWhatsapp(env, waCfg.admin_nomor,
+        `Kode akses dipakai di perangkat hingga ${String(data.sampai || '').slice(0, 10)}. Ket: ${data.label || 'tanpa keterangan'}.`);
+    }
   }
 }
 

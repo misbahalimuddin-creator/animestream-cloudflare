@@ -110,8 +110,13 @@
         <input id="daftar-username" autocomplete="username" maxlength="24"/>
         <label for="daftar-sandi">Kata sandi (minimal 8 karakter)</label>
         <input id="daftar-sandi" type="password" autocomplete="new-password"/>
-        <label for="daftar-email">Email (opsional)</label>
-        <input id="daftar-email" type="email" autocomplete="email" maxlength="120"/>
+        <label for="daftar-email">Email (wajib, untuk verifikasi OTP)</label>
+        <div style="display:flex;gap:8px;align-items:stretch">
+          <input id="daftar-email" type="email" autocomplete="email" maxlength="120" required style="flex:1"/>
+          <button class="kedua" id="tombol-otp" type="button" style="width:auto;margin-top:0;white-space:nowrap;padding:0 14px;font-size:13px">Kirim OTP</button>
+        </div>
+        <label for="daftar-otp">Kode OTP Email (6 digit)</label>
+        <input id="daftar-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required/>
         <button type="submit" id="tombol-daftar">Buat akun</button>
       </form>
 
@@ -197,13 +202,43 @@
         .then(function () { b.disabled = false; });
     });
 
+    var jedaOtp = 0, timerOtp = null;
+    function mulaiJedaOtp() {
+      jedaOtp = 60;
+      if (timerOtp) clearInterval(timerOtp);
+      var tb = $('tombol-otp');
+      var perbarui = function () {
+        if (jedaOtp <= 0) {
+          clearInterval(timerOtp); timerOtp = null;
+          tb.disabled = false; tb.textContent = 'Kirim OTP';
+          return;
+        }
+        tb.disabled = true; tb.textContent = 'Tunggu ' + jedaOtp + 'd';
+        jedaOtp--;
+      };
+      perbarui();
+      timerOtp = setInterval(perbarui, 1000);
+    }
+
+    $('tombol-otp').addEventListener('click', function () {
+      var email = $('daftar-email').value.trim();
+      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        tulis('Masukkan alamat email yang valid terlebih dahulu.', 'galat'); return;
+      }
+      var tb = $('tombol-otp'); tb.disabled = true; tulis('Mengirim kode OTP ke email…');
+      jsonKirim('/api/user/register/otp', { email: email })
+        .then(function (d) { tulis(d.message || 'Kode OTP terkirim ke email.', 'ok'); mulaiJedaOtp(); })
+        .catch(function (err) { tulis(err.message, 'galat'); tb.disabled = false; });
+    });
+
     $('form-daftar').addEventListener('submit', function (e) {
       e.preventDefault();
       var b = $('tombol-daftar'); b.disabled = true; tulis('Membuat akun…');
       jsonKirim('/api/user/register', {
         username: $('daftar-username').value.trim(),
         password: $('daftar-sandi').value,
-        email: $('daftar-email').value.trim()
+        email: $('daftar-email').value.trim(),
+        otp: $('daftar-otp').value.trim()
       })
         .then(function (d) { tulis(d.message || 'Akun dibuat.', 'ok'); $('daftar-sandi').value = ''; keProfil(d.username); })
         .catch(function (err) { tulis(err.message, 'galat'); })

@@ -84,6 +84,7 @@
           <dt>Status</dt><dd id="status-anggota">Pengunjung biasa</dd>
           <dt>Bergabung</dt><dd id="bergabung">-</dd>
           <dt id="dt-email" hidden>Email</dt><dd id="email" hidden>-</dd>
+          <dt id="dt-wa" hidden>WhatsApp</dt><dd id="wa" hidden>-</dd>
         </dl>
 
         <!-- Rincian keanggotaan: paket, masa aktif, dan harga.
@@ -118,6 +119,8 @@
           <input id="ubah-nama" maxlength="60"/>
           <label for="ubah-email">Email</label>
           <input id="ubah-email" type="email" maxlength="120" placeholder="nama@contoh.id"/>
+          <label for="ubah-wa">WhatsApp</label>
+          <input id="ubah-wa" type="tel" inputmode="tel" maxlength="24" placeholder="08xxxxxxxxxx / 628xxxxxxxxxx"/>
           <button id="simpan" type="button">Simpan profil</button>
           <div class="pesan" id="pesan" aria-live="polite"></div>
 
@@ -214,8 +217,12 @@
         $('dt-email').hidden = false;
         $('email').hidden = false;
         $('email').textContent = p.email || 'belum diisi';
+        $('dt-wa').hidden = false;
+        $('wa').hidden = false;
+        $('wa').textContent = p.whatsapp || 'belum diisi';
         $('ubah-nama').value = p.display_name || p.username;
         $('ubah-email').value = p.email || '';
+        $('ubah-wa').value = p.whatsapp || '';
       } else {
         $('bagian-milik').hidden = true;
         $('tautan-masuk').hidden = false;
@@ -272,7 +279,7 @@
       fetch('/api/user/profile', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ display_name: $('ubah-nama').value.trim(), email: $('ubah-email').value.trim() })
+        body: JSON.stringify({ display_name: $('ubah-nama').value.trim(), email: $('ubah-email').value.trim(), whatsapp: $('ubah-wa').value.trim() })
       })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (hasil) {
@@ -280,6 +287,8 @@
           tulis(hasil.d.message || 'Profil disimpan.', 'ok');
           $('nama').textContent = hasil.d.display_name || '';
           $('email').textContent = hasil.d.email || 'belum diisi';
+          $('wa').textContent = hasil.d.whatsapp || 'belum diisi';
+          $('ubah-wa').value = hasil.d.whatsapp || '';
         })
         .catch(function () { tulis('Gagal menghubungi server.', 'galat'); })
         .then(function () { b.disabled = false; });

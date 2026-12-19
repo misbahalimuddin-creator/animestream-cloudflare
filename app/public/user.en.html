@@ -83,6 +83,7 @@
           <dt>Status</dt><dd id="status-anggota">Regular visitor</dd>
           <dt>Joined</dt><dd id="bergabung">-</dd>
           <dt id="dt-email" hidden>Email</dt><dd id="email" hidden>-</dd>
+          <dt id="dt-wa" hidden>WhatsApp</dt><dd id="wa" hidden>-</dd>
         </dl>
 
         <!-- Membership details: plan, duration, days remaining, price. Shown only
@@ -117,6 +118,8 @@
           <input id="ubah-nama" maxlength="60"/>
           <label for="ubah-email">Email</label>
           <input id="ubah-email" type="email" maxlength="120" placeholder="name@example.com"/>
+          <label for="ubah-wa">WhatsApp</label>
+          <input id="ubah-wa" type="tel" inputmode="tel" maxlength="24" placeholder="628xxxxxxxxxx"/>
           <button id="simpan" type="button">Save profile</button>
           <div class="pesan" id="pesan" aria-live="polite"></div>
 
@@ -213,8 +216,12 @@
         $('dt-email').hidden = false;
         $('email').hidden = false;
         $('email').textContent = p.email || 'not set';
+        $('dt-wa').hidden = false;
+        $('wa').hidden = false;
+        $('wa').textContent = p.whatsapp || 'not set';
         $('ubah-nama').value = p.display_name || p.username;
         $('ubah-email').value = p.email || '';
+        $('ubah-wa').value = p.whatsapp || '';
       } else {
         $('bagian-milik').hidden = true;
         $('tautan-masuk').hidden = false;
@@ -271,7 +278,7 @@
       fetch('/api/user/profile', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ display_name: $('ubah-nama').value.trim(), email: $('ubah-email').value.trim() })
+        body: JSON.stringify({ display_name: $('ubah-nama').value.trim(), email: $('ubah-email').value.trim(), whatsapp: $('ubah-wa').value.trim() })
       })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (hasil) {
@@ -279,6 +286,8 @@
           tulis(hasil.d.message || 'Profile saved.', 'ok');
           $('nama').textContent = hasil.d.display_name || '';
           $('email').textContent = hasil.d.email || 'not set';
+          $('wa').textContent = hasil.d.whatsapp || 'not set';
+          $('ubah-wa').value = hasil.d.whatsapp || '';
         })
         .catch(function () { tulis('Could not reach the server.', 'galat'); })
         .then(function () { b.disabled = false; });

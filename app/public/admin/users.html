@@ -176,6 +176,24 @@
             </div>
 
             <div class="admin-card">
+              <div class="provider-health-heading"><div><h2>Pengiriman WhatsApp (Fonnte)</h2><p>Untuk mengirim notifikasi ke nomor WhatsApp yang dicantumkan pengguna di halaman profilnya (dan pemberitahuan ke pengelola). Memakai <b>Fonnte API Key</b> (bisa diisi di sini atau via secret <code>FONNTE_API_KEY</code>).</p></div></div>
+              <div class="saklar"><input type="checkbox" id="wa-aktif"/><label for="wa-aktif">Aktifkan pengiriman WhatsApp</label></div>
+              <label for="wa-kunci" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Fonnte API Key <span id="wa-kunci-status" class="muted"></span></label>
+              <input type="password" id="wa-kunci" placeholder="Biarkan kosong bila tidak ingin mengubah" autocomplete="new-password"/>
+              <div class="saklar"><input type="checkbox" id="wa-notif-daftar"/><label for="wa-notif-daftar">Kirim WhatsApp sambutan saat pendaftaran (bila nomor terisi)</label></div>
+              <div class="saklar"><input type="checkbox" id="wa-notif-anggota"/><label for="wa-notif-anggota">Kirim WhatsApp saat pengguna jadi anggota, kode akses, atau pengingat masa aktif</label></div>
+              <div class="saklar"><input type="checkbox" id="wa-notif-admin"/><label for="wa-notif-admin">Beri tahu saya (pengelola) via WhatsApp setiap ada anggota baru</label></div>
+              <label for="wa-admin-nomor" style="display:block;font-size:12px;margin:12px 0 6px;opacity:.78">Nomor WhatsApp pengelola (untuk pemberitahuan)</label>
+              <input type="tel" id="wa-admin-nomor" placeholder="08xxxxxxxxxx / 628xxxxxxxxxx"/>
+              <div class="ads-form-actions" style="margin-top:14px">
+                <button class="button primary" id="wa-simpan" type="button">Simpan pengaturan WhatsApp</button>
+                <input type="tel" id="wa-uji-ke" placeholder="nomor WA uji (08xxx)…" style="max-width:230px"/>
+                <button class="button secondary" id="wa-uji" type="button">Kirim WhatsApp uji</button>
+              </div>
+              <div id="wa-pesan" class="message" aria-live="polite"></div>
+            </div>
+
+            <div class="admin-card">
               <div class="provider-health-heading"><div><h2>Pembayaran PayPal</h2><p>Keanggotaan aktif sendiri begitu pembayaran masuk, jadi pembeli tidak perlu mengirim bukti. PayPal tidak menerima Rupiah, jadi nominalnya memakai mata uang asing — isi kolom <b>US$</b> pada daftar harga di bagian atas.</p></div></div>
               <div class="saklar"><input type="checkbox" id="paypal-aktif"/><label for="paypal-aktif">Aktifkan pembayaran PayPal</label></div>
               <p class="form-note" style="margin-top:10px">Kurs dolar terkini: <b id="paypal-kurs">—</b> <span class="muted" id="paypal-kurs-sumber"></span>
@@ -492,6 +510,45 @@
         .then(function () { b.disabled = false; });
     });
 
+    // ---- pengaturan WhatsApp (Fonnte) ----
+    var W = $('wa-pesan');
+    function muatWhatsapp() {
+      minta('/api/admin/whatsapp').then(function (d) {
+        var p = d.pengaturan || {};
+        $('wa-aktif').checked = !!p.aktif;
+        $('wa-notif-daftar').checked = p.notif_daftar !== false;
+        $('wa-notif-anggota').checked = p.notif_anggota !== false;
+        $('wa-notif-admin').checked = !!p.notif_admin;
+        $('wa-admin-nomor').value = p.admin_nomor || '';
+        $('wa-kunci-status').textContent = p.kunci_terisi
+          ? (p.sumber_kunci === 'secret' ? '(tersedia dari secret FONNTE_API_KEY)' : '(sudah tersimpan — isi hanya bila ingin mengganti)')
+          : '(belum ada)';
+      }).catch(function (e) { tulis(W, e.message, 'error'); });
+    }
+    $('wa-simpan').addEventListener('click', function () {
+      var b = $('wa-simpan'); b.disabled = true; tulis(W, 'Menyimpan…');
+      minta('/api/admin/whatsapp', { method: 'POST', body: JSON.stringify({
+        aktif: $('wa-aktif').checked,
+        fonnte_key: $('wa-kunci').value,
+        admin_nomor: $('wa-admin-nomor').value.trim(),
+        notif_daftar: $('wa-notif-daftar').checked,
+        notif_anggota: $('wa-notif-anggota').checked,
+        notif_admin: $('wa-notif-admin').checked
+      }) })
+        .then(function (d) { tulis(W, d.message || 'Tersimpan.', 'success'); $('wa-kunci').value = ''; muatWhatsapp(); })
+        .catch(function (e) { tulis(W, e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+    $('wa-uji').addEventListener('click', function () {
+      var tujuan = $('wa-uji-ke').value.trim();
+      if (!tujuan) { tulis(W, 'Isi nomor WhatsApp tujuan uji terlebih dahulu.', 'error'); return; }
+      var b = $('wa-uji'); b.disabled = true; tulis(W, 'Mengirim WhatsApp uji…');
+      minta('/api/admin/whatsapp/uji', { method: 'POST', body: JSON.stringify({ tujuan: tujuan }) })
+        .then(function (d) { tulis(W, d.message || 'Terkirim.', 'success'); })
+        .catch(function (e) { tulis(W, e.message, 'error'); })
+        .then(function () { b.disabled = false; });
+    });
+
     // ---- pengaturan Google ----
     function muatGoogle() {
       minta('/api/admin/google').then(function (d) {
@@ -719,6 +776,7 @@
     muatPengguna('');
     muatKode();
     muatEmail();
+    muatWhatsapp();
     muatGoogle();
     muatLegal();
     muatPaypal();
