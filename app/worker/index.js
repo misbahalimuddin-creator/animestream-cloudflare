@@ -116,34 +116,308 @@ async function buildRobots(request, env) {
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }
 
+function canonicalMediaUrl(rawUrl, origin) {
+  const safe = safeHttpsUrl(rawUrl);
+  if (!safe) return '';
+  try {
+    const parsed = new URL(safe);
+    if (parsed.pathname.startsWith('/media/')) {
+      return `${origin}${parsed.pathname}${parsed.search}`;
+    }
+  } catch {}
+  return safe;
+}
+
+function truncateSeoText(raw, maxLen = 160) {
+  const clean = String(raw || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${(lastSpace > maxLen * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+}
+
+async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
+  const path = requestUrl.pathname === '/' ? '/' : requestUrl.pathname.replace(/\/+$/, '');
+  const siteName = settings.site_name || 'AnimeStream';
+  const defaultDesc = settings.site_description || 'Tempat menonton anime sub Indo dengan pembaruan episode otomatis.';
+  const defaultImage = canonicalMediaUrl(settings.site_logo_url || settings.site_favicon_url || '', origin);
+  const allowIndex = settings.seo_index_enabled;
+
+  const baseResult = {
+    status: 200,
+    canonicalPath: path,
+    title: `${siteName} - Anime Streaming`,
+    description: truncateSeoText(defaultDesc, 160),
+    ogType: 'website',
+    image: defaultImage,
+    robots: allowIndex ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
+    jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName, description: defaultDesc, url: origin }],
+    ssrHtml: ''
+  };
+
+  if (path === '/bookmark') {
+    return {
+      ...baseResult,
+      title: `Bookmark - ${siteName}`,
+      robots: 'noindex,follow',
+      ssrHtml: `<article class="seo-ssr"><h1>Bookmark - ${escHtml(siteName)}</h1><p>Daftar anime tersimpan di peramban Anda.</p></article>`
+    };
+  }
+
+  if (path === '/') {
+    try {
+      const [animeRes, epRes] = await Promise.all([
+        env.DB.prepare('SELECT slug, title, poster_url FROM anime ORDER BY updated_at DESC LIMIT 20').all(),
+        env.DB.prepare(`SELECT e.anime_slug, e.season_label, e.episode_number, e.episode_label, e.title, a.title AS anime_title
+          FROM episodes e JOIN anime a ON a.slug = e.anime_slug ORDER BY e.created_at DESC LIMIT 20`).all()
+      ]);
+      const animeLinks = (animeRes.results || [])
+        .map(a => `<li><a href="/anime/${encodeURIComponent(a.slug)}">${escHtml(a.title)}</a></li>`).join('');
+      const epLinks = (epRes.results || []).map(ep => {
+        const epSlug = episodeSlugFromParts(ep.anime_slug, ep.season_label, ep.episode_number, ep.episode_label, ep.title);
+        const label = `${ep.anime_title || ep.anime_slug} ${ep.episode_label || ep.title}`;
+        return `<li><a href="/episode/${encodeURIComponent(epSlug)}">${escHtml(label)}</a></li>`;
+      }).join('');
+      return {
+        ...baseResult,
+        title: `${siteName} - ${truncateSeoText(defaultDesc, 70)}`,
+        ssrHtml: `<article class="seo-ssr"><h1>${escHtml(siteName)}</h1><p>${escHtml(defaultDesc)}</p><h2>Rilis Episode Terbaru</h2><ul>${epLinks}</ul><h2>Daftar Anime</h2><ul>${animeLinks}</ul></article>`
+      };
+    } catch {
+      return baseResult;
+    }
+  }
+
+  if (path === '/anime' || path === '/movies') {
+    const isMovie = path === '/movies';
+    try {
+      const rows = isMovie
+        ? await env.DB.prepare("SELECT slug, title FROM anime WHERE media_type = 'movie' ORDER BY title ASC LIMIT 500").all()
+        : await env.DB.prepare('SELECT slug, title FROM anime ORDER BY title ASC LIMIT 500').all();
+      const itemsHtml = (rows.results || [])
+        .map(a => `<li><a href="/anime/${encodeURIComponent(a.slug)}">${escHtml(a.title)}</a></li>`).join('');
+      const heading = isMovie ? `Daftar Anime Movie - ${siteName}` : `Daftar Anime Sub Indo - ${siteName}`;
+      return {
+        ...baseResult,
+        title: heading,
+        description: truncateSeoText(`${heading}. ${defaultDesc}`, 160),
+        ssrHtml: `<article class="seo-ssr"><h1>${escHtml(heading)}</h1><p>${escHtml(defaultDesc)}</p><ul>${itemsHtml}</ul></article>`
+      };
+    } catch {
+      return baseResult;
+    }
+  }
+
+  if (path === '/batch') {
+    try {
+      const rows = await env.DB.prepare('SELECT r2_id, title FROM batches ORDER BY created_at DESC LIMIT 500').all();
+      const itemsHtml = (rows.results || [])
+        .map(b => `<li><a href="/batch/${encodeURIComponent(b.r2_id)}">${escHtml(b.title)}</a></li>`).join('');
+      return {
+        ...baseResult,
+        title: `Download Anime Batch Sub Indo - ${siteName}`,
+        description: truncateSeoText(`Daftar paket download anime batch lengkap di ${siteName}.`, 160),
+        ssrHtml: `<article class="seo-ssr"><h1>Anime Batch - ${escHtml(siteName)}</h1><ul>${itemsHtml}</ul></article>`
+      };
+    } catch {
+      return baseResult;
+    }
+  }
+
+  if (path.startsWith('/anime/')) {
+    let slug = '';
+    try { slug = decodeURIComponent(path.slice('/anime/'.length)); } catch { slug = ''; }
+    if (!slug || slug.includes('/')) {
+      return { ...baseResult, status: 404, robots: 'noindex,nofollow', title: `Anime Tidak Ditemukan - ${siteName}`, ssrHtml: `<h1>Anime Tidak Ditemukan</h1><p><a href="/anime">Daftar Anime</a></p>` };
+    }
+    const anime = await env.DB.prepare('SELECT * FROM anime WHERE slug = ?').bind(slug).first();
+    if (!anime) {
+      return { ...baseResult, status: 404, robots: 'noindex,nofollow', title: `Anime Tidak Ditemukan - ${siteName}`, ssrHtml: `<h1>Anime Tidak Ditemukan</h1><p><a href="/anime">Daftar Anime</a></p>` };
+    }
+    const epsRes = await env.DB.prepare('SELECT r2_id, season_label, episode_number, episode_label, title FROM episodes WHERE anime_slug = ? ORDER BY episode_number ASC, created_at ASC').bind(slug).all();
+    const eps = epsRes.results || [];
+    const syn = String(anime.synopsis_id || anime.synopsis || '').trim();
+    const desc = truncateSeoText(syn || `Nonton streaming dan download ${anime.title} subtitle Indonesia lengkap di ${siteName}.`, 160);
+    const poster = canonicalMediaUrl(anime.poster_url || anime.cover_url || '', origin) || defaultImage;
+    const canonical = `${origin}/anime/${encodeURIComponent(anime.slug)}`;
+    let genres = [];
+    try { genres = JSON.parse(anime.genres_json || '[]'); } catch { genres = []; }
+    const seriesSchema = {
+      '@context': 'https://schema.org',
+      '@type': anime.media_type === 'movie' ? 'Movie' : 'TVSeries',
+      name: anime.title,
+      description: desc,
+      url: canonical,
+      image: poster || undefined,
+      genre: Array.isArray(genres) && genres.length ? genres : undefined,
+      numberOfEpisodes: anime.media_type === 'movie' ? undefined : eps.length
+    };
+    const breadcrumb = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: 'Daftar Anime', item: `${origin}/anime` },
+        { '@type': 'ListItem', position: 3, name: anime.title, item: canonical }
+      ]
+    };
+    const epLinks = eps.map(ep => {
+      const epSlug = episodeSlugFromParts(anime.slug, ep.season_label, ep.episode_number, ep.episode_label, ep.title);
+      return `<li><a href="/episode/${encodeURIComponent(epSlug)}">${escHtml(`${anime.title} ${ep.episode_label || ep.title}`)}</a></li>`;
+    }).join('');
+    return {
+      ...baseResult,
+      canonicalPath: `/anime/${encodeURIComponent(anime.slug)}`,
+      title: `Nonton ${anime.title} Sub Indo - ${siteName}`,
+      description: desc,
+      ogType: anime.media_type === 'movie' ? 'video.movie' : 'video.tv_show',
+      image: poster,
+      jsonLd: [seriesSchema, breadcrumb],
+      ssrHtml: `<article class="seo-ssr"><h1>${escHtml(anime.title)} Sub Indo</h1>${poster ? `<img src="${escHtml(poster)}" alt="${escHtml(anime.title)}" width="180">` : ''}<p>${escHtml(syn || desc)}</p><h2>Daftar Episode ${escHtml(anime.title)}</h2><ul>${epLinks}</ul></article>`
+    };
+  }
+
+  if (path.startsWith('/episode/')) {
+    let epSlug = '';
+    try { epSlug = decodeURIComponent(path.slice('/episode/'.length)); } catch { epSlug = ''; }
+    const parsed = parseEpisodeSlug(epSlug);
+    if (!parsed) {
+      return { ...baseResult, status: 404, robots: 'noindex,nofollow', title: `Episode Tidak Ditemukan - ${siteName}`, ssrHtml: `<h1>Episode Tidak Ditemukan</h1><p><a href="/anime">Daftar Anime</a></p>` };
+    }
+    const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url, a.cover_url AS anime_cover_url, a.synopsis_id, a.synopsis
+      FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(parsed.animeSlug).all();
+    const list = rows.results || [];
+    const found = list.find(row => episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title) === epSlug);
+    if (!found) {
+      return { ...baseResult, status: 404, robots: 'noindex,nofollow', title: `Episode Tidak Ditemukan - ${siteName}`, ssrHtml: `<h1>Episode Tidak Ditemukan</h1><p><a href="/anime/${encodeURIComponent(parsed.animeSlug)}">Kembali ke Daftar Episode</a></p>` };
+    }
+    const epLabel = found.episode_label || found.title;
+    const seasonPart = found.season_label && found.season_label !== 'Season 1' ? `${found.season_label} ` : '';
+    const fullTitle = `${found.anime_title} ${seasonPart}${epLabel}`.trim();
+    const syn = String(found.synopsis_id || found.synopsis || '').trim();
+    const desc = truncateSeoText(`Nonton streaming dan download ${fullTitle} Sub Indo di ${siteName}. ${syn}`, 160);
+    const poster = canonicalMediaUrl(found.anime_poster_url || found.poster_url || found.anime_cover_url || '', origin) || defaultImage;
+    const canonical = `${origin}/episode/${encodeURIComponent(epSlug)}`;
+    const epSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'TVEpisode',
+      name: fullTitle,
+      episodeNumber: Number(found.episode_number || 0) || undefined,
+      description: desc,
+      url: canonical,
+      image: poster || undefined,
+      partOfSeries: { '@type': 'TVSeries', name: found.anime_title, url: `${origin}/anime/${encodeURIComponent(found.anime_slug)}` }
+    };
+    const breadcrumb = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: found.anime_title, item: `${origin}/anime/${encodeURIComponent(found.anime_slug)}` },
+        { '@type': 'ListItem', position: 3, name: epLabel, item: canonical }
+      ]
+    };
+    const siblingLinks = list.slice(0, 50).map(item => {
+      const s = episodeSlugFromParts(item.anime_slug, item.season_label, item.episode_number, item.episode_label, item.title);
+      return `<li><a href="/episode/${encodeURIComponent(s)}">${escHtml(`${item.anime_title} ${item.episode_label || item.title}`)}</a></li>`;
+    }).join('');
+    return {
+      ...baseResult,
+      canonicalPath: `/episode/${encodeURIComponent(epSlug)}`,
+      title: `Nonton ${fullTitle} Sub Indo - ${siteName}`,
+      description: desc,
+      ogType: 'video.episode',
+      image: poster,
+      jsonLd: [epSchema, breadcrumb],
+      ssrHtml: `<article class="seo-ssr"><h1>${escHtml(fullTitle)} Sub Indo</h1><p>${escHtml(desc)}</p><p><a href="/anime/${encodeURIComponent(found.anime_slug)}">Semua Episode ${escHtml(found.anime_title)}</a></p><ul>${siblingLinks}</ul></article>`
+    };
+  }
+
+  if (path.startsWith('/batch/')) {
+    let bid = '';
+    try { bid = decodeURIComponent(path.slice('/batch/'.length)); } catch { bid = ''; }
+    const batch = validId(bid) ? await env.DB.prepare('SELECT r2_id, title FROM batches WHERE r2_id = ?').bind(bid).first() : null;
+    if (!batch) {
+      return { ...baseResult, status: 404, robots: 'noindex,nofollow', title: `Batch Tidak Ditemukan - ${siteName}`, ssrHtml: `<h1>Batch Tidak Ditemukan</h1><p><a href="/batch">Daftar Batch</a></p>` };
+    }
+    const canonical = `${origin}/batch/${encodeURIComponent(batch.r2_id)}`;
+    return {
+      ...baseResult,
+      canonicalPath: `/batch/${encodeURIComponent(batch.r2_id)}`,
+      title: `Download Batch ${batch.title} Sub Indo - ${siteName}`,
+      description: truncateSeoText(`Download paket anime batch ${batch.title} subtitle Indonesia di ${siteName}.`, 160),
+      jsonLd: [{
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+          { '@type': 'ListItem', position: 2, name: 'Anime Batch', item: `${origin}/batch` },
+          { '@type': 'ListItem', position: 3, name: batch.title, item: canonical }
+        ]
+      }],
+      ssrHtml: `<article class="seo-ssr"><h1>Download Batch ${escHtml(batch.title)}</h1><p><a href="/batch">Lihat Semua Anime Batch</a></p></article>`
+    };
+  }
+
+  // Known standalone pages that might pass through injectPublicSeo
+  const knownStatic = ['/cara-jadi-member', '/faq', '/syarat-ketentuan', '/kebijakan-refund', '/kebijakan-privasi', '/member'];
+  if (knownStatic.includes(path) || path.startsWith('/user/')) return baseResult;
+
+  // Unknown SPA path -> return real HTTP 404 (prevents Soft-404 in Google Search Console)
+  return {
+    ...baseResult,
+    status: 404,
+    robots: 'noindex,nofollow',
+    title: `Halaman Tidak Ditemukan - ${siteName}`,
+    ssrHtml: `<article class="seo-ssr"><h1>Halaman Tidak Ditemukan</h1><p><a href="/">Kembali ke Beranda</a></p></article>`
+  };
+}
+
 async function injectPublicSeo(response, request, env) {
   const contentType = response.headers.get('content-type') || '';
   if (!response.ok || !contentType.toLowerCase().includes('text/html')) return response;
   const settings = await readPublicSiteSettings(env.DB, env);
   const origin = canonicalOriginFor(request, settings.site_canonical_url);
   const requestUrl = new URL(request.url);
-  const canonicalPath = requestUrl.pathname === '/' ? '/' : requestUrl.pathname.replace(/\/+$/, '');
-  const canonical = `${origin}${canonicalPath}`;
+  const seo = await resolvePublicRouteSeo(requestUrl, origin, settings, env);
+  const canonical = `${origin}${seo.canonicalPath}`;
   const tags = [
     `<link rel="canonical" href="${htmlEscapeAttribute(canonical)}">`,
-    `<meta name="robots" content="${settings.seo_index_enabled ? 'index,follow,max-image-preview:large' : 'noindex,nofollow'}">`,
+    `<meta name="robots" content="${htmlEscapeAttribute(seo.robots)}">`,
     `<meta property="og:site_name" content="${htmlEscapeAttribute(settings.site_name)}">`,
-    `<meta property="og:title" content="${htmlEscapeAttribute(`${settings.site_name} - Anime Streaming`)}">`,
-    `<meta property="og:description" content="${htmlEscapeAttribute(settings.site_description)}">`,
+    `<meta property="og:title" content="${htmlEscapeAttribute(seo.title)}">`,
+    `<meta property="og:description" content="${htmlEscapeAttribute(seo.description)}">`,
     `<meta property="og:url" content="${htmlEscapeAttribute(canonical)}">`,
+    seo.image ? `<meta property="og:image" content="${htmlEscapeAttribute(seo.image)}">` : '',
     `<meta name="twitter:card" content="summary_large_image">`,
+    `<meta name="twitter:title" content="${htmlEscapeAttribute(seo.title)}">`,
+    `<meta name="twitter:description" content="${htmlEscapeAttribute(seo.description)}">`,
+    seo.image ? `<meta name="twitter:image" content="${htmlEscapeAttribute(seo.image)}">` : '',
     settings.google_site_verification ? `<meta name="google-site-verification" content="${htmlEscapeAttribute(settings.google_site_verification)}">` : '',
-    `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: settings.site_name, description: settings.site_description, url: origin }).replace(/</g, '\\u003c')}</script>`
+    ...seo.jsonLd.map(obj => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`)
   ].filter(Boolean).join('\n  ');
-  const html = await response.text();
-  if (!/<\/head>/i.test(html)) return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
-  const rewritten = html.replace(/<\/head>/i, `  ${tags}\n</head>`);
+
+  let html = await response.text();
+  if (!/<\/head>/i.test(html)) return new Response(html, { status: seo.status, headers: response.headers });
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escHtml(seo.title)}</title>`);
+  html = html.replace(/<meta\s+id="site-description-meta"\s+name="description"\s+content="[^"]*"\s*>/i,
+    `<meta id="site-description-meta" name="description" content="${htmlEscapeAttribute(seo.description)}">`);
+  html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*>/i,
+    `<meta property="og:type" content="${htmlEscapeAttribute(seo.ogType)}">`);
+  html = html.replace(/<\/head>/i, `  ${tags}\n</head>`);
+  if (seo.ssrHtml) {
+    html = html.replace(
+      /<div class="loading-panel"><span class="spinner"><\/span>\s*Memuat AnimeStream\.\.\.<\/div>/i,
+      seo.ssrHtml
+    );
+  }
+
   const headers = new Headers(response.headers);
   headers.delete('content-length');
   headers.delete('content-encoding');
   headers.delete('etag');
-  headers.set('cache-control', 'public, max-age=60, s-maxage=300');
-  return new Response(rewritten, { status: response.status, statusText: response.statusText, headers });
+  headers.set('cache-control', seo.status === 404 ? 'no-store' : 'public, max-age=60, s-maxage=300');
+  return new Response(html, { status: seo.status, headers });
 }
 
 function safeHexColor(value, fallback = '#0c70de') {
@@ -5380,8 +5654,8 @@ export default {
         // route try its API fallback instead of failing the page request.
       }
     }
-    if (url.pathname === '/sitemap.xml' && request.method === 'GET') return buildSitemap(request, env);
-    if (url.pathname === '/robots.txt' && request.method === 'GET') return buildRobots(request, env);
+    if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) return buildSitemap(request, env);
+    if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) return buildRobots(request, env);
     // Halaman memilih bahasa: Bahasa Indonesia (bawaan) atau Inggris bila pengunjung
     // memilihnya di menu Translate. Berkas Inggris bernama sama dengan akhiran .en.html.
     // Bahasa bawaan situs: Inggris (.en.html). Berkas Indonesia dipakai hanya bila
