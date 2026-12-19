@@ -26,16 +26,32 @@
     apel.href = url;
   }
 
+  function mediaUrl(value) {
+    var s = String(value || '');
+    if (!s) return s;
+    try {
+      var u = new URL(s, location.origin);
+      if (u.pathname.startsWith('/media/') && u.hostname !== location.hostname) {
+        return location.origin + u.pathname + u.search;
+      }
+    } catch (e) {}
+    return s;
+  }
+
   // --- merek situs: logo gambar bila diisi panel, kalau tidak tulisan ---
   function pasangMerek(elemen, teks, gambar) {
     if (!elemen) return;
-    if (gambar) {
-      elemen.innerHTML = '<img src="' + esc(gambar) + '" alt="' + esc(teks) + '" referrerpolicy="no-referrer">';
+    var url = mediaUrl(gambar);
+    var kata = String(teks).trim().split(/\s+/).filter(Boolean);
+    var teksHtml = kata.length > 1
+      ? '<span>' + esc(kata.slice(0, -1).join(' ')) + '</span><b>' + esc(kata[kata.length - 1]) + '</b>'
+      : '<span>' + esc(teks) + '</span>';
+    if (url) {
+      elemen.innerHTML = '<img src="' + esc(url) + '" alt="' + esc(teks) + '" referrerpolicy="no-referrer">';
+      var img = elemen.querySelector('img');
+      if (img) img.addEventListener('error', function () { elemen.innerHTML = teksHtml; }, { once: true });
     } else {
-      var kata = String(teks).trim().split(/\s+/).filter(Boolean);
-      elemen.innerHTML = kata.length > 1
-        ? '<span>' + esc(kata.slice(0, -1).join(' ')) + '</span><b>' + esc(kata[kata.length - 1]) + '</b>'
-        : '<span>' + esc(teks) + '</span>';
+      elemen.innerHTML = teksHtml;
     }
     elemen.setAttribute('aria-label', teks + ' Home');
   }
@@ -50,7 +66,7 @@
       var nama = String(d.site_name || 'Animeku ID');
       var teks = String(d.site_logo_text || nama);
       if (merek) pasangMerek(merek, teks, String(d.site_logo_url || ''));
-      pasangIkon(String(d.site_favicon_url || '') || '/assets/images/favicon.svg');
+      pasangIkon(mediaUrl(String(d.site_favicon_url || '')) || '/assets/images/favicon.svg');
       document.title = document.title.replace(/·\s*AnimeStream\s*$/, '· ' + nama);
       if (!temaTersimpan()) {
         var modeTerang = String(d.theme_layout || '1') !== '2' && d.default_theme === 'lightmode';
