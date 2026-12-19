@@ -67,44 +67,211 @@ function lastmodIso(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 }
 
-async function buildSitemap(request, env) {
+function buildSitemapXsl(siteName = 'AnimeStream') {
+  const safeName = xmlEscape(siteName || 'AnimeStream');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<xsl:stylesheet version="2.0"
+  xmlns:html="http://www.w3.org/TR/REC-html40"
+  xmlns:sitemap="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="html" version="1.0" encoding="UTF-8" indent="yes"/>
+  <xsl:template match="/">
+    <html xmlns="http://www.w3.org/1999/xhtml" lang="id">
+      <head>
+        <title>XML Sitemap - ${safeName}</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <style type="text/css">
+          body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;color:#333;background:#fff;margin:0;padding:0;font-size:14px}
+          #content{margin:0 auto;max-width:1040px;padding:24px 20px 48px}
+          .header{background:#a4286a;color:#fff;padding:24px 28px;border-radius:6px 6px 0 0}
+          .header h1{margin:0 0 6px;font-size:24px;font-weight:700;letter-spacing:-.2px}
+          .header p{margin:0;font-size:13px;opacity:.92;line-height:1.5}
+          .header a{color:#ffd6ea;text-decoration:underline}
+          .summary{background:#f7f7f7;border:1px solid #e5e5e5;border-top:0;padding:12px 28px;font-size:13px;color:#555;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-radius:0 0 6px 6px;margin-bottom:20px}
+          .summary strong{color:#111}
+          .back-link{display:inline-block;margin-bottom:14px;color:#a4286a;font-weight:600;text-decoration:none}
+          .back-link:hover{text-decoration:underline}
+          table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e5e5;border-radius:6px;overflow:hidden}
+          th{background:#f7f7f7;color:#333;text-align:left;padding:11px 14px;font-size:12px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid #e5e5e5}
+          td{padding:10px 14px;border-bottom:1px solid #f0f0f0;font-size:13px;word-break:break-word}
+          tr:nth-child(even) td{background:#fcfcfc}
+          tr:hover td{background:#fdf2f8}
+          td a{color:#0b5cad;text-decoration:none;font-weight:500}
+          td a:hover{text-decoration:underline;color:#a4286a}
+          .num{color:#777;width:44px}
+          .date{color:#666;white-space:nowrap;width:190px}
+          .meta{color:#666;white-space:nowrap;width:95px}
+          @media(max-width:680px){.meta,.date{white-space:normal;width:auto}th,td{padding:8px 10px}}
+        </style>
+      </head>
+      <body>
+        <div id="content">
+          <div class="header">
+            <h1>XML Sitemap</h1>
+            <p>Generated for <strong>${safeName}</strong> — peta situs terstruktur untuk mesin pencari seperti Google Search Console.</p>
+          </div>
+          <xsl:choose>
+            <xsl:when test="sitemap:sitemapindex">
+              <div class="summary">
+                <span>Tipe: <strong>Sitemap Index</strong></span>
+                <span>Total Sub-Sitemap: <strong><xsl:value-of select="count(sitemap:sitemapindex/sitemap:sitemap)"/></strong></span>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th class="num">#</th>
+                    <th>Sitemap</th>
+                    <th class="date">Last Modified</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <xsl:for-each select="sitemap:sitemapindex/sitemap:sitemap">
+                    <tr>
+                      <td class="num"><xsl:value-of select="position()"/></td>
+                      <td>
+                        <xsl:variable name="loc"><xsl:value-of select="sitemap:loc"/></xsl:variable>
+                        <a href="{$loc}"><xsl:value-of select="sitemap:loc"/></a>
+                      </td>
+                      <td class="date"><xsl:value-of select="substring(sitemap:lastmod, 1, 19)"/></td>
+                    </tr>
+                  </xsl:for-each>
+                </tbody>
+              </table>
+            </xsl:when>
+            <xsl:otherwise>
+              <div class="summary">
+                <span>Tipe: <strong>URL Sitemap</strong></span>
+                <span>Total URL: <strong><xsl:value-of select="count(sitemap:urlset/sitemap:url)"/></strong></span>
+              </div>
+              <a class="back-link" href="/sitemap.xml">&#8592; Kembali ke Sitemap Index</a>
+              <table>
+                <thead>
+                  <tr>
+                    <th class="num">#</th>
+                    <th>URL</th>
+                    <th class="meta">Priority</th>
+                    <th class="meta">Change Freq.</th>
+                    <th class="date">Last Modified</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <xsl:for-each select="sitemap:urlset/sitemap:url">
+                    <tr>
+                      <td class="num"><xsl:value-of select="position()"/></td>
+                      <td>
+                        <xsl:variable name="loc"><xsl:value-of select="sitemap:loc"/></xsl:variable>
+                        <a href="{$loc}"><xsl:value-of select="sitemap:loc"/></a>
+                      </td>
+                      <td class="meta"><xsl:value-of select="sitemap:priority"/></td>
+                      <td class="meta"><xsl:value-of select="sitemap:changefreq"/></td>
+                      <td class="date"><xsl:value-of select="substring(sitemap:lastmod, 1, 19)"/></td>
+                    </tr>
+                  </xsl:for-each>
+                </tbody>
+              </table>
+            </xsl:otherwise>
+          </xsl:choose>
+        </div>
+      </body>
+    </html>
+  </xsl:template>
+</xsl:stylesheet>`;
+}
+
+function renderSitemapUrlsetXml(entries) {
+  const body = entries.map(item =>
+    `  <url><loc>${xmlEscape(item.loc)}</loc>${item.lastmod ? `<lastmod>${item.lastmod}</lastmod>` : ''}<changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority></url>`
+  ).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>`;
+}
+
+async function buildSitemap(request, env, kind = 'index') {
   const settings = await readPublicSiteSettings(env.DB, env);
   const origin = canonicalOriginFor(request, settings.site_canonical_url);
+  if (kind === 'xsl') {
+    return new Response(buildSitemapXsl(settings.site_name), {
+      headers: { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' }
+    });
+  }
   if (!settings.seo_index_enabled) {
     return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>', {
       headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300' }
     });
   }
-  const [animeRows, episodeRows, batchRows] = await Promise.all([
-    env.DB.prepare(`SELECT a.slug, MAX(COALESCE(e.updated_at, a.updated_at)) AS lastmod
+  const xmlHeaders = { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900, s-maxage=3600', 'x-content-type-options': 'nosniff' };
+
+  if (kind === 'index') {
+    const [latestAnime, latestEp, latestBatch] = await Promise.all([
+      env.DB.prepare('SELECT MAX(updated_at) AS lm FROM anime').first(),
+      env.DB.prepare('SELECT MAX(updated_at) AS lm FROM episodes').first(),
+      env.DB.prepare('SELECT MAX(updated_at) AS lm FROM batches').first()
+    ]);
+    const nowIso = new Date().toISOString();
+    const sitemaps = [
+      { loc: `${origin}/page-sitemap.xml`, lastmod: lastmodIso(latestEp?.lm || latestAnime?.lm) || nowIso },
+      { loc: `${origin}/anime-sitemap.xml`, lastmod: lastmodIso(latestAnime?.lm) || nowIso },
+      { loc: `${origin}/episode-sitemap.xml`, lastmod: lastmodIso(latestEp?.lm) || nowIso },
+      { loc: `${origin}/batch-sitemap.xml`, lastmod: lastmodIso(latestBatch?.lm) || nowIso }
+    ];
+    const body = sitemaps.map(s => `  <sitemap><loc>${xmlEscape(s.loc)}</loc><lastmod>${s.lastmod}</lastmod></sitemap>`).join('\n');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</sitemapindex>`;
+    return new Response(xml, { headers: xmlHeaders });
+  }
+
+  if (kind === 'pages') {
+    const latestEp = await env.DB.prepare('SELECT MAX(updated_at) AS lm FROM episodes').first();
+    const latestLm = lastmodIso(latestEp?.lm);
+    const pages = [
+      ['/', latestLm, '1.0', 'daily'],
+      ['/anime', latestLm, '0.9', 'daily'],
+      ['/movies', latestLm, '0.7', 'weekly'],
+      ['/batch', latestLm, '0.7', 'daily'],
+      ['/cara-jadi-member', '', '0.6', 'monthly'],
+      ['/faq', '', '0.6', 'monthly'],
+      ['/syarat-ketentuan', '', '0.5', 'yearly'],
+      ['/kebijakan-refund', '', '0.5', 'yearly'],
+      ['/kebijakan-privasi', '', '0.5', 'yearly']
+    ].map(([p, lm, priority, changefreq]) => ({ loc: `${origin}${p}`, lastmod: lm, priority, changefreq }));
+    return new Response(renderSitemapUrlsetXml(pages), { headers: xmlHeaders });
+  }
+
+  if (kind === 'anime') {
+    const rows = await env.DB.prepare(`SELECT a.slug, MAX(COALESCE(e.updated_at, a.updated_at)) AS lastmod
       FROM anime a LEFT JOIN episodes e ON e.anime_slug = a.slug
-      GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY lastmod DESC LIMIT 12000`).all(),
-    env.DB.prepare('SELECT r2_id, anime_slug, season_label, episode_number, episode_label, title, updated_at FROM episodes ORDER BY updated_at DESC LIMIT 30000').all(),
-    env.DB.prepare('SELECT r2_id, updated_at FROM batches ORDER BY updated_at DESC LIMIT 7000').all()
-  ]);
-  const entries = new Map();
-  const add = (path, lastmod, priority, changefreq) => {
-    const loc = `${origin}${path}`;
-    if (!entries.has(loc)) entries.set(loc, { loc, lastmod: lastmodIso(lastmod), priority, changefreq });
-  };
-  add('/', '', '1.0', 'daily');
-  add('/anime', '', '0.9', 'daily');
-  add('/movies', '', '0.7', 'weekly');
-  add('/batch', '', '0.7', 'daily');
-  // Halaman informasi & dokumen legal ikut diindeks; halaman pribadi (/member, /bookmark,
-  // /user/*) sengaja tidak, dan panel /admin dilarang lewat robots.txt.
-  add('/cara-jadi-member', '', '0.6', 'monthly');
-  add('/faq', '', '0.6', 'monthly');
-  add('/syarat-ketentuan', '', '0.5', 'yearly');
-  add('/kebijakan-refund', '', '0.5', 'yearly');
-  add('/kebijakan-privasi', '', '0.5', 'yearly');
-  for (const row of (animeRows.results || [])) add(`/anime/${encodeURIComponent(row.slug)}`, row.lastmod, '0.8', 'weekly');
-  for (const row of (episodeRows.results || [])) add(`/episode/${encodeURIComponent(episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title))}`, row.updated_at, '0.6', 'monthly');
-  for (const row of (batchRows.results || [])) add(`/batch/${encodeURIComponent(row.r2_id)}`, row.updated_at, '0.6', 'monthly');
-  const body = [...entries.values()].map(item => `  <url><loc>${xmlEscape(item.loc)}</loc>${item.lastmod ? `<lastmod>${item.lastmod}</lastmod>` : ''}<changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority></url>`).join('\n');
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>`, {
-    headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900, s-maxage=3600', 'x-content-type-options': 'nosniff' }
-  });
+      GROUP BY a.slug HAVING COUNT(e.r2_id) > 0 ORDER BY lastmod DESC LIMIT 12000`).all();
+    const entries = (rows.results || []).map(row => ({
+      loc: `${origin}/anime/${encodeURIComponent(row.slug)}`,
+      lastmod: lastmodIso(row.lastmod),
+      priority: '0.8',
+      changefreq: 'weekly'
+    }));
+    return new Response(renderSitemapUrlsetXml(entries), { headers: xmlHeaders });
+  }
+
+  if (kind === 'episodes') {
+    const rows = await env.DB.prepare('SELECT r2_id, anime_slug, season_label, episode_number, episode_label, title, updated_at FROM episodes ORDER BY updated_at DESC LIMIT 30000').all();
+    const entries = (rows.results || []).map(row => ({
+      loc: `${origin}/episode/${encodeURIComponent(episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title))}`,
+      lastmod: lastmodIso(row.updated_at),
+      priority: '0.6',
+      changefreq: 'monthly'
+    }));
+    return new Response(renderSitemapUrlsetXml(entries), { headers: xmlHeaders });
+  }
+
+  if (kind === 'batches') {
+    const rows = await env.DB.prepare('SELECT r2_id, updated_at FROM batches ORDER BY updated_at DESC LIMIT 7000').all();
+    const entries = (rows.results || []).map(row => ({
+      loc: `${origin}/batch/${encodeURIComponent(row.r2_id)}`,
+      lastmod: lastmodIso(row.updated_at),
+      priority: '0.6',
+      changefreq: 'monthly'
+    }));
+    return new Response(renderSitemapUrlsetXml(entries), { headers: xmlHeaders });
+  }
+
+  return new Response('Not found', { status: 404 });
 }
 
 async function buildRobots(request, env) {
@@ -143,15 +310,30 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
   const defaultImage = canonicalMediaUrl(settings.site_logo_url || settings.site_favicon_url || '', origin);
   const allowIndex = settings.seo_index_enabled;
 
+  let siteSearchDesc = truncateSeoText(defaultDesc, 160);
+  if (path === '/' || path === '/anime' || path === '/movies' || path === '/batch') {
+    try {
+      const rnd = await env.DB.prepare(`SELECT title, synopsis_id, synopsis FROM anime
+        WHERE COALESCE(NULLIF(TRIM(synopsis_id), ''), NULLIF(TRIM(synopsis), '')) IS NOT NULL
+        ORDER BY RANDOM() LIMIT 1`).first();
+      if (rnd) {
+        const syn = String(rnd.synopsis_id || rnd.synopsis || '').trim();
+        if (syn) {
+          siteSearchDesc = truncateSeoText(`${defaultDesc} — ${rnd.title}: ${syn}`, 160);
+        }
+      }
+    } catch {}
+  }
+
   const baseResult = {
     status: 200,
     canonicalPath: path,
     title: `${siteName} - Anime Streaming`,
-    description: truncateSeoText(defaultDesc, 160),
+    description: siteSearchDesc,
     ogType: 'website',
     image: defaultImage,
     robots: allowIndex ? 'index,follow,max-image-preview:large' : 'noindex,nofollow',
-    jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName, description: defaultDesc, url: origin }],
+    jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName, description: siteSearchDesc, url: origin }],
     ssrHtml: ''
   };
 
@@ -181,7 +363,7 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
       return {
         ...baseResult,
         title: `${siteName} - ${truncateSeoText(defaultDesc, 70)}`,
-        ssrHtml: `<article class="seo-ssr"><h1>${escHtml(siteName)}</h1><p>${escHtml(defaultDesc)}</p><h2>Rilis Episode Terbaru</h2><ul>${epLinks}</ul><h2>Daftar Anime</h2><ul>${animeLinks}</ul></article>`
+        ssrHtml: `<article class="seo-ssr"><h1>${escHtml(siteName)}</h1><p>${escHtml(siteSearchDesc)}</p><h2>Rilis Episode Terbaru</h2><ul>${epLinks}</ul><h2>Daftar Anime</h2><ul>${animeLinks}</ul></article>`
       };
     } catch {
       return baseResult;
@@ -200,7 +382,7 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
       return {
         ...baseResult,
         title: heading,
-        description: truncateSeoText(`${heading}. ${defaultDesc}`, 160),
+        description: siteSearchDesc,
         ssrHtml: `<article class="seo-ssr"><h1>${escHtml(heading)}</h1><p>${escHtml(defaultDesc)}</p><ul>${itemsHtml}</ul></article>`
       };
     } catch {
@@ -416,7 +598,7 @@ async function injectPublicSeo(response, request, env) {
   headers.delete('content-length');
   headers.delete('content-encoding');
   headers.delete('etag');
-  headers.set('cache-control', seo.status === 404 ? 'no-store' : 'public, max-age=60, s-maxage=300');
+  headers.set('cache-control', (seo.status === 404 || seo.canonicalPath === '/') ? 'no-store' : 'public, max-age=60, s-maxage=300');
   return new Response(html, { status: seo.status, headers });
 }
 
@@ -5654,8 +5836,20 @@ export default {
         // route try its API fallback instead of failing the page request.
       }
     }
-    if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) return buildSitemap(request, env);
-    if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) return buildRobots(request, env);
+    if ((request.method === 'GET' || request.method === 'HEAD')) {
+      const sitemapRoutes = {
+        '/sitemap.xml': 'index',
+        '/sitemap_index.xml': 'index',
+        '/page-sitemap.xml': 'pages',
+        '/anime-sitemap.xml': 'anime',
+        '/episode-sitemap.xml': 'episodes',
+        '/batch-sitemap.xml': 'batches',
+        '/sitemap.xsl': 'xsl'
+      };
+      const smKind = sitemapRoutes[url.pathname];
+      if (smKind) return buildSitemap(request, env, smKind);
+      if (url.pathname === '/robots.txt') return buildRobots(request, env);
+    }
     // Halaman memilih bahasa: Bahasa Indonesia (bawaan) atau Inggris bila pengunjung
     // memilihnya di menu Translate. Berkas Inggris bernama sama dengan akhiran .en.html.
     // Bahasa bawaan situs: Inggris (.en.html). Berkas Indonesia dipakai hanya bila
