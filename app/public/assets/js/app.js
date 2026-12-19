@@ -1080,7 +1080,7 @@
     const sources = Array.isArray(ep?.stream_sources) ? ep.stream_sources.filter(s => s && s.url && s.value) : [];
     if (!sources.length) return '';
     const sorted = [...sources].sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
-    const autoPick = sorted.find(s => String(s.value) === '720') || sorted[0];
+    const autoPick = sorted[0];
     const posterUrl = urlSafe(mediaUrl(ep.anime_poster_url || ep.poster_url || '')) || '';
     const isId = bahasaAktif() === 'id';
     const btnText = isId ? `Kualitas (Auto · ${autoPick.label}) ▾` : `Quality (Auto · ${autoPick.label}) ▾`;
@@ -1119,16 +1119,18 @@
     if (!shell || !video || !sources.length) return;
 
     const sorted = [...sources].sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
-    const autoPick = sorted.find(s => String(s.value) === '720') || sorted[0];
+    const autoPick = sorted[0];
     const isId = bahasaAktif() === 'id';
     const toastEl = document.getElementById('as-player-toast');
     let toastTimer = null;
-    const showPlayerToast = msg => {
+    const showPlayerToast = (msg, durationMs = 1500) => {
       if (!toastEl) return;
       toastEl.textContent = msg;
       toastEl.hidden = false;
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1300);
+      if (durationMs > 0) {
+        toastTimer = setTimeout(() => { toastEl.hidden = true; }, durationMs);
+      }
     };
 
     const VOL_KEY = 'animestream_player_volume';
@@ -1140,12 +1142,60 @@
     } catch (e) { /* abaikan */ }
 
     let currentSource = autoPick;
+    let autoMode = true;
+    let isSwitchingQuality = false;
+    let autoLocked = false;
+    let autoElapsedMs = 0;
+    let autoLastTickAt = 0;
+    let stallStartAt = 0;
+    let lowBufferStartAt = 0;
+    let ignoreBufferUntil = 0;
     let fallbackDone = false;
 
-    const applyVideoSrc = (srcObj, seekTo = 0, autoPlay = false) => {
+    const AUTO_WINDOW_MS = 60 * 1000;
+    const BUFFER_CONFIRM_MS = 1800;
+    const LOW_BUFFER_SECONDS = 3.5;
+    const LOW_BUFFER_CONFIRM_MS = 5500;
+
+    const resetAutoObservation = () => {
+      autoLocked = false;
+      autoElapsedMs = 0;
+      autoLastTickAt = 0;
+      stallStartAt = 0;
+      lowBufferStartAt = 0;
+    };
+
+    const getBufferedAhead = () => {
+      if (!video || !video.buffered || !Number.isFinite(video.currentTime)) return 0;
+      for (let i = 0; i < video.buffered.length; i++) {
+        const s = video.buffered.start(i);
+        const e = video.buffered.end(i);
+        if (video.currentTime >= s - 0.35 && video.currentTime <= e + 0.25) {
+          return Math.max(0, e - video.currentTime);
+        }
+      }
+      return 0;
+    };
+
+    const applyVideoSrc = (srcObj, seekTo = 0, autoPlay = false, announceText = '') => {
       currentSource = srcObj;
+      isSwitchingQuality = Boolean(announceText);
+      if (announceText) showPlayerToast(announceText, 12000);
+      ignoreBufferUntil = Date.now() + 2800;
+      stallStartAt = 0;
+      lowBufferStartAt = 0;
+      autoLastTickAt = 0;
+
+      const finishSwitch = () => {
+        if (!isSwitchingQuality) return;
+        isSwitchingQuality = false;
+        showPlayerToast(isId ? `Kualitas aktif: ${srcObj.label}` : `Quality active: ${srcObj.label}`, 1500);
+      };
+
       video.src = srcObj.url;
       video.load();
+      video.addEventListener('canplay', finishSwitch, { once: true });
+      video.addEventListener('playing', finishSwitch, { once: true });
       if (seekTo > 0 || autoPlay) {
         const onMeta = () => {
           if (seekTo > 0 && Number.isFinite(video.duration)) {
@@ -1228,6 +1278,100 @@
     const qWrap = document.getElementById('as-quality-wrap');
     const qBtn = document.getElementById('as-quality-btn');
     const qMenu = document.getElementById('as-quality-menu');
+    const syncQualityButtonLabel = () => {
+      if (!qBtn) return;
+      qBtn.textContent = autoMode
+        ? (isId ? `Kualitas (Auto · ${currentSource.label}) ▾` : `Quality (Auto · ${currentSource.label}) ▾`)
+        : (isId ? `Kualitas (${currentSource.label}) ▾` : `Quality (${currentSource.label}) ▾`);
+    };
+
+    const stepDownAutoQuality = () => {
+      if (!autoMode || autoLocked || isSwitchingQuality) return false;
+      const curIdx = sorted.findIndex(s => String(s.value) === String(currentSource.value));
+      if (curIdx < 0 || curIdx >= sorted.length - 1) {
+        autoLocked = true;
+        stallStartAt = 0;
+        lowBufferStartAt = 0;
+        return false;
+      }
+      const nextSource = sorted[curIdx + 1];
+      const wasPlaying = !video.paused && !video.ended;
+      const tNow = video.currentTime || 0;
+      resetAutoObservation();
+      applyVideoSrc(
+        nextSource,
+        tNow,
+        wasPlaying,
+        isId
+          ? `Buffering terdeteksi, menurunkan kualitas ke ${nextSource.label}...`
+          : `Buffering detected, lowering quality to ${nextSource.label}...`
+      );
+      syncQualityButtonLabel();
+      return true;
+    };
+
+    const markBuffer = () => {
+      if (!autoMode || autoLocked || isSwitchingQuality || video.paused || video.ended || video.seeking) return;
+      if (Date.now() < ignoreBufferUntil) return;
+      if (!stallStartAt) stallStartAt = Date.now();
+    };
+    video.addEventListener('waiting', markBuffer);
+    video.addEventListener('stalled', markBuffer);
+    video.addEventListener('seeking', () => { stallStartAt = 0; lowBufferStartAt = 0; autoLastTickAt = 0; });
+    video.addEventListener('pause', () => { if (!isSwitchingQuality) { stallStartAt = 0; lowBufferStartAt = 0; autoLastTickAt = 0; } });
+    video.addEventListener('playing', () => {
+      if (stallStartAt && !isSwitchingQuality && (Date.now() - stallStartAt) >= BUFFER_CONFIRM_MS) {
+        stepDownAutoQuality();
+      } else {
+        stallStartAt = 0;
+        lowBufferStartAt = 0;
+      }
+    });
+
+    const autoWatchInterval = setInterval(() => {
+      if (!document.body.contains(video)) { clearInterval(autoWatchInterval); return; }
+      if (!autoMode || autoLocked || isSwitchingQuality || video.paused || video.ended || video.seeking) {
+        autoLastTickAt = 0;
+        return;
+      }
+      const now = Date.now();
+      if (now < ignoreBufferUntil) {
+        autoLastTickAt = now;
+        return;
+      }
+      if (stallStartAt && (now - stallStartAt) >= BUFFER_CONFIRM_MS) {
+        stepDownAutoQuality();
+        return;
+      }
+      if (video.readyState < 3) {
+        if (!stallStartAt) stallStartAt = now;
+        if ((now - stallStartAt) >= BUFFER_CONFIRM_MS) stepDownAutoQuality();
+        autoLastTickAt = 0;
+        return;
+      }
+      if (video.currentTime > 6) {
+        const ahead = getBufferedAhead();
+        if (ahead < LOW_BUFFER_SECONDS) {
+          if (!lowBufferStartAt) lowBufferStartAt = now;
+          if ((now - lowBufferStartAt) >= LOW_BUFFER_CONFIRM_MS) {
+            stepDownAutoQuality();
+            return;
+          }
+          autoLastTickAt = 0;
+          return;
+        }
+      }
+      lowBufferStartAt = 0;
+      if (autoLastTickAt > 0) {
+        autoElapsedMs += Math.min(2000, Math.max(0, now - autoLastTickAt));
+      }
+      autoLastTickAt = now;
+      if (autoElapsedMs >= AUTO_WINDOW_MS) {
+        autoLocked = true;
+        autoLastTickAt = 0;
+      }
+    }, 1000);
+
     if (qWrap && qBtn && qMenu) {
       qBtn.addEventListener('click', ev => {
         ev.stopPropagation();
@@ -1243,16 +1387,20 @@
         item.classList.add('active');
         qMenu.hidden = true;
         qBtn.setAttribute('aria-expanded', 'false');
-        const target = val === 'auto' ? autoPick : (sorted.find(s => String(s.value) === String(val)) || autoPick);
-        qBtn.textContent = val === 'auto'
-          ? (isId ? `Kualitas (Auto · ${target.label}) ▾` : `Quality (Auto · ${target.label}) ▾`)
-          : (isId ? `Kualitas (${target.label}) ▾` : `Quality (${target.label}) ▾`);
+        autoMode = val === 'auto';
+        const target = autoMode ? autoPick : (sorted.find(s => String(s.value) === String(val)) || autoPick);
+        resetAutoObservation();
         if (target.url !== currentSource.url) {
           const wasPlaying = !video.paused;
           const tNow = video.currentTime || 0;
-          applyVideoSrc(target, tNow, wasPlaying);
-          showPlayerToast(val === 'auto' ? `Auto (${target.label})` : target.label);
+          const msg = autoMode
+            ? (isId ? `Sedang mengganti kualitas ke Auto (${target.label})...` : `Switching quality to Auto (${target.label})...`)
+            : (isId ? `Sedang mengganti kualitas ke ${target.label}...` : `Switching quality to ${target.label}...`);
+          applyVideoSrc(target, tNow, wasPlaying, msg);
+        } else {
+          showPlayerToast(autoMode ? `Auto (${target.label})` : target.label, 1400);
         }
+        syncQualityButtonLabel();
       });
       document.addEventListener('click', ev => {
         if (!qWrap.contains(ev.target)) {
