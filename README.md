@@ -12,7 +12,7 @@ Website streaming & katalog anime otomatis berbasis **Cloudflare Workers**, **Cl
   - Bahasa bawaan situs publik dan sinopsis adalah **Bahasa Inggris**, dengan menu **Translate** bagi pengunjung yang ingin beralih ke **Bahasa Indonesia**.
   - Seluruh terjemahan tersimpan di database **Cloudflare D1** (`anime.synopsis` EN, `anime.synopsis_id` ID, dan tabel `site_translations` untuk teks antarmuka website).
   - **Dashboard Admin (`/admin`)** selalu menggunakan **Bahasa Indonesia**.
-  - Worker tidak menggunakan binding Cloudflare Workers AI maupun Google Translate API; terjemahan dikelola secara eksternal dan disimpan langsung ke D1.
+  - Terjemahan sinopsis anime baru dilakukan otomatis oleh **Cloudflare Workers AI** (`[ai] binding = "AI"`, tanpa Google Translate) dan disimpan permanen di D1 agar anime lama tidak diterjemahkan ulang; jika Cloudflare AI gagal (`ai_failed`), fallback otomatis menanganinya.
 - **Media Library (R2):** Poster series dan ikon situs disalin otomatis ke bucket R2 agar tidak bergantung pada tautan gambar eksternal.
 - **Akun Pengguna & Membership Bebas Iklan:** Mendukung pendaftaran/login akun, verifikasi email OTP, login Google, penukaran kode akses membership, manajemen iklan (Ads Management), serta halaman informasi & legal (`/cara-jadi-member`, `/faq`, `/syarat-ketentuan`, `/kebijakan-refund`, `/kebijakan-privasi`).
 - **SEO SSR & Sitemap XML:** Rendering metadata SEO & JSON-LD per halaman (`/anime/*`, `/episode/*`, `/batch/*`), status 404 asli, `robots.txt`, serta sitemap XML bertingkat (`/sitemap.xml`).

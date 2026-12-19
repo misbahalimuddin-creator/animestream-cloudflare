@@ -1079,21 +1079,150 @@ function looksIndonesianSynopsis(value) {
   return (idMatches >= 3 || (words.length >= 8 && idMatches >= 2)) && idMatches > enMatches;
 }
 
-// Terjemahan AI di Worker sudah dihapus; terjemahan sinopsis (EN <-> ID)
-// ditangani secara eksternal oleh Antigravity. Worker menyimpan sinopsis bawaan
-// (bahasa Inggris dari sumber metadata) apa adanya tanpa memanggil AI.
-function prepareDefaultSynopsis(value) {
+function validasiHasilTerjemahan(original, translated, target = 'en') {
+  const src = cleanDescription(original, 6000);
+  let out = cleanDescription(translated, 6000);
+  if ((out.startsWith('"') && out.endsWith('"') && !src.startsWith('"')) || (out.startsWith('“') && out.endsWith('”') && !src.startsWith('“'))) {
+    out = out.slice(1, -1).trim();
+  }
+  if (!out) return { ok: false, reason: 'Hasil terjemahan kosong.' };
+  const minRatio = target === 'id' ? 0.6 : 0.55;
+  if (src.length >= 120 && out.length < Math.floor(src.length * minRatio)) {
+    return { ok: false, reason: `Hasil terjemahan terlalu pendek (${out.length}/${src.length} karakter), kemungkinan terpotong.` };
+  }
+  if (target === 'id' && out.length >= 40 && !looksIndonesianSynopsis(out)) {
+    return { ok: false, reason: 'Hasil terjemahan ke Bahasa Indonesia masih belum berbahasa Indonesia.' };
+  }
+  if (target === 'en' && out.length >= 40 && looksIndonesianSynopsis(out)) {
+    return { ok: false, reason: 'Hasil terjemahan ke Bahasa Inggris masih berbahasa Indonesia.' };
+  }
+  return { ok: true, text: out };
+}
+
+// Penerjemah otomatis di Worker: HANYA memakai Cloudflare Workers AI (tanpa Google Translate).
+// Jika Cloudflare AI gagal atau hasil tidak lolos validasi, status ditandai 'ai_failed'
+// agar fallback eksternal (Antigravity) otomatis mengambil alih.
+async function translateWithCloudflareAI(env, original, target = 'en') {
+  if (!env.AI || typeof env.AI.run !== 'function') {
+    throw new Error('Cloudflare Workers AI belum tersedia. Periksa binding [ai] binding = "AI".');
+  }
+  const namaTarget = target === 'id' ? 'Bahasa Indonesia' : 'Bahasa Inggris';
+  const messages = [
+    {
+      role: 'system',
+      content: `Kamu adalah penerjemah profesional sinopsis anime. Terjemahkan seluruh teks sumber secara lengkap ke ${namaTarget} yang alami, jelas, dan setia pada makna asli. Jangan meringkas, memotong, menambah informasi, atau membuat fakta baru. Pertahankan nama karakter, judul anime, nama tempat, organisasi, istilah khusus, dan keterangan sumber di akhir teks. Jika teks sudah berbahasa ${namaTarget}, kembalikan tanpa perubahan. Keluarkan hanya hasil terjemahan utuh tanpa pengantar, catatan tambahan, atau tanda kutip pembungkus.`
+    },
+    {
+      role: 'user',
+      content: `Terjemahkan sinopsis berikut secara utuh ke ${namaTarget}. Jangan memotong kalimat.\n\n${original.slice(0, 5000)}`
+    }
+  ];
+  const kandidatModel = [
+    { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', params: { messages, max_tokens: 2048, temperature: 0.1, top_p: 0.85 } },
+    { id: '@cf/zai-org/glm-4.7-flash', params: { messages, max_completion_tokens: 4096, temperature: 0.1, top_p: 0.85 } }
+  ];
+  const errors = [];
+  for (const model of kandidatModel) {
+    try {
+      const result = await env.AI.run(model.id, model.params);
+      const finishReason = String(result?.choices?.[0]?.finish_reason || '').toLowerCase();
+      if (finishReason === 'length') {
+        throw new Error(`Terjemahan terpotong batas token (${model.id}).`);
+      }
+      const generated = result?.choices?.[0]?.message?.content || result?.response || result?.translated_text || '';
+      const cek = validasiHasilTerjemahan(original, generated, target);
+      if (!cek.ok) throw new Error(`${model.id}: ${cek.reason}`);
+      return {
+        text: cek.text,
+        sourceLanguage: detectSynopsisSourceLanguage(original),
+        provider: 'cloudflare_ai'
+      };
+    } catch (error) {
+      errors.push(`${model.id}: ${text(error?.message || 'Gagal.', 120)}`);
+    }
+  }
+  throw new Error(text(errors.join(' | ') || 'Cloudflare Workers AI gagal menerjemahkan.', 240));
+}
+
+async function terjemahkanSinopsisCloudflare(env, value, arah = 'en') {
+  const original = cleanDescription(value, 6000);
+  if (!original) return { text: '', status: 'empty', provider: '' };
+  const sudahBenar = arah === 'id'
+    ? looksIndonesianSynopsis(original)
+    : (detectSynopsisSourceLanguage(original) === 'en' && !looksIndonesianSynopsis(original));
+  if (sudahBenar) return { text: original, status: arah === 'id' ? 'already_id' : 'already_en', provider: 'none' };
+  try {
+    const hasil = await translateWithCloudflareAI(env, original, arah);
+    return { text: hasil.text, status: 'translated', provider: 'cloudflare_ai' };
+  } catch (error) {
+    return { text: '', status: 'ai_failed', provider: 'cloudflare_ai', error: text(error?.message || 'Cloudflare AI gagal.', 240) };
+  }
+}
+
+// Sinopsis bawaan selalu Bahasa Inggris. Jika sumber metadata bukan Inggris,
+// coba terjemahkan ke Inggris lewat Cloudflare Workers AI; bila gagal, tandai 'ai_failed'
+// agar fallback Antigravity yang menanganinya.
+async function prepareDefaultSynopsis(env, value) {
   const original = cleanDescription(value, 6000);
   if (!original) return { text: '', original: '', status: 'empty', sourceLanguage: '', provider: '' };
   const lang = detectSynopsisSourceLanguage(original);
   const isEnglish = lang === 'en' && !looksIndonesianSynopsis(original);
-  return {
-    text: original,
-    original,
-    status: isEnglish ? 'already_en' : 'pending',
-    sourceLanguage: isEnglish ? 'en' : lang,
-    provider: 'external'
-  };
+  if (isEnglish) {
+    return { text: original, original, status: 'already_en', sourceLanguage: 'en', provider: 'none' };
+  }
+  const hasil = await terjemahkanSinopsisCloudflare(env, original, 'en');
+  if (hasil.text) {
+    return { text: hasil.text, original, status: hasil.status, sourceLanguage: lang, provider: hasil.provider };
+  }
+  return { text: original, original, status: 'ai_failed', sourceLanguage: lang, provider: 'cloudflare_ai' };
+}
+
+// Isi terjemahan sinopsis HANYA untuk anime baru yang salah satu bahasanya masih kosong.
+// Anime yang sudah punya synopsis & synopsis_id tidak pernah diterjemahkan ulang.
+// Jika Cloudflare AI gagal, ditandai 'ai_failed' agar tidak mengulang terus-menerus dan
+// segera diambil alih oleh fallback otomatis Antigravity.
+async function lengkapiSinopsisCloudflareAI(env, batas = 3) {
+  const kuota = Math.min(6, Math.max(1, batas));
+  let diperiksa = 0, terisi = 0, gagal = 0;
+
+  const barisId = await env.DB.prepare(`SELECT slug, synopsis FROM anime
+    WHERE synopsis != '' AND synopsis_id = '' AND COALESCE(synopsis_translation_status, '') != 'ai_failed'
+    ORDER BY updated_at ASC LIMIT ?`).bind(kuota).all();
+  for (const row of barisId.results || []) {
+    diperiksa++;
+    const hasil = await terjemahkanSinopsisCloudflare(env, row.synopsis, 'id');
+    if (hasil.text) {
+      await env.DB.prepare(`UPDATE anime SET synopsis_id = ?, synopsis_translation_status = ?, synopsis_translation_provider = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
+        .bind(hasil.text, hasil.status, hasil.provider || 'cloudflare_ai', row.slug).run();
+      terisi++;
+    } else {
+      await env.DB.prepare(`UPDATE anime SET synopsis_translation_status = 'ai_failed', synopsis_translation_provider = 'cloudflare_ai', updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
+        .bind(row.slug).run();
+      gagal++;
+    }
+  }
+
+  const sisaKuota = kuota - diperiksa;
+  if (sisaKuota > 0) {
+    const barisEn = await env.DB.prepare(`SELECT slug, synopsis_id FROM anime
+      WHERE synopsis = '' AND synopsis_id != '' AND COALESCE(synopsis_translation_status, '') != 'ai_failed'
+      ORDER BY updated_at ASC LIMIT ?`).bind(sisaKuota).all();
+    for (const row of barisEn.results || []) {
+      diperiksa++;
+      const hasil = await terjemahkanSinopsisCloudflare(env, row.synopsis_id, 'en');
+      if (hasil.text) {
+        await env.DB.prepare(`UPDATE anime SET synopsis = ?, synopsis_translation_status = ?, synopsis_translation_language = 'en', synopsis_translation_provider = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
+          .bind(hasil.text, hasil.status, hasil.provider || 'cloudflare_ai', row.slug).run();
+        terisi++;
+      } else {
+        await env.DB.prepare(`UPDATE anime SET synopsis_translation_status = 'ai_failed', synopsis_translation_provider = 'cloudflare_ai', updated_at = CURRENT_TIMESTAMP WHERE slug = ?`)
+          .bind(row.slug).run();
+        gagal++;
+      }
+    }
+  }
+
+  return { diperiksa, terisi, gagal };
 }
 
 function aniListTrailerUrl(trailer) {
@@ -1703,7 +1832,7 @@ async function enrichPendingMetadata(env, maxItems = 10, priority = '', onlySlug
     if (metadata) {
       const status = metadata.poster ? 'done' : 'partial';
       const metadataError = metadata.poster ? '' : (detail.errors.join(' | ') || 'Metadata ditemukan, tetapi sumber tidak mengembalikan URL poster.');
-      const synopsisTranslation = prepareDefaultSynopsis(metadata.synopsis || '');
+      const synopsisTranslation = await prepareDefaultSynopsis(env, metadata.synopsis || '');
       await env.DB.prepare(`UPDATE anime SET synopsis = CASE WHEN ? != '' THEN ? ELSE synopsis END,
         synopsis_original = CASE WHEN ? != '' THEN ? ELSE synopsis_original END,
         synopsis_translation_status = CASE WHEN ? != '' THEN ? ELSE synopsis_translation_status END,
@@ -1993,6 +2122,9 @@ async function cleanupBackgroundHistory(env) {
 }
 
 async function processBackgroundSyncQueue(env, scheduledTime = Date.now()) {
+  // Terjemahkan sinopsis anime baru secara otomatis memakai Cloudflare Workers AI.
+  // Jika gagal, ditandai 'ai_failed' agar fallback Antigravity yang menanganinya.
+  try { await lengkapiSinopsisCloudflareAI(env, 3); } catch { /* jangan ganggu sinkronisasi */ }
   // Keep the event table bounded. Delete at most 1,000 old entries per Cron run.
   await env.DB.prepare(`DELETE FROM sync_job_events WHERE id IN (
     SELECT id FROM sync_job_events WHERE created_at < datetime('now', '-60 days') ORDER BY id LIMIT 1000
@@ -2059,6 +2191,8 @@ function mapAnime(row) {
     media_type: row.media_type,
     synopsis: row.synopsis || '',
     synopsis_id: row.synopsis_id || '',
+    synopsis_translation_status: row.synopsis_translation_status || '',
+    synopsis_translation_provider: row.synopsis_translation_provider || '',
     poster_url: row.poster_url || '',
     cover_url: row.cover_url || '',
     score: row.score === null ? null : Number(row.score),
@@ -4333,7 +4467,7 @@ async function handleApi(request, env, ctx) {
     const coverUrl = safeHttpsUrl(body.cover_url);
     const trailerUrl = safeHttpsUrl(body.trailer_url);
     const submittedSynopsis = cleanDescription(body.synopsis, 6000);
-    const synopsisTranslation = prepareDefaultSynopsis(submittedSynopsis);
+    const synopsisTranslation = await prepareDefaultSynopsis(env, submittedSynopsis);
     const synopsis = synopsisTranslation.text;
     const score = body.score === '' || body.score === null || body.score === undefined ? null : Math.min(10, Math.max(0, Number(body.score)));
     const year = body.year === '' || body.year === null || body.year === undefined ? null : Math.min(2100, Math.max(1900, Number(body.year)));
