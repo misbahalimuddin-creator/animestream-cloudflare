@@ -332,20 +332,7 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
   const defaultImage = canonicalMediaUrl(settings.site_logo_url || settings.site_favicon_url || '', origin);
   const allowIndex = settings.seo_index_enabled;
 
-  let siteSearchDesc = truncateSeoText(defaultDesc, 160);
-  if (path === '/' || path === '/anime' || path === '/movies' || path === '/batch') {
-    try {
-      const rnd = await env.DB.prepare(`SELECT title, synopsis, synopsis_id FROM anime
-        WHERE COALESCE(NULLIF(TRIM(synopsis), ''), NULLIF(TRIM(synopsis_id), '')) IS NOT NULL
-        ORDER BY RANDOM() LIMIT 1`).first();
-      if (rnd) {
-        const syn = String(rnd.synopsis || rnd.synopsis_id || '').trim();
-        if (syn) {
-          siteSearchDesc = truncateSeoText(`${defaultDesc} — ${rnd.title}: ${syn}`, 160);
-        }
-      }
-    } catch {}
-  }
+  const siteSearchDesc = truncateSeoText(defaultDesc, 160);
 
   const baseResult = {
     status: 200,
@@ -500,7 +487,7 @@ async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
     const fullTitle = `${found.anime_title} ${seasonPart}${epLabel}`.trim();
     const syn = String(found.synopsis || found.synopsis_id || '').trim();
     const desc = truncateSeoText(`Watch ${fullTitle} online at ${siteName}. ${syn}`, 160);
-    const poster = canonicalMediaUrl(found.anime_poster_url || found.poster_url || found.anime_cover_url || '', origin) || defaultImage;
+    const poster = canonicalMediaUrl(found.anime_cover_url || found.anime_poster_url || found.poster_url || '', origin) || defaultImage;
     const canonical = `${origin}/episode/${encodeURIComponent(epSlug)}`;
     const epSchema = {
       '@context': 'https://schema.org',
@@ -611,7 +598,7 @@ async function injectPublicSeo(response, request, env) {
   html = html.replace(/<\/head>/i, `  ${tags}\n</head>`);
   if (seo.ssrHtml) {
     html = html.replace(
-      /<div class="loading-panel"><span class="spinner"><\/span>\s*Memuat AnimeStream\.\.\.<\/div>/i,
+      /<div class="loading-panel"><span class="spinner"><\/span>\s*(?:Memuat|Loading)\s+AnimeStream\.\.\.<\/div>/i,
       seo.ssrHtml
     );
   }
