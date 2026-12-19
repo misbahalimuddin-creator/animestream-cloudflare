@@ -8,14 +8,14 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
 
-// Public catalogue responses can be cached briefly by the browser. Admin and
-// mutation endpoints continue using json() with no-store headers.
-function publicJson(data, status = 200, maxAge = 60) {
+// Endpoint katalog & konfigurasi publik tidak di-cache agar perubahan pengaturan
+// di panel admin (urutan anime/episode, tampilan, iklan, Trakteer, dsb.) langsung sinkron.
+function publicJson(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'cache-control': `public, max-age=${maxAge}, stale-while-revalidate=120`,
+      'cache-control': 'no-store, no-cache, must-revalidate, max-age=0',
       'x-content-type-options': 'nosniff'
     }
   });
