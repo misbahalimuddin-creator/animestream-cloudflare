@@ -68,7 +68,7 @@ Pengaturan Workers Builds yang tetap digunakan:
 
 | Pengaturan | Nilai |
 |---|---|
-| Repository | `misbahalimuddin-creator/animestream-cloudflare` |
+| Repository | `nama anda-creator/animestream-cloudflare` |
 | Production branch | `main` |
 | Root directory | `app` |
 | Build command | `npm install` |
