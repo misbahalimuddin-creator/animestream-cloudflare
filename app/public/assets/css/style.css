@@ -153,27 +153,29 @@ body.dark{--page:#15151d;--panel:#20212a;--panel-soft:#292b36;--text:#e9ebf0;--m
 .ad-floating-content{position:relative;z-index:1;max-width:100%;max-height:70vh;overflow:auto}
 .ad-floating .ad-close{position:absolute!important;display:flex!important;align-items:center!important;justify-content:center!important;top:5px!important;right:5px!important;z-index:2147483647!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;margin:0!important;border:2px solid #fff!important;border-radius:50%!important;background:#151515!important;color:#fff!important;font:700 26px/1 Arial,sans-serif!important;text-align:center!important;text-decoration:none!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;pointer-events:auto!important;box-shadow:0 2px 8px #000b!important}
 .ad-floating .ad-close:hover,.ad-floating .ad-close:focus-visible{background:#d62828!important;outline:2px solid #fff!important;outline-offset:1px!important}
-.ad-floating .ad-slot-inner{max-width:100%;overflow:auto}
+.ad-floating .ad-slot-inner{width:100%;max-width:100%;overflow:auto}
 .ad-floating img,.ad-floating video,.ad-floating iframe{max-width:100%}
 /* Gambar iklan menyesuaikan lebar perangkat tanpa mengubah rasionya. */
 .ad-item{max-width:100%;vertical-align:top}
 .ad-item[data-ad-layout="dual"]{display:inline-block;width:calc(50% - 12px);margin:6px 5px}
 .ad-item[data-ad-layout="grid"]{display:inline-block;width:calc(33.333% - 12px);margin:6px 5px}
 .ad-item img,.ad-item video,.ad-floating img,.ad-floating video,.ad-player-overlay img,.ad-player-overlay video{max-width:100%;height:auto}
+.ad-floating .ad-item{max-width:100%}
+.ad-floating .ad-item[data-ad-layout="auto"],
+.ad-floating .ad-item[data-ad-layout="single"]{width:100%}
+.ad-floating .ad-item>a{display:block;width:100%}
+.ad-floating .ad-item img,
+.ad-floating .ad-item video{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;object-fit:contain!important}
 .ad-float-center{inset:0;max-width:none;max-height:none;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.66);padding:24px;overflow:auto}
-.ad-float-center .ad-floating-card{width:max-content;max-width:min(94vw,600px);max-height:85vh;padding:0;background:transparent;border:0;border-radius:0}
-.ad-float-center .ad-floating-content{max-width:min(94vw,580px);max-height:85vh;overflow:auto}
-.ad-float-center .ad-slot-inner{max-width:min(94vw,580px);max-height:85vh}
-.ad-float-top{top:0;left:50%;transform:translateX(-50%);max-width:min(100vw,970px);width:max-content}
+.ad-float-center .ad-floating-card{width:min(94vw,580px);max-width:min(94vw,600px);max-height:85vh;padding:0;background:transparent;border:0;border-radius:0}
+.ad-float-center .ad-floating-content{width:100%;max-width:min(94vw,580px);max-height:85vh;overflow:auto}
+.ad-float-center .ad-slot-inner{width:100%;max-width:min(94vw,580px);max-height:85vh}
+.ad-float-top{top:0;left:50%;transform:translateX(-50%);max-width:min(100vw,970px);width:min(100vw,970px)}
 .ad-float-left{left:0;top:90px}
 .ad-float-right{right:0;top:90px}
 .ad-float-bottom{left:50%;bottom:0;transform:translateX(-50%);max-width:min(100vw,970px);width:min(100vw,970px)}
-.ad-float-bottom .ad-item{max-width:100%}
-.ad-float-bottom .ad-item[data-ad-layout="auto"],
-.ad-float-bottom .ad-item[data-ad-layout="single"]{width:100%}
-.ad-float-bottom .ad-item>a{display:block;width:100%}
-.ad-float-bottom .ad-item img,
-.ad-float-bottom .ad-item video{display:block!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:140px!important;object-fit:contain!important}
+.ad-float-top .ad-item img,.ad-float-top .ad-item video,
+.ad-float-bottom .ad-item img,.ad-float-bottom .ad-item video{max-height:140px!important}
 @media(max-width:1000px){.latest-style-9 .card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){
   .site-layout{width:100%;}
