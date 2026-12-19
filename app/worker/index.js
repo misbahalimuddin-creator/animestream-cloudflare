@@ -2624,12 +2624,21 @@ async function handleApi(request, env, ctx) {
 
   if (path === '/api/health' && method === 'GET') {
     try {
-      const [anime, episodes, batches] = await Promise.all([
+      const [anime, episodes, batches, trans] = await Promise.all([
         env.DB.prepare('SELECT COUNT(*) AS n FROM anime').first(),
         env.DB.prepare('SELECT COUNT(*) AS n FROM episodes').first(),
-        env.DB.prepare('SELECT COUNT(*) AS n FROM batches').first()
+        env.DB.prepare('SELECT COUNT(*) AS n FROM batches').first(),
+        env.DB.prepare(`SELECT
+          SUM(CASE WHEN (synopsis != '' AND synopsis_id = '' OR synopsis = '' AND synopsis_id != '') AND COALESCE(synopsis_translation_status, '') != 'ai_failed' THEN 1 ELSE 0 END) AS pending,
+          SUM(CASE WHEN COALESCE(synopsis_translation_status, '') = 'ai_failed' THEN 1 ELSE 0 END) AS ai_failed
+          FROM anime`).first()
       ]);
-      return json({ success: true, database: 'connected', counts: { anime: anime.n, episodes: episodes.n, batches: batches.n } });
+      return json({
+        success: true,
+        database: 'connected',
+        counts: { anime: anime.n, episodes: episodes.n, batches: batches.n },
+        translation: { pending: Number(trans?.pending || 0), ai_failed: Number(trans?.ai_failed || 0) }
+      });
     } catch (error) {
       return json({ success: false, database: 'error', error: text(error?.message, 300) }, 503);
     }
