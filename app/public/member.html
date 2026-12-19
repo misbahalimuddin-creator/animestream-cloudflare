@@ -124,6 +124,20 @@
       <a class="google" href="/api/auth/google/start"><span>G</span> Masuk dengan akun Google</a>
     </section>
 
+    <!-- Verifikasi OTP untuk pendaftaran baru lewat Google -->
+    <section id="blok-google-otp" hidden>
+      <p style="margin:0 0 12px;font-size:13px;color:#c9d2e0;line-height:1.55">
+        Kami telah mengirim kode OTP 6 digit ke email Google-mu (<b id="google-otp-email">-</b>). Masukkan kodenya untuk menyelesaikan pendaftaran.
+      </p>
+      <form id="form-google-otp">
+        <label for="google-otp-kode">Kode OTP Email (6 digit)</label>
+        <input id="google-otp-kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required/>
+        <button type="submit" id="google-otp-verifikasi">Verifikasi &amp; buat akun</button>
+        <button class="kedua" id="google-otp-ulang" type="button">Kirim ulang OTP</button>
+      </form>
+      <p class="catatan" style="margin-top:12px"><a href="/member">Batal / kembali</a></p>
+    </section>
+
     <div class="pesan" id="pesan" aria-live="polite"></div>
 
     <p class="catatan">Status bebas iklan mengikuti akunmu. Masuk dulu, lalu masukkan kode akses di halaman ini. · <a href="/">Kembali ke situs</a></p>
@@ -267,6 +281,29 @@
     // Pesan dari proses masuk lewat Google.
     var q = new URLSearchParams(location.search);
     if (q.get('galat')) tulis(q.get('galat'), 'galat');
+    if (q.get('google_otp') === '1') {
+      $('blok-tamu').hidden = true;
+      $('blok-akun').hidden = true;
+      $('blok-google-otp').hidden = false;
+      $('judul').textContent = 'Verifikasi Email Google';
+      $('google-otp-email').textContent = q.get('email') || 'email Google-mu';
+      $('form-google-otp').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var b = $('google-otp-verifikasi'); b.disabled = true; tulis('Memverifikasi OTP…');
+        jsonKirim('/api/auth/google/otp-verify', { otp: $('google-otp-kode').value.trim() })
+          .then(function (d) { tulis(d.message || 'Akun Google aktif.', 'ok'); keProfil(d.username); })
+          .catch(function (err) { tulis(err.message, 'galat'); })
+          .then(function () { b.disabled = false; });
+      });
+      $('google-otp-ulang').addEventListener('click', function () {
+        var b = $('google-otp-ulang'); b.disabled = true; tulis('Mengirim ulang OTP…');
+        jsonKirim('/api/auth/google/otp-resend', {})
+          .then(function (d) { tulis(d.message || 'OTP baru terkirim.', 'ok'); })
+          .catch(function (err) { tulis(err.message, 'galat'); })
+          .then(function () { b.disabled = false; });
+      });
+      return;
+    }
     // Masuk lewat Google: langsung ke halaman profil juga, tanpa singgah di sini.
     if (q.get('masuk') === 'google') { tulis('Berhasil masuk dengan akun Google.', 'ok'); keProfil(''); }
     // Pesan hasil pembayaran PayPal (dibawa dari alur kembali).

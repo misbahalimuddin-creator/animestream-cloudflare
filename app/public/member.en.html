@@ -124,6 +124,20 @@
       <a class="google" href="/api/auth/google/start"><span>G</span> Sign in with Google</a>
     </section>
 
+    <!-- OTP verification for new Google sign-ups -->
+    <section id="blok-google-otp" hidden>
+      <p style="margin:0 0 12px;font-size:13px;color:#c9d2e0;line-height:1.55">
+        We sent a 6-digit OTP code to your Google email (<b id="google-otp-email">-</b>). Enter it below to complete registration.
+      </p>
+      <form id="form-google-otp">
+        <label for="google-otp-kode">Email OTP Code (6 digits)</label>
+        <input id="google-otp-kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required/>
+        <button type="submit" id="google-otp-verifikasi">Verify &amp; create account</button>
+        <button class="kedua" id="google-otp-ulang" type="button">Resend OTP</button>
+      </form>
+      <p class="catatan" style="margin-top:12px"><a href="/member">Cancel / back</a></p>
+    </section>
+
     <div class="pesan" id="pesan" aria-live="polite"></div>
 
     <p class="catatan">Ad-free status follows your account. Sign in first, then enter your access code on this page. · <a href="/">Back to site</a></p>
@@ -267,6 +281,29 @@
     // Messages from the Google sign-in flow.
     var q = new URLSearchParams(location.search);
     if (q.get('galat')) tulis(q.get('galat'), 'galat');
+    if (q.get('google_otp') === '1') {
+      $('blok-tamu').hidden = true;
+      $('blok-akun').hidden = true;
+      $('blok-google-otp').hidden = false;
+      $('judul').textContent = 'Verify Google Email';
+      $('google-otp-email').textContent = q.get('email') || 'your Google email';
+      $('form-google-otp').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var b = $('google-otp-verifikasi'); b.disabled = true; tulis('Verifying OTP…');
+        jsonKirim('/api/auth/google/otp-verify', { otp: $('google-otp-kode').value.trim() })
+          .then(function (d) { tulis(d.message || 'Google account activated.', 'ok'); keProfil(d.username); })
+          .catch(function (err) { tulis(err.message, 'galat'); })
+          .then(function () { b.disabled = false; });
+      });
+      $('google-otp-ulang').addEventListener('click', function () {
+        var b = $('google-otp-ulang'); b.disabled = true; tulis('Resending OTP…');
+        jsonKirim('/api/auth/google/otp-resend', {})
+          .then(function (d) { tulis(d.message || 'New OTP sent.', 'ok'); })
+          .catch(function (err) { tulis(err.message, 'galat'); })
+          .then(function () { b.disabled = false; });
+      });
+      return;
+    }
     // Google sign-in: straight to the profile page too, without stopping here.
     if (q.get('masuk') === 'google') { tulis('Signed in with Google.', 'ok'); keProfil(''); }
     // PayPal payment result messages (carried by the return flow).

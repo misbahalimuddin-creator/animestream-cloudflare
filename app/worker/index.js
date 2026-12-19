@@ -3317,22 +3317,37 @@ async function handleApi(request, env, ctx) {
       }
 
       if (!user) {
-        let dasar = (email.split('@')[0] || 'pengguna').replace(/[^A-Za-z0-9_]/g, '').slice(0, 18) || 'pengguna';
-        if (dasar.length < 3) dasar = 'pengguna';
-        let namaPengguna = dasar;
-        for (let n = 1; n <= 40; n++) {
-          const ada = await env.DB.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(namaPengguna).first();
-          if (!ada) break;
-          namaPengguna = (dasar.slice(0, 18) + (n + 1)).slice(0, 24);
+        if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+          return gagal('Akun Google tidak menyertakan alamat email yang valid.');
         }
-        // Akun Google tidak punya kata sandi: penanda 'google' membuat login
-        // dengan kata sandi otomatis tertolak. Pendaftaran baru lewat Google
-        // otomatis mendapat paket 'Gratis 7 Hari' sama seperti pendaftaran biasa.
-        const sampaiGratis = new Date(Date.now() + HARI_PAKET_GRATIS * 86400000).toISOString();
-        const hasil = await env.DB.prepare(`INSERT INTO users (username, email, pass_hash, display_name, avatar_url, google_sub, member_plan, member_until, member_days, member_permanent)
-          VALUES (?, ?, 'google', ?, ?, ?, ?, ?, ?, 0)`)
-          .bind(namaPengguna, email, nama || namaPengguna, foto, String(info.sub), NAMA_PAKET_GRATIS_7, sampaiGratis, HARI_PAKET_GRATIS).run();
-        user = { id: Number(hasil.meta?.last_row_id || 0), username: namaPengguna };
+        const cfgEmail = await bacaPengaturanEmail(env);
+        if (!cfgEmail.aktif || !perlengkapanEmailAda(cfgEmail)) {
+          return gagal('Pengiriman email OTP belum diaktifkan pengelola.');
+        }
+        const kodeOtp = buatKodeOtp6();
+        const hashOtp = await hashOtpEmail(email, kodeOtp);
+        const berlaku = new Date(Date.now() + 10 * 60000).toISOString();
+        await env.DB.prepare(`INSERT INTO email_otps (email, code_hash, expires_at) VALUES (?, ?, ?)`)
+          .bind(email, hashOtp, berlaku).run();
+        const hasilOtp = await kirimEmail(env, {
+          to: email,
+          subject: 'Kode OTP pendaftaran Google Animeku ID',
+          html: kerangkaEmail('Verifikasi email pendaftaran Google',
+            `Gunakan kode OTP berikut untuk menyelesaikan pendaftaran akunmu melalui Google:<br/><br/>
+             <div style="font-size:28px;font-weight:800;letter-spacing:.22em;color:#58a6ff;margin:8px 0">${kodeOtp}</div><br/>
+             Kode berlaku selama <b>10 menit</b>. Jangan bagikan kode ini kepada siapa pun.`)
+        }, true);
+        if (!hasilOtp.ok) return gagal('Gagal mengirim kode OTP ke email Google: ' + hasilOtp.pesan);
+        const pendingCookie = await buatCookieGooglePending(env, {
+          sub: String(info.sub), email, name: nama, picture: foto, exp: Date.now() + 15 * 60000
+        });
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `/member?google_otp=1&email=${encodeURIComponent(email)}`,
+            'set-cookie': setCookieGooglePending(pendingCookie)
+          }
+        });
       }
 
       await env.DB.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id).run();
@@ -3344,6 +3359,85 @@ async function handleApi(request, env, ctx) {
     } catch (error) {
       return gagal(`Gagal menyiapkan akun: ${error.message}`);
     }
+  }
+
+  if (path === '/api/auth/google/otp-resend' && method === 'POST') {
+    const pending = await bacaCookieGooglePending(request, env);
+    if (!pending) return json({ success: false, error: 'Sesi pendaftaran Google kedaluwarsa. Ulangi masuk dengan Google.' }, 401);
+    const baru = await env.DB.prepare(`SELECT created_at FROM email_otps WHERE lower(email) = ? AND used = 0 ORDER BY id DESC LIMIT 1`)
+      .bind(pending.email).first();
+    if (baru?.created_at) {
+      const jeda = Date.now() - new Date(String(baru.created_at).replace(' ', 'T') + 'Z').getTime();
+      if (Number.isFinite(jeda) && jeda < 60000) {
+        return json({ success: false, error: 'Tunggu 60 detik sebelum meminta kode OTP baru.' }, 429);
+      }
+    }
+    const cfgEmail = await bacaPengaturanEmail(env);
+    if (!cfgEmail.aktif || !perlengkapanEmailAda(cfgEmail)) {
+      return json({ success: false, error: 'Pengiriman email OTP belum diaktifkan pengelola.' }, 503);
+    }
+    const kodeOtp = buatKodeOtp6();
+    const hashOtp = await hashOtpEmail(pending.email, kodeOtp);
+    const berlaku = new Date(Date.now() + 10 * 60000).toISOString();
+    await env.DB.prepare(`INSERT INTO email_otps (email, code_hash, expires_at) VALUES (?, ?, ?)`)
+      .bind(pending.email, hashOtp, berlaku).run();
+    const hasilOtp = await kirimEmail(env, {
+      to: pending.email,
+      subject: 'Kode OTP pendaftaran Google Animeku ID',
+      html: kerangkaEmail('Verifikasi email pendaftaran Google',
+        `Gunakan kode OTP berikut untuk menyelesaikan pendaftaran akunmu melalui Google:<br/><br/>
+         <div style="font-size:28px;font-weight:800;letter-spacing:.22em;color:#58a6ff;margin:8px 0">${kodeOtp}</div><br/>
+         Kode berlaku selama <b>10 menit</b>. Jangan bagikan kode ini kepada siapa pun.`)
+    }, true);
+    if (!hasilOtp.ok) return json({ success: false, error: 'Gagal mengirim kode OTP: ' + hasilOtp.pesan }, 502);
+    return json({ success: true, message: 'Kode OTP baru telah dikirim ke ' + pending.email + '.' });
+  }
+
+  if (path === '/api/auth/google/otp-verify' && method === 'POST') {
+    const pending = await bacaCookieGooglePending(request, env);
+    if (!pending) return json({ success: false, error: 'Sesi pendaftaran Google kedaluwarsa. Ulangi masuk dengan Google.' }, 401);
+    const body = await request.json().catch(() => ({}));
+    const otp = String(body.otp || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(otp)) return json({ success: false, error: 'Masukkan kode OTP 6 digit yang dikirim ke email Google-mu.' }, 400);
+    const barisOtp = await env.DB.prepare(`SELECT id, code_hash, expires_at, attempts FROM email_otps
+        WHERE lower(email) = ? AND used = 0 ORDER BY id DESC LIMIT 1`).bind(pending.email).first();
+    if (!barisOtp || new Date(barisOtp.expires_at).getTime() < Date.now() || Number(barisOtp.attempts || 0) >= 5) {
+      return json({ success: false, error: 'Kode OTP kedaluwarsa. Tekan Kirim ulang OTP.' }, 400);
+    }
+    const hashOtp = await hashOtpEmail(pending.email, otp);
+    if (hashOtp !== barisOtp.code_hash) {
+      await env.DB.prepare('UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?').bind(barisOtp.id).run();
+      return json({ success: false, error: 'Kode OTP salah. Periksa email Google-mu.' }, 400);
+    }
+    await env.DB.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').bind(barisOtp.id).run();
+
+    let user = await env.DB.prepare('SELECT id, username FROM users WHERE google_sub = ? OR email = ? COLLATE NOCASE')
+      .bind(pending.sub, pending.email).first();
+    if (!user) {
+      let dasar = (pending.email.split('@')[0] || 'pengguna').replace(/[^A-Za-z0-9_]/g, '').slice(0, 18) || 'pengguna';
+      if (dasar.length < 3) dasar = 'pengguna';
+      let namaPengguna = dasar;
+      for (let n = 1; n <= 40; n++) {
+        const ada = await env.DB.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').bind(namaPengguna).first();
+        if (!ada) break;
+        namaPengguna = (dasar.slice(0, 18) + (n + 1)).slice(0, 24);
+      }
+      const sampaiGratis = new Date(Date.now() + HARI_PAKET_GRATIS * 86400000).toISOString();
+      const hasil = await env.DB.prepare(`INSERT INTO users (username, email, pass_hash, display_name, avatar_url, google_sub, member_plan, member_until, member_days, member_permanent)
+        VALUES (?, ?, 'google', ?, ?, ?, ?, ?, ?, 0)`)
+        .bind(namaPengguna, pending.email, pending.name || namaPengguna, pending.picture || '', pending.sub, NAMA_PAKET_GRATIS_7, sampaiGratis, HARI_PAKET_GRATIS).run();
+      user = { id: Number(hasil.meta?.last_row_id || 0), username: namaPengguna };
+      jalankanLatar(ctx, kirimNotifikasi(env, 'daftar', { email: pending.email, username: namaPengguna }).catch(() => {}));
+    }
+    await env.DB.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id).run();
+    const nilai = await cookiePengguna(env, user.id, Date.now() + 90 * 86400000);
+    const headers = new Headers(JSON_HEADERS);
+    headers.append('set-cookie', setCookiePengguna(nilai));
+    headers.append('set-cookie', setCookieGooglePending(''));
+    return new Response(JSON.stringify({
+      success: true, username: user.username,
+      message: `Selamat datang, ${user.username}. Akun Google-mu sudah terverifikasi dan aktif.`
+    }), { status: 200, headers });
   }
 
   // ---- Panel: pengaturan masuk lewat Google ----
@@ -5162,6 +5256,40 @@ async function hashOtpEmail(email, code) {
   const bahan = `${String(email || '').trim().toLowerCase()}:${String(code || '').trim()}`;
   const cap = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bahan));
   return [...new Uint8Array(cap)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function buatCookieGooglePending(env, data) {
+  const jsonStr = JSON.stringify(data);
+  const bytes = new TextEncoder().encode(jsonStr);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const sig = await memberHmac(env, `gpend:${b64}`);
+  return `${b64}.${sig}`;
+}
+
+async function bacaCookieGooglePending(request, env) {
+  const cookie = request.headers.get('cookie') || '';
+  const cocok = cookie.match(/(?:^|;\s*)animeku_google_pending=([^;]+)/);
+  if (!cocok) return null;
+  const bagian = decodeURIComponent(cocok[1]).split('.');
+  if (bagian.length !== 2) return null;
+  const [b64, sig] = bagian;
+  if (await memberHmac(env, `gpend:${b64}`) !== sig) return null;
+  try {
+    const pad = b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4);
+    const bin = atob(pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (!data || !data.sub || !data.email || Number(data.exp || 0) < Date.now()) return null;
+    return data;
+  } catch { return null; }
+}
+
+function setCookieGooglePending(nilai) {
+  if (!nilai) return 'animeku_google_pending=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax';
+  return `animeku_google_pending=${encodeURIComponent(nilai)}; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Lax`;
 }
 
 async function bacaPengguna(request, env) {
