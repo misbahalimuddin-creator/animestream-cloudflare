@@ -1770,6 +1770,7 @@ function mapEpisode(row) {
     slug: episodeSlugFromParts(row.anime_slug, row.season_label, row.episode_number, row.episode_label, row.title),
     poster_url: row.poster_url || '',
     anime_poster_url: row.anime_poster_url || '',
+    anime_cover_url: row.anime_cover_url || '',
     download_member_only: Number(row.download_member_only || 0) === 1,
     anime_post_member_only: Number(row.anime_post_member_only || 0) === 1,
     created_at: row.created_at || '',
@@ -3284,7 +3285,7 @@ async function handleApi(request, env, ctx) {
     const parsed = parseEpisodeSlug(requestedSlug);
     if (!parsed) return json({ success: false, error: 'Permalink episode tidak valid.' }, 400);
     // Return the full series episode sequence so Prev/Next can cross season boundaries.
-    const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.post_member_only AS anime_post_member_only
+    const rows = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.cover_url AS anime_cover_url, a.post_member_only AS anime_post_member_only
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
       WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(parsed.animeSlug).all();
     const rawRows = rows.results || [];
@@ -3425,9 +3426,9 @@ async function handleApi(request, env, ctx) {
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
     const id = decodeURIComponent(path.slice('/api/watch/'.length));
-    const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url, a.post_member_only AS anime_post_member_only FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
+    const row = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url AS anime_poster_url, a.cover_url AS anime_cover_url, a.post_member_only AS anime_post_member_only FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(id).first();
     if (!row) return json({ success: false, error: 'Episode tidak ditemukan.' }, 404);
-    const siblings = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.post_member_only AS anime_post_member_only
+    const siblings = await env.DB.prepare(`SELECT e.*, a.title AS anime_title, a.poster_url, a.cover_url AS anime_cover_url, a.post_member_only AS anime_post_member_only
       FROM episodes e JOIN anime a ON a.slug = e.anime_slug
       WHERE e.anime_slug = ? ORDER BY e.created_at ASC`).bind(row.anime_slug).all();
     const mapped = (siblings.results || []).map(mapEpisode);

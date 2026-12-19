@@ -434,6 +434,8 @@ img,video,iframe,canvas,svg{max-width:100%}
 .direct-player-shell{position:relative;width:100%;height:100%;background:#000;overflow:hidden;--plyr-color-main:#0c70de}
 .direct-player-shell .plyr,.direct-player-shell video.direct-player-video{width:100%;height:100%;background:#000}
 .direct-player-shell .plyr__video-wrapper{height:100%;background:#000}
+.direct-player-shell .plyr__poster{background-color:#0b1120!important;background-size:cover!important;background-position:center 25%!important;background-repeat:no-repeat!important}
+.direct-player-shell.is-landscape-poster .plyr__poster{background-position:center center!important}
 .direct-player-shell .plyr__controls .plyr__time--duration{display:inline-block!important}
 .direct-player-shell .plyr__menu__container{display:none!important}
 .direct-player-shell .plyr__volume{max-width:118px;min-width:86px}

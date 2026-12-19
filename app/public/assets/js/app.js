@@ -1123,7 +1123,21 @@
           if (range) range.disabled = true;
         }
       };
-      plyr.on('ready', applyVol);
+      plyr.on('ready', () => {
+        applyVol();
+        const coverCandidate = urlSafe(mediaUrl(ep.anime_cover_url || ''));
+        if (coverCandidate && coverCandidate !== urlSafe(mediaUrl(ep.anime_poster_url || ep.poster_url || ''))) {
+          const probe = new Image();
+          probe.onload = () => {
+            if (probe.naturalWidth >= probe.naturalHeight * 1.25 && document.body.contains(shell)) {
+              shell.classList.add('is-landscape-poster');
+              const posterEl = shell.querySelector('.plyr__poster');
+              if (posterEl) posterEl.style.backgroundImage = `url("${coverCandidate.replace(/"/g, '%22')}")`;
+            }
+          };
+          probe.src = coverCandidate;
+        }
+      });
       video.addEventListener('loadedmetadata', applyVol);
       plyr.on('volumechange', () => {
         if (isIOS) return;
