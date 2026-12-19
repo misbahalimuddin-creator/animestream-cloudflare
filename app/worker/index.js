@@ -2682,7 +2682,7 @@ async function handleApi(request, env, ctx) {
     const bulanKode = Math.max(0, Number(baris.months || 0));
     const hariKode = Math.max(0, Number(baris.days || 0));
     const permanenKode = bulanKode === 0 && hariKode === 0;
-    const durasiHariKode = permanenKode ? 0 : (hariKode > 0 ? hariKode : Math.max(1, bulanKode) * 30);
+    const durasiHariKode = permanenKode ? 0 : Math.max(1, (hariKode > 0 ? hariKode : Math.max(1, bulanKode) * 30) - 1);
     const masaMs = durasiHariKode * 86400000;
     // Kode diklaim lebih dulu supaya dua orang tidak bisa memakai kode yang sama.
     const diklaim = await env.DB.prepare('UPDATE membership_codes SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL')
@@ -2792,7 +2792,7 @@ async function handleApi(request, env, ctx) {
     // Pendaftaran biasa otomatis mendapat paket 'Gratis 7 Hari' (sekali saja,
     // tidak bisa diperpanjang). Setelah 7 hari habis, pengguna harus naik ke
     // paket berbayar minimal 1 bulan.
-    const sampaiGratis = new Date(Date.now() + HARI_PAKET_GRATIS * 86400000).toISOString();
+    const sampaiGratis = new Date(Date.now() + Math.max(1, HARI_PAKET_GRATIS - 1) * 86400000).toISOString();
     const hasil = await env.DB.prepare(`INSERT INTO users (username, email, pass_hash, display_name, member_plan, member_until, member_days)
         VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .bind(username, email, hash, username, NAMA_PAKET_GRATIS_7, sampaiGratis, HARI_PAKET_GRATIS).run();
@@ -3422,7 +3422,7 @@ async function handleApi(request, env, ctx) {
         if (!ada) break;
         namaPengguna = (dasar.slice(0, 18) + (n + 1)).slice(0, 24);
       }
-      const sampaiGratis = new Date(Date.now() + HARI_PAKET_GRATIS * 86400000).toISOString();
+      const sampaiGratis = new Date(Date.now() + Math.max(1, HARI_PAKET_GRATIS - 1) * 86400000).toISOString();
       const hasil = await env.DB.prepare(`INSERT INTO users (username, email, pass_hash, display_name, avatar_url, google_sub, member_plan, member_until, member_days, member_permanent)
         VALUES (?, ?, 'google', ?, ?, ?, ?, ?, ?, 0)`)
         .bind(namaPengguna, pending.email, pending.name || namaPengguna, pending.picture || '', pending.sub, NAMA_PAKET_GRATIS_7, sampaiGratis, HARI_PAKET_GRATIS).run();
@@ -5213,7 +5213,7 @@ async function tambahMasaAnggota(env, pengguna, bulan, { hari = 0, plan = '', ha
   }
 
   const bulanAman = Math.max(1, bulanMasuk || 1);
-  const durasiHari = hariAman > 0 ? hariAman : bulanAman * 30;
+  const durasiHari = Math.max(1, (hariAman > 0 ? hariAman : bulanAman * 30) - 1);
   const mulai = !sudahPermanen && penggunaAnggota(pengguna) ? new Date(pengguna.member_until).getTime() : Date.now();
   const sampai = sudahPermanen
     ? String(pengguna.member_until || MASA_PERMANEN)
@@ -5362,13 +5362,13 @@ const PROVIDER_EMAIL = {
 // sekaligus menjadi bahan yang diperiksa saat verifikasi pembayaran.
 // ---------------------------------------------------------------------------
 
-// Sisa hari mengikuti cara pengguna melihatnya: hari ini tidak dihitung. Jadi
-// paket 30 hari terbaca "29 hari" pada hari pertama — persis seperti contohnya.
+// Sisa hari dihitung dari tanggal berakhir (yang sudah dikurangi 1 hari karena
+// hari pertama dihitung saat kode akses/paket mulai dipakai hari ini).
 function hariTersisa(memberUntil) {
   if (!memberUntil) return 0;
   const sampai = new Date(memberUntil).getTime();
   if (!Number.isFinite(sampai)) return 0;
-  const sisa = Math.ceil((sampai - Date.now()) / 86400000) - 1;
+  const sisa = Math.ceil((sampai - Date.now()) / 86400000);
   return sisa > 0 ? sisa : 0;
 }
 
