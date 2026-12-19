@@ -95,7 +95,7 @@
             <div><span>Price</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
-          <!-- Paid plan (including Permanent): renew button. Free (7-day) plan uses the upgrade prompt. -->
+          <!-- Monthly paid plan: renew button. Permanent & Free (7-day) plans do not show a renew button. -->
           <a id="aksi-perpanjang" href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Renew — same price</button></a>
           <div id="aksi-upgrade" hidden>
             <p class="ket">The <b>Free 7 Days</b> plan is one-time only and <b>cannot be renewed</b>. To stay ad-free, upgrade to a paid plan of at least 1 month.</p>
@@ -196,10 +196,9 @@
               : 'Membership ends '
                 + (p.member_until ? new Date(p.member_until).toLocaleDateString('en-GB') : '-')
                 + '. Renewing at the same price adds to your membership — the time you have left is kept, not lost.');
-        // The renew button is only for paid plans (not free 7-day).
-        // Permanent accounts also show the renew button (can be purchased again
-        // even if not needed), but the free 7-day plan cannot be renewed.
-        $('aksi-perpanjang').hidden = gratis7;
+        // The renew button is only for monthly paid plans.
+        // Permanent accounts (already forever) and the free 7-day plan do not show a renew button.
+        $('aksi-perpanjang').hidden = gratis7 || permanen;
         $('aksi-upgrade').hidden = !gratis7;
       } else {
         $('bagian-anggota').hidden = true;

@@ -97,7 +97,7 @@
             <div><span>Harga</span><b id="paket-harga">-</b></div>
           </div>
           <p class="ket" id="paket-catatan"></p>
-          <!-- Paket berbayar (termasuk Permanen): tombol perpanjang. Paket gratis (7 hari) memakai ajakan upgrade. -->
+          <!-- Paket berbayar bulanan: tombol perpanjang. Paket permanen & gratis (7 hari) tidak menampilkan tombol perpanjang. -->
           <a id="aksi-perpanjang" href="/cara-jadi-member"><button id="tombol-perpanjang" type="button">Perpanjang — bayar harga yang sama</button></a>
           <div id="aksi-upgrade" hidden>
             <p class="ket">Paket <b>Gratis 7 Hari</b> hanya berlaku sekali dan <b>tidak bisa diperpanjang</b>. Untuk tetap bebas iklan, naik ke paket berbayar minimal 1 bulan.</p>
@@ -198,10 +198,9 @@
               : 'Masa aktif berakhir '
                 + (p.member_until ? new Date(p.member_until).toLocaleDateString('id-ID') : '-')
                 + '. Memperpanjang dengan harga yang sama akan menambah masa aktif — sisa yang masih berjalan tetap dihitung, tidak hangus.');
-        // Tombol perpanjang hanya untuk paket berbayar (bukan gratis 7 hari).
-        // Akun permanen juga menampilkan tombol perpanjang (bisa dibeli lagi
-        // walau tidak perlu), tapi paket gratis 7 hari tidak bisa diperpanjang.
-        $('aksi-perpanjang').hidden = gratis7;
+        // Tombol perpanjang hanya untuk paket berbayar bulanan.
+        // Paket permanen (sudah selamanya) dan paket gratis 7 hari tidak menampilkan tombol perpanjang.
+        $('aksi-perpanjang').hidden = gratis7 || permanen;
         $('aksi-upgrade').hidden = !gratis7;
       } else {
         $('bagian-anggota').hidden = true;
