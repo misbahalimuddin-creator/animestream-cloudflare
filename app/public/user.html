@@ -129,7 +129,7 @@
                  style="text-align:center;letter-spacing:.14em;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;font-size:17px"/>
           <button id="tombol-kode" type="button">Pakai kode akses</button>
           <div class="pesan" id="pesan-kode" aria-live="polite"></div>
-          <a href="/member"><button class="kedua" type="button">Halaman akun &amp; kode akses</button></a>
+          <button class="kedua" id="tombol-keluar" type="button">Keluar</button>
         </section>
 
         <p class="catatan">
@@ -285,6 +285,13 @@
         })
         .catch(function () { tulis('Gagal menghubungi server.', 'galat'); })
         .then(function () { b.disabled = false; });
+    });
+
+    $('tombol-keluar').addEventListener('click', function () {
+      var b = $('tombol-keluar'); b.disabled = true;
+      fetch('/api/user/logout', { method: 'POST', credentials: 'same-origin' })
+        .then(function () { location.href = '/member'; })
+        .catch(function () { b.disabled = false; });
     });
 
     // Pesan hasil pembayaran PayPal: halaman ini tempat pendaratannya.
