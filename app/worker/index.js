@@ -1854,6 +1854,168 @@ function parseStreamRangeHeader(headerValue) {
   return { hasRange: true, valid: true, r2Range: { offset: start, length: end - start + 1 }, start, end };
 }
 
+async function hmacSha256Hex(payload, secret) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function guessMimeFromKey(r2Key) {
+  const lower = String(r2Key || '').toLowerCase();
+  if (lower.endsWith('.mp4') || lower.endsWith('.m4v')) return 'video/mp4';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  if (lower.endsWith('.mkv')) return 'video/x-matroska';
+  if (lower.endsWith('.zip')) return 'application/zip';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'application/octet-stream';
+}
+
+async function serveR2RangeObject(request, env, r2Key, { contentType = '', disposition = 'inline', cacheControl = 'private, max-age=3600' } = {}) {
+  if (!env.MEDIA) return new Response('R2 storage belum dikonfigurasi.', { status: 503 });
+  const method = request.method.toUpperCase();
+  const parsedRange = parseStreamRangeHeader(request.headers.get('range'));
+  if (!parsedRange.valid) return new Response('Range tidak valid.', { status: 416 });
+
+  if (method === 'HEAD') {
+    const headObj = await env.MEDIA.head(r2Key);
+    if (!headObj) return new Response('Objek tidak ditemukan di R2.', { status: 404 });
+    const headers = new Headers();
+    headObj.writeHttpMetadata(headers);
+    headers.set('content-type', contentType || headers.get('content-type') || guessMimeFromKey(r2Key));
+    headers.set('accept-ranges', 'bytes');
+    headers.set('content-disposition', disposition);
+    headers.set('content-length', String(headObj.size));
+    headers.set('x-content-type-options', 'nosniff');
+    headers.set('cache-control', cacheControl);
+    if (headObj.httpEtag) headers.set('etag', headObj.httpEtag);
+    return new Response(null, { status: 200, headers });
+  }
+
+  const obj = await env.MEDIA.get(r2Key, parsedRange.hasRange ? { range: parsedRange.r2Range } : undefined);
+  if (!obj) return new Response('Objek tidak ditemukan di R2.', { status: 404 });
+
+  if (parsedRange.hasRange && parsedRange.start !== undefined && parsedRange.start >= obj.size) {
+    return new Response('Range melewati ukuran berkas.', {
+      status: 416,
+      headers: { 'content-range': `bytes */${obj.size}` }
+    });
+  }
+
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  headers.set('content-type', contentType || headers.get('content-type') || guessMimeFromKey(r2Key));
+  headers.set('accept-ranges', 'bytes');
+  headers.set('content-disposition', disposition);
+  headers.set('x-content-type-options', 'nosniff');
+  headers.set('cache-control', cacheControl);
+  if (obj.httpEtag) headers.set('etag', obj.httpEtag);
+
+  let status = 200;
+  if (parsedRange.hasRange && obj.range) {
+    let start = 0;
+    let len = obj.size;
+    if (typeof obj.range.suffix === 'number') {
+      start = Math.max(0, obj.size - obj.range.suffix);
+      len = obj.size - start;
+    } else {
+      start = Number(obj.range.offset || 0);
+      len = obj.range.length !== undefined ? Number(obj.range.length) : (obj.size - start);
+    }
+    if (len <= 0 || start >= obj.size) {
+      return new Response('Range tidak memadai.', {
+        status: 416,
+        headers: { 'content-range': `bytes */${obj.size}` }
+      });
+    }
+    const end = Math.min(obj.size - 1, start + len - 1);
+    const actualLen = end - start + 1;
+    headers.set('content-range', `bytes ${start}-${end}/${obj.size}`);
+    headers.set('content-length', String(actualLen));
+    status = 206;
+  } else {
+    headers.set('content-length', String(obj.size));
+  }
+  return new Response(obj.body, { status, headers });
+}
+
+function buildAttachmentDisposition(filename) {
+  const safeAscii = String(filename || 'video.mp4').replace(/[^A-Za-z0-9._-]/g, '_') || 'video.mp4';
+  return `attachment; filename="${safeAscii}"; filename*=UTF-8''${encodeURIComponent(filename || safeAscii)}`;
+}
+
+async function handleDriveEdge(request, env, ctx, url) {
+  const method = request.method.toUpperCase();
+  const action = url.searchParams.get('action') || '';
+
+  if (action === 's3_asset' && (method === 'GET' || method === 'HEAD')) {
+    const s3Secret = String(env.S3_PUBLIC_SECRET || '').trim();
+    if (!s3Secret || !env.MEDIA) return fetch(request);
+    const encodedKey = String(url.searchParams.get('key') || '');
+    const mode = String(url.searchParams.get('mode') || 'inline');
+    const sig = String(url.searchParams.get('sig') || '').toLowerCase();
+    let r2Key = '';
+    try { r2Key = base64UrlDecodeText(encodedKey); } catch { r2Key = ''; }
+    const cleanKey = r2Key.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    if (!cleanKey || cleanKey.length > 1024 || cleanKey.includes('..') || !['inline', 'download'].includes(mode) || !/^[a-f0-9]{64}$/.test(sig)) {
+      return new Response('Tautan S3 tidak valid.', { status: 403 });
+    }
+    const expected = await hmacSha256Hex(`animeku-s3-auto-v1\n${mode}\n${r2Key}`, s3Secret);
+    if (!constantTimeEqual(expected, sig)) {
+      return new Response('Tautan S3 tidak valid.', { status: 403 });
+    }
+    const filename = cleanKey.split('/').pop() || 'file.mp4';
+    const disposition = mode === 'download'
+      ? buildAttachmentDisposition(filename)
+      : `inline; filename="${filename.replace(/[^A-Za-z0-9._-]/g, '_') || 'file'}"`;
+    return serveR2RangeObject(request, env, cleanKey, {
+      contentType: guessMimeFromKey(cleanKey),
+      disposition,
+      cacheControl: mode === 'download' ? 'private, no-store' : 'private, max-age=3600'
+    });
+  }
+
+  if (action === 'dl' && url.searchParams.get('track_only') !== '1' && (method === 'GET' || method === 'HEAD')) {
+    const gid = String(url.searchParams.get('id') || '');
+    const q = String(url.searchParams.get('q') || '');
+    if (!validId(gid) || !['2160', '1080', '720', '480', '360'].includes(q) || !env.MEDIA || !env.DB) {
+      return fetch(request);
+    }
+    const row = await env.DB.prepare(`SELECT e.r2_id, e.title, e.episode_label, e.season_label, e.stream_sources_json, a.title AS anime_title
+      FROM episodes e JOIN anime a ON a.slug = e.anime_slug WHERE e.r2_id = ?`).bind(gid).first();
+    if (!row) return fetch(request);
+    let sources = [];
+    try { sources = JSON.parse(row.stream_sources_json || '[]'); } catch { sources = []; }
+    const matched = cleanStreamSources(sources).find(item => item.value === q);
+    if (!matched) return fetch(request);
+
+    const parsedRange = parseStreamRangeHeader(request.headers.get('range'));
+    if (method === 'GET' && (!parsedRange.hasRange || parsedRange.start === 0)) {
+      const trackUrl = new URL(url.toString());
+      trackUrl.searchParams.set('track_only', '1');
+      const trackHeaders = new Headers();
+      const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '';
+      const ua = request.headers.get('user-agent') || '';
+      if (ip) trackHeaders.set('x-forwarded-for', ip);
+      if (ua) trackHeaders.set('user-agent', ua);
+      const trackTask = fetch(trackUrl.toString(), { method: 'GET', headers: trackHeaders }).catch(() => {});
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(trackTask);
+    }
+
+    const baseName = `${row.anime_title || 'Anime'} ${row.episode_label || row.title || ''}`.trim()
+      .replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '_').replace(/^[_-]+|[_-]+$/g, '') || 'video';
+    const qLabel = q === '2160' ? '4K' : `${q}p`;
+    return serveR2RangeObject(request, env, matched.r2_key, {
+      contentType: 'application/octet-stream',
+      disposition: buildAttachmentDisposition(`${baseName}_${qLabel}.mp4`),
+      cacheControl: 'private, no-store'
+    });
+  }
+
+  return fetch(request);
+}
+
 function getCookie(request, name) {
   const cookieHeader = request.headers.get('cookie') || '';
   for (const part of cookieHeader.split(';')) {
@@ -3359,69 +3521,11 @@ async function handleApi(request, env, ctx) {
     const matched = cleanStreamSources(sources).find(item => item.value === q);
     if (!matched) return new Response('Kualitas stream tidak tersedia.', { status: 404 });
 
-    const parsedRange = parseStreamRangeHeader(request.headers.get('range'));
-    if (!parsedRange.valid) return new Response('Range tidak valid.', { status: 416 });
-
-    if (method === 'HEAD') {
-      const headObj = await env.MEDIA.head(matched.r2_key);
-      if (!headObj) return new Response('Objek video tidak ditemukan di R2.', { status: 404 });
-      const headers = new Headers();
-      headObj.writeHttpMetadata(headers);
-      if (!headers.get('content-type')) headers.set('content-type', 'video/mp4');
-      headers.set('accept-ranges', 'bytes');
-      headers.set('content-disposition', 'inline');
-      headers.set('content-length', String(headObj.size));
-      headers.set('x-content-type-options', 'nosniff');
-      headers.set('cache-control', 'private, max-age=3600');
-      if (headObj.httpEtag) headers.set('etag', headObj.httpEtag);
-      return new Response(null, { status: 200, headers });
-    }
-
-    const obj = await env.MEDIA.get(matched.r2_key, parsedRange.hasRange ? { range: parsedRange.r2Range } : undefined);
-    if (!obj) return new Response('Objek video tidak ditemukan di R2.', { status: 404 });
-
-    if (parsedRange.hasRange && parsedRange.start !== undefined && parsedRange.start >= obj.size) {
-      return new Response('Range melewati ukuran berkas.', {
-        status: 416,
-        headers: { 'content-range': `bytes */${obj.size}` }
-      });
-    }
-
-    const headers = new Headers();
-    obj.writeHttpMetadata(headers);
-    if (!headers.get('content-type')) headers.set('content-type', 'video/mp4');
-    headers.set('accept-ranges', 'bytes');
-    headers.set('content-disposition', 'inline');
-    headers.set('x-content-type-options', 'nosniff');
-    headers.set('cache-control', 'private, max-age=3600');
-    if (obj.httpEtag) headers.set('etag', obj.httpEtag);
-
-    let status = 200;
-    if (parsedRange.hasRange && obj.range) {
-      let start = 0;
-      let len = obj.size;
-      if (typeof obj.range.suffix === 'number') {
-        start = Math.max(0, obj.size - obj.range.suffix);
-        len = obj.size - start;
-      } else {
-        start = Number(obj.range.offset || 0);
-        len = obj.range.length !== undefined ? Number(obj.range.length) : (obj.size - start);
-      }
-      if (len <= 0 || start >= obj.size) {
-        return new Response('Range tidak memadai.', {
-          status: 416,
-          headers: { 'content-range': `bytes */${obj.size}` }
-        });
-      }
-      const end = Math.min(obj.size - 1, start + len - 1);
-      const actualLen = end - start + 1;
-      headers.set('content-range', `bytes ${start}-${end}/${obj.size}`);
-      headers.set('content-length', String(actualLen));
-      status = 206;
-    } else {
-      headers.set('content-length', String(obj.size));
-    }
-    return new Response(obj.body, { status, headers });
+    return serveR2RangeObject(request, env, matched.r2_key, {
+      contentType: 'video/mp4',
+      disposition: 'inline',
+      cacheControl: 'private, max-age=3600'
+    });
   }
 
   if (path.startsWith('/api/watch/') && method === 'GET') {
@@ -5253,6 +5357,9 @@ async function kirimNotifikasi(env, jenis, data) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.hostname.toLowerCase() === 'drive.animekuid.com') {
+      return handleDriveEdge(request, env, ctx, url);
+    }
     if (url.pathname.startsWith('/api/')) return handleApi(request, env, ctx);
     // Berkas Media Library. Satu berkas tidak pernah berubah isinya, jadi aman
     // di-cache lama sekali; nama berkasnya memuat sidik jari isinya.

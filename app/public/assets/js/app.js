@@ -1003,8 +1003,69 @@
 
   let activeDirectPlayer = null;
   let activeDirectKeyHandler = null;
+  let activeResumeTimer = null;
+  const WATCH_HISTORY_KEY = 'animestream_watch_progress_v1';
+
+  function formatPlayerTime(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+
+  function readWatchHistoryMap() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(WATCH_HISTORY_KEY) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (e) { return {}; }
+  }
+
+  function getWatchProgress(epId) {
+    if (!epId) return null;
+    const map = readWatchHistoryMap();
+    const item = map[String(epId)];
+    if (!item || !Number.isFinite(Number(item.time))) return null;
+    const t = Number(item.time);
+    const dur = Number(item.duration || 0);
+    if (t < 5) return null;
+    if (dur > 30 && t >= dur - 12) return null;
+    return { time: t, duration: dur, updatedAt: Number(item.updatedAt || 0) };
+  }
+
+  function saveWatchProgress(epId, currentTime, duration) {
+    if (!epId) return;
+    const t = Number(currentTime || 0);
+    const dur = Number(duration || 0);
+    if (!Number.isFinite(t) || t < 5) return;
+    const map = readWatchHistoryMap();
+    if (dur > 30 && t >= dur - 12) {
+      delete map[String(epId)];
+    } else {
+      map[String(epId)] = { time: Math.floor(t), duration: Math.floor(dur || 0), updatedAt: Date.now() };
+      const keys = Object.keys(map);
+      if (keys.length > 200) {
+        keys.sort((a, b) => (map[a]?.updatedAt || 0) - (map[b]?.updatedAt || 0));
+        for (let k = 0; k < keys.length - 200; k++) delete map[keys[k]];
+      }
+    }
+    try { localStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(map)); } catch (e) { /* abaikan */ }
+  }
+
+  function clearWatchProgress(epId) {
+    if (!epId) return;
+    const map = readWatchHistoryMap();
+    if (!(String(epId) in map)) return;
+    delete map[String(epId)];
+    try { localStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(map)); } catch (e) { /* abaikan */ }
+  }
 
   function destroyDirectStreamPlayer() {
+    if (activeResumeTimer) {
+      clearInterval(activeResumeTimer);
+      activeResumeTimer = null;
+    }
     if (activeDirectKeyHandler) {
       document.removeEventListener('keydown', activeDirectKeyHandler);
       activeDirectKeyHandler = null;
@@ -1036,6 +1097,17 @@
       </div>
       <video id="as-direct-player" class="direct-player-video" playsinline controls controlsList="nodownload" preload="metadata"${posterUrl ? ` poster="${esc(posterUrl)}"` : ''}></video>
       <div class="as-player-toast" id="as-player-toast" hidden></div>
+      <div class="as-resume-overlay" id="as-resume-overlay" hidden>
+        <div class="as-resume-card" role="dialog" aria-modal="true" aria-labelledby="as-resume-title">
+          <h3 class="as-resume-title" id="as-resume-title"></h3>
+          <p class="as-resume-desc" id="as-resume-desc"></p>
+          <p class="as-resume-countdown" id="as-resume-countdown"></p>
+          <div class="as-resume-actions">
+            <button type="button" class="as-resume-btn as-resume-btn-primary" id="as-resume-continue"></button>
+            <button type="button" class="as-resume-btn as-resume-btn-secondary" id="as-resume-restart"></button>
+          </div>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -1210,6 +1282,95 @@
         lastTap = { time: now, side, x: touch.clientX, y: touch.clientY };
       }
     }, { passive: true });
+
+    // Simpan history waktu tonton secara berkala agar bisa dilanjutkan bila halaman tertutup/terhapus
+    let lastSavedAt = 0;
+    const persistNow = () => {
+      if (!video || video.seeking) return;
+      saveWatchProgress(ep.id, video.currentTime, video.duration);
+    };
+    video.addEventListener('timeupdate', () => {
+      const now = Date.now();
+      if (now - lastSavedAt >= 2000) {
+        lastSavedAt = now;
+        persistNow();
+      }
+    });
+    video.addEventListener('pause', persistNow);
+    video.addEventListener('seeked', persistNow);
+    video.addEventListener('ended', () => clearWatchProgress(ep.id));
+    window.addEventListener('pagehide', persistNow, { once: true });
+
+    // Tampilkan popup lanjut / mulai dari awal dengan hitung mundur otomatis bila ada history
+    const savedProgress = getWatchProgress(ep.id);
+    const resumeOverlay = document.getElementById('as-resume-overlay');
+    if (savedProgress && resumeOverlay) {
+      const titleEl = document.getElementById('as-resume-title');
+      const descEl = document.getElementById('as-resume-desc');
+      const countEl = document.getElementById('as-resume-countdown');
+      const btnContinue = document.getElementById('as-resume-continue');
+      const btnRestart = document.getElementById('as-resume-restart');
+      const timeLabel = formatPlayerTime(savedProgress.time);
+
+      if (titleEl) titleEl.textContent = isId ? 'Riwayat tontonan ditemukan' : 'Watch history found';
+      if (descEl) descEl.textContent = isId
+        ? `Kamu terakhir menonton video ini pada menit ${timeLabel}.`
+        : `You last watched this video at ${timeLabel}.`;
+      if (btnContinue) btnContinue.textContent = isId ? `Lanjutkan (${timeLabel})` : `Resume (${timeLabel})`;
+      if (btnRestart) btnRestart.textContent = isId ? 'Mulai dari Awal' : 'Start Over';
+
+      let remaining = 8;
+      const updateCountdownText = () => {
+        if (!countEl) return;
+        countEl.textContent = isId
+          ? `Otomatis mulai dari awal dalam ${remaining} detik…`
+          : `Auto-starting from beginning in ${remaining}s…`;
+      };
+      updateCountdownText();
+      resumeOverlay.hidden = false;
+
+      const closeResumePrompt = () => {
+        if (activeResumeTimer) {
+          clearInterval(activeResumeTimer);
+          activeResumeTimer = null;
+        }
+        resumeOverlay.hidden = true;
+      };
+
+      const startAtTime = targetTime => {
+        closeResumePrompt();
+        const seekAndPlay = () => {
+          const maxSeek = Number.isFinite(video.duration) && video.duration > 1 ? video.duration - 0.5 : targetTime;
+          video.currentTime = Math.max(0, Math.min(targetTime, maxSeek));
+          video.play().catch(() => {});
+        };
+        if (video.readyState >= 1) seekAndPlay();
+        else video.addEventListener('loadedmetadata', seekAndPlay, { once: true });
+      };
+
+      if (btnContinue) {
+        btnContinue.addEventListener('click', () => startAtTime(savedProgress.time));
+      }
+      if (btnRestart) {
+        btnRestart.addEventListener('click', () => {
+          clearWatchProgress(ep.id);
+          startAtTime(0);
+        });
+      }
+      video.addEventListener('play', () => {
+        if (!resumeOverlay.hidden) closeResumePrompt();
+      }, { once: true });
+
+      activeResumeTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearWatchProgress(ep.id);
+          startAtTime(0);
+        } else {
+          updateCountdownText();
+        }
+      }, 1000);
+    }
 
     if (!window.matchMedia('(pointer: coarse)').matches) {
       activeDirectKeyHandler = ev => {
