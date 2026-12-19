@@ -24,6 +24,53 @@
     const indonesia = String((item && item.synopsis_id) || '').trim();
     return bahasaAktif() === 'id' ? (indonesia || inggris) : (inggris || indonesia);
   }
+  function mergeTranslationsFromDb(translations) {
+    if (!translations || typeof translations !== 'object') return;
+    if (translations.en && typeof translations.en === 'object') Object.assign(BAHASA.en, translations.en);
+    if (translations.id && typeof translations.id === 'object') Object.assign(BAHASA.id, translations.id);
+    _kamus = null;
+  }
+  function applyLayoutTranslations() {
+    const setText = (id, key, fallback) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key, fallback);
+    };
+    setText('filter-heading', 'ui_filter_search', 'Filter Search');
+    setText('popular-heading', 'ui_popular_series', 'Popular Series');
+    setText('genres-heading', 'ui_genres', 'Genres');
+    setText('footer-rights', 'setting_footer_rights', 'All Rights Reserved');
+    const filterBtn = document.getElementById('filter-submit-btn');
+    if (filterBtn) filterBtn.textContent = '⌕ ' + t('ui_search_btn', 'Search');
+    const selGenre = document.getElementById('filter-genre');
+    if (selGenre && selGenre.options[0]) selGenre.options[0].textContent = t('ui_genre_all', 'Genre: All');
+    const selSeason = document.getElementById('filter-season');
+    if (selSeason) {
+      const map = { '': ['ui_season_all', 'Season: All'], Winter: ['ui_season_winter', 'Winter'], Spring: ['ui_season_spring', 'Spring'], Summer: ['ui_season_summer', 'Summer'], Fall: ['ui_season_fall', 'Fall'] };
+      Array.from(selSeason.options).forEach(opt => { if (map[opt.value]) opt.textContent = t(map[opt.value][0], map[opt.value][1]); });
+    }
+    const selStatus = document.getElementById('filter-status');
+    if (selStatus) {
+      const map = { '': ['ui_status_all', 'Status: All'], 'Currently Airing': ['ui_status_ongoing', 'Ongoing'], 'Finished Airing': ['ui_status_completed', 'Completed'] };
+      Array.from(selStatus.options).forEach(opt => { if (map[opt.value]) opt.textContent = t(map[opt.value][0], map[opt.value][1]); });
+    }
+    const selType = document.getElementById('filter-type');
+    if (selType && selType.options[0]) selType.options[0].textContent = t('ui_type_all', 'Type: All');
+    const themeBtn = document.getElementById('theme-toggle');
+    if (themeBtn) themeBtn.setAttribute('aria-label', t('ui_theme_toggle', 'Toggle theme'));
+    const menuBtn = document.getElementById('mobile-menu');
+    if (menuBtn) menuBtn.setAttribute('aria-label', t('ui_open_menu', 'Open menu'));
+  }
+  function translateNavLabel(rawLabel, url, action) {
+    const norm = String(rawLabel || '').trim().toLowerCase();
+    const path = String(url || '').trim().toLowerCase();
+    if (action === 'surprise' || norm === 'surprise me!') return t('nav_surprise', rawLabel);
+    if (path === '/' || norm === 'home' || norm === 'beranda') return t('nav_home', rawLabel);
+    if (path === '/anime' || norm === 'anime lists' || norm === 'daftar anime') return t('nav_anime_lists', rawLabel);
+    if (path === '/movies' || norm === 'movies' || norm === 'film') return t('nav_movies', rawLabel);
+    if (path === '/batch' || norm === 'batch') return t('nav_batch', rawLabel);
+    if (path === '/bookmark' || norm === 'bookmark') return t('nav_bookmark', rawLabel);
+    return rawLabel;
+  }
   function gantiBahasa(pilih) {
     try { localStorage.setItem('animestream-bahasa', pilih); } catch (e) {}
     document.cookie = 'animeku_bahasa=' + pilih + '; path=/; max-age=31536000; samesite=lax';
@@ -123,11 +170,12 @@
   const r2DrivePageUrl = id => `${R2_DRIVE_PAGE_BASE}${encodeURIComponent(String(id || ''))}`;
   function renderDownloadPanel(title, id, libraryDownloadUrl = '', memberOnly = false) {
     const safeTitle = String(title || 'File Download').trim();
+    const dlPrefix = t('ui_download_prefix', 'Download');
     if (memberOnly && !isMember) {
-      return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>Download ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><p style="margin:10px 0 0;color:#a9b2c1">Tombol download episode ini khusus <b>member</b>. Kamu tetap bisa menonton episodenya, tetapi untuk mengunduh perlu <a href="/cara-jadi-member" style="color:#58a6ff">paket member</a>.</p></div></section>`;
+      return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>${esc(dlPrefix)} ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><p style="margin:10px 0 0;color:#a9b2c1">${esc(t('ui_member_only_download', 'This episode download button is for members only.'))} <a href="/cara-jadi-member" style="color:#58a6ff">${esc(t('ui_view_member_plans', 'View member plans'))}</a>.</p></div></section>`;
     }
     const driveUrl = urlSafe(libraryDownloadUrl) || r2DrivePageUrl(id);
-    return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>Download ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><div class="batch-download-tabs"><span class="active">All</span><a href="${esc(driveUrl)}" target="_blank" rel="noopener noreferrer">Animeku Drive</a></div></div></section>`;
+    return `<section class="batch-download-screen"><div class="batch-download-page-title"><h1>${esc(dlPrefix)} ${esc(safeTitle)}</h1></div><div class="batch-download-card"><div class="batch-download-heading">${esc(safeTitle)}</div><div class="batch-download-tabs"><span class="active">${esc(t('ui_all_tab', 'All'))}</span><a href="${esc(driveUrl)}" target="_blank" rel="noopener noreferrer">Animeku Drive</a></div></div></section>`;
   }
   function getBatchSeasonLabel(value) {
     const text = String(value || '');
@@ -231,7 +279,8 @@
       else if (/\.ico(?:$|[?#])/i.test(faviconUrl)) favicon.type = 'image/x-icon';
       else favicon.removeAttribute('type');
     }
-    const description = String(data.site_description || t('t_tempat_menonton_anime_dengan_pembaruan_epi'));
+    const dbDesc = t('setting_site_description', '');
+    const description = String(dbDesc || data.site_description || t('t_tempat_menonton_anime_dengan_pembaruan_epi'));
     const descriptionMeta = document.getElementById('site-description-meta') || document.querySelector('meta[name="description"]');
     if (descriptionMeta) descriptionMeta.setAttribute('content', description);
     const footerLogo = document.querySelector('.footer-logo');
@@ -264,10 +313,10 @@
     const holder = document.querySelector('.nav-inner');
     if (!holder || !Array.isArray(items)) return;
     holder.innerHTML = items.filter(item => item && item.enabled !== false && String(item.label || '').trim()).map(item => {
-      const label = esc(item.label);
-      const ikon = ikonMenu(item);
       const action = item.action === 'surprise' ? 'surprise' : 'link';
       const href = action === 'surprise' ? '#surprise' : String(item.url || '/');
+      const label = esc(translateNavLabel(item.label, href, action));
+      const ikon = ikonMenu(item);
       const specialClass = action === 'surprise' ? ' class="surprise-link"' : '';
       if (action === 'surprise') return `<a${specialClass} href="#surprise" data-menu-action="surprise">${ikon}${label}</a>`;
       const isInternal = href.startsWith('/') && !href.startsWith('//');
@@ -506,26 +555,25 @@
   // Menu info (harga & kebijakan) tampil di HEADER sebagai dropdown, bukan di footer.
   // Sengaja tanpa data-link: tautan dibuka sebagai halaman penuh, bukan rute SPA
   // (halaman-halaman ini berkas statis, kalau lewat rute SPA akan jadi 404).
-  const MENU_INFO = [
-    ['/cara-jadi-member', t('t_cara_jadi_member')],
-    ['/faq', t('t_tanya_jawab')],
-    ['/syarat-ketentuan', t('t_syarat_amp_ketentuan')],
-    ['/kebijakan-refund', t('t_kebijakan_refund')],
-    ['/kebijakan-privasi', t('t_kebijakan_privasi')]
-  ];
-
   function mountInfoMenu() {
     // Menu Info duduk SEBARIS dengan menu navigasi (Home, Anime Lists, Movies,
     // Bookmark, Member area), tepat setelah item terakhir. Dipanggil sesudah
     // renderPublicNavigation karena fungsi itu menulis ulang isi .nav-inner.
     const wadah = document.querySelector('.nav-inner');
     if (!wadah || wadah.querySelector('.info-menu')) return;
+    const menuInfoItems = [
+      ['/cara-jadi-member', t('t_cara_jadi_member')],
+      ['/faq', t('t_tanya_jawab')],
+      ['/syarat-ketentuan', t('t_syarat_amp_ketentuan')],
+      ['/kebijakan-refund', t('t_kebijakan_refund')],
+      ['/kebijakan-privasi', t('t_kebijakan_privasi')]
+    ];
     const kotak = document.createElement('div');
     kotak.className = 'info-menu';
     kotak.innerHTML =
-      '<button class="info-menu-toggle" id="info-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">' + ikonMenu({}, 'info') + 'Info <span aria-hidden="true">▾</span></button>' +
+      '<button class="info-menu-toggle" id="info-menu-toggle" type="button" aria-expanded="false" aria-haspopup="true">' + ikonMenu({}, 'info') + esc(t('nav_info', 'Info')) + ' <span aria-hidden="true">▾</span></button>' +
       '<div class="info-menu-panel" id="info-menu-panel" role="menu" hidden>' +
-      MENU_INFO.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('') +
+      menuInfoItems.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('') +
       '</div>';
     // "Member area" dijamin ada di baris ini, tepat sebelum menu Info — walau
     // item itu belum ditambahkan lewat panel. Bila sudah ada, tidak digandakan.
@@ -643,10 +691,12 @@
     try {
       const data = await api('/api/site-config');
       publicSiteConfig = data;
+      mergeTranslationsFromDb(data.translations);
       isMember = data.member === true;
       activeAdsSettings = isMember ? IKLAN_KOSONG : (data.ads_settings || IKLAN_KOSONG);
       applyBranding(data);
       applySiteStyle(data);
+      applyLayoutTranslations();
       renderPublicNavigation(data.nav_menu || []);
       mountInfoMenu();
       mountTranslateMenu();
@@ -675,7 +725,7 @@
   };
   const showLoading = () => { main.innerHTML = t('t_memuat_data'); };
   const pageTitle = (title, subtitle = '') => `<div class="page-title"><h1>${esc(title)}</h1>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div>`;
-  const section = (title, content, color = 'blue', link = '') => `<section class="section-box"><div class="section-heading ${color}"><span>${esc(title)}</span>${link ? `<a href="${esc(link)}" data-link>Lihat Semua</a>` : ''}</div><div class="section-body">${content}</div></section>`;
+  const section = (title, content, color = 'blue', link = '') => `<section class="section-box"><div class="section-heading ${color}"><span>${esc(title)}</span>${link ? `<a href="${esc(link)}" data-link>${esc(t('ui_view_all', 'View All'))}</a>` : ''}</div><div class="section-body">${content}</div></section>`;
   const getBookmarks = () => {
     try { const value = JSON.parse(localStorage.getItem('animestream-bookmarks') || '[]'); return Array.isArray(value) ? value : []; }
     catch { return []; }
@@ -709,7 +759,7 @@
     const tag = isEpisode ? 'EP' : (item.media_type === 'movie' ? 'MOVIE' : 'TV');
     const subtitle = isEpisode ? (item.label || item.title || 'Episode') : (item.score ? `★ ${formatScore(item.score)}` : (item.status || 'Anime'));
     const complete = !isEpisode && /finished|complete|completed/i.test(String(item.status || ''));
-    const statusLabel = !isEpisode ? (complete ? 'Complete' : 'Ongoing') : '';
+    const statusLabel = !isEpisode ? (complete ? t('ui_complete', 'Complete') : t('ui_ongoing', 'Ongoing')) : '';
     const episodeLabel = !isEpisode ? (complete ? t('t_episode_lengkap') : `${item.episode_count || 0} Episode`) : '';
     return `<article class="anime-card"><a href="${target}" data-link aria-label="${esc(name)}"><div class="poster-wrap">${imageTag(item.poster_url, name)}${!isEpisode ? `<span class="series-rating">${item.score ? `★ ${esc(formatScore(item.score))}` : '★ N/A'}</span><span class="series-status ${complete ? 'complete' : 'ongoing'}">${statusLabel}</span><span class="series-episode-count">${episodeLabel}</span>` : `<span class="poster-tag">${tag}</span><span class="poster-episode">${esc(subtitle)}</span>`}</div></a><div class="anime-card-title"><a href="${target}" data-link>${esc(name)}</a></div></article>`;
   }
@@ -729,8 +779,8 @@
   function renderGenres(genres) {
     const select = document.getElementById('filter-genre');
     const cloud = document.getElementById('genre-cloud');
-    if (select) select.innerHTML = '<option value="">Genre: All</option>' + (genres || []).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
-    if (cloud) cloud.innerHTML = genres?.length ? genres.slice(0, 24).map(g => `<a href="/?genre=${encodeURIComponent(g)}" data-genre="${esc(g)}">${esc(g)}</a>`).join('') : '<span class="muted">Metadata genre akan muncul setelah sinkronisasi.</span>';
+    if (select) select.innerHTML = `<option value="">${esc(t('ui_genre_all', 'Genre: All'))}</option>` + (genres || []).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    if (cloud) cloud.innerHTML = genres?.length ? genres.slice(0, 24).map(g => `<a href="/?genre=${encodeURIComponent(g)}" data-genre="${esc(g)}">${esc(g)}</a>`).join('') : `<span class="muted">${esc(t('ui_genres_pending', 'Genre metadata will appear after syncing.'))}</span>`;
   }
 
   function heroSlidesFromHome(data) {
@@ -740,7 +790,7 @@
     const movies = (data.movies || []).slice(0, 2);
     const hot = (data.hot || []).slice(0, 10 - movies.length);
     return [...hot, ...movies].map(item => ({
-      eyebrow: item.media_type === 'movie' ? 'FEATURED MOVIE' : 'HOT SERIES UPDATE',
+      eyebrow: item.media_type === 'movie' ? t('ui_featured_movie', 'FEATURED MOVIE') : t('ui_hot_series_eyebrow', 'HOT SERIES UPDATE'),
       title: item.title,
       description: sinopsisAnime(item) || `${item.year || 'Anime'} · ${item.status || 'Series'} · ${item.episode_count || 0} episode`,
       image_url: item.cover_url || item.poster_url || '',
@@ -826,16 +876,16 @@
     const latestHtml = cards(data.latest || [], data.latest_release_mode === 'series' ? 'anime' : 'episode');
     const movieHtml = cards((data.movies || []).slice(0, 5), 'anime');
     const latestStyle = Math.max(1, Math.min(9, Number(data.latest_card_style || 1)));
-    const latestSection = section('Latest Release', latestHtml, 'blue', '/anime').replace('class="section-box"', `class="section-box latest-style-${latestStyle}"`);
+    const latestSection = section(t('ui_latest_release', 'Latest Release'), latestHtml, 'blue', '/anime').replace('class="section-box"', `class="section-box latest-style-${latestStyle}"`);
     const hotCount = Math.max(0, Number(data.hot_series_count ?? 10));
     const hotSection = hotCount > 0
-      ? '<div class="ad-slot ad-home-hot" data-ad-slot="topf"></div>' + section('Hot Series Update', hotHtml, 'purple', '/anime')
+      ? '<div class="ad-slot ad-home-hot" data-ad-slot="topf"></div>' + section(t('ui_hot_series', 'Hot Series Update'), hotHtml, 'purple', '/anime')
       : '';
-    main.innerHTML = featureHtml + hotSection + '<div class="ad-slot ad-home-latest" data-ad-slot="tople"></div>' + latestSection + (data.movies?.length ? section('Latest Movies', movieHtml, 'blue', '/movies') : '');
+    main.innerHTML = featureHtml + hotSection + '<div class="ad-slot ad-home-latest" data-ad-slot="tople"></div>' + latestSection + (data.movies?.length ? section(t('ui_latest_movies', 'Latest Movies'), movieHtml, 'blue', '/movies') : '');
     renderInlineAds();
     mountGlobalAds();
     initHeroSlider();
-    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, data.site_description || publicSiteConfig.site_description || t('t_temukan_anime_dan_episode_terbaru'), '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
+    setPageSeo(`${publicSiteConfig.site_name || 'AnimeStream'} - Anime Streaming`, t('setting_site_description', '') || data.site_description || publicSiteConfig.site_description || t('t_temukan_anime_dan_episode_terbaru'), '', { '@type': 'WebSite', name: publicSiteConfig.site_name || 'AnimeStream', url: `${publicSiteConfig.site_canonical_url || location.origin}/` });
     markNav('/');
   }
 
@@ -896,8 +946,8 @@
 
     const batchSection = !lockedPost && batchForSeason.length ? `
       <section class="section-box series-batch-box">
-        <div class="section-heading blue"><span>Download Batch ${esc(anime.title)}</span><span class="series-episode-total">${batchForSeason.length} Season</span></div>
-        <div class="season-tabs batch-season-tabs" aria-label="Download batch per season">
+        <div class="section-heading blue"><span>${esc(t('ui_download_batch_prefix', 'Download Batch'))} ${esc(anime.title)}</span><span class="series-episode-total">${batchForSeason.length} Season</span></div>
+        <div class="season-tabs batch-season-tabs" aria-label="${esc(t('ui_download_batch_prefix', 'Download Batch'))}">
           ${batchForSeason.map(entry => entry.batch.download_member_only && !isMember
             ? `<span class="season-tab batch-season-link" style="cursor:default;opacity:.7">${esc(entry.season)} · Member</span>`
             : `<a class="season-tab batch-season-link" href="${esc(urlSafe(entry.batch.download_url) || r2DrivePageUrl(entry.batch.id))}" target="_blank" rel="noopener noreferrer">${esc(entry.season)}</a>`).join('')}
@@ -913,7 +963,7 @@
       const match = label.match(/(?:episode|episodes|ep|eps|e)\s*0*(\d+(?:\.\d+)?)/i);
       return match ? Number(match[1]) : null;
     };
-    const seasonPanels = lockedPost ? `<div class="empty-state"><strong>Postingan ini khusus member.</strong><p>Daftar episode dan tautan unduhan hanya tersedia untuk member. <a href="/cara-jadi-member" style="color:#58a6ff">Lihat paket member</a> untuk membuka akses.</p></div>` : seasons.map(season => {
+    const seasonPanels = lockedPost ? `<div class="empty-state"><strong>${esc(t('ui_member_only_post', 'This post is for members only.'))}</strong><p>${esc(t('ui_member_only_post_desc', 'Episode lists and download links are available for members only.'))} <a href="/cara-jadi-member" style="color:#58a6ff">${esc(t('ui_view_member_plans', 'View member plans'))}</a> ${esc(t('ui_to_unlock_access', 'to unlock access.'))}</p></div>` : seasons.map(season => {
       const items = episodes.filter(ep => (ep.season_label || 'Season 1') === season).sort((a, b) => {
         const na = episodeNumber(a), nb = episodeNumber(b);
         if (na !== null && nb !== null && na !== nb) return episodeOrder === 'asc' ? na - nb : nb - na;
@@ -928,7 +978,7 @@
       return `<section class="season-panel ${season === firstSeason ? 'active' : ''}" data-season-panel="${esc(season)}"><div class="season-panel-heading"><strong>${esc(season)}</strong><span>${items.length} episode</span></div>${list}</section>`;
     }).join('');
     const backdrop = anime.cover_url || anime.poster_url || '';
-    const imageSource = anime.metadata_source ? `<span class="meta-source">Sumber metadata: ${esc(anime.metadata_source)}</span>` : '';
+    const imageSource = anime.metadata_source ? `<span class="meta-source">${esc(t('ui_metadata_source', 'Metadata source'))}: ${esc(anime.metadata_source)}</span>` : '';
     main.innerHTML = `<div class="anime-detail wp-series-detail">
       <section class="detail-banner" style="background-image:url('${poster(backdrop)}')">
         <div class="detail-info">
@@ -938,22 +988,22 @@
             <h1>${esc(anime.title)}</h1>
             <div class="alt-title">${anime.year ? esc(anime.year) : 'Anime'}${anime.season ? ` · ${esc(anime.season)}` : ''}</div>
             <div class="detail-score">★ ${esc(formatScore(anime.score))}</div>
-            <div class="detail-meta"><span>Status: ${esc(anime.status || t('t_belum_diketahui'))}</span><span>Type: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>Total Episode: ${episodes.length}</span>${imageSource}</div>
+            <div class="detail-meta"><span>Status: ${esc(anime.status || t('t_belum_diketahui'))}</span><span>${esc(t('ui_type_label', 'Type'))}: ${esc(anime.media_type === 'movie' ? 'Movie' : 'TV')}</span><span>${esc(t('ui_total_episode_meta', 'Total Episodes'))}: ${episodes.length}</span>${imageSource}</div>
             <div class="series-source-links">${anime.mal_id ? `<a href="https://myanimelist.net/anime/${encodeURIComponent(anime.mal_id)}" target="_blank" rel="noopener noreferrer">MAL</a>` : ''}${anime.anilist_id ? `<a href="https://anilist.co/anime/${encodeURIComponent(anime.anilist_id)}" target="_blank" rel="noopener noreferrer">AniList</a>` : ''}${anime.ann_id ? `<a href="https://www.animenewsnetwork.com/encyclopedia/anime.php?id=${encodeURIComponent(anime.ann_id)}" target="_blank" rel="noopener noreferrer">Full details at Anime News Network →</a>` : ''}</div>
             <p class="synopsis">${esc(sinopsisAnime(anime) || t('t_sinopsis_belum_ditemukan_kamu_dapat_mencob'))}</p>
             <div class="genre-pills">${(anime.genres || []).map(g => `<span>${esc(g)}</span>`).join('')}</div>
-            <div class="series-action-row">${bookmarkButton(anime.slug)}${trailer ? `<button class="primary-button trailer-button" type="button" data-trailer-open="${esc(trailer)}" data-trailer-title="${esc(anime.title)}">▶ Lihat Trailer</button>` : ''}</div>
+            <div class="series-action-row">${bookmarkButton(anime.slug)}${trailer ? `<button class="primary-button trailer-button" type="button" data-trailer-open="${esc(trailer)}" data-trailer-title="${esc(anime.title)}">▶ ${esc(t('ui_watch_trailer', 'Watch Trailer'))}</button>` : ''}</div>
           </div>
         </div>
       </section>
-      <section class="series-info-strip"><span><b>Series</b> ${esc(anime.title)}</span><span><b>Jumlah season</b> ${seasons.length}</span><span><b>Jumlah episode</b> ${episodes.length}</span><span><b>Metadata</b> ${esc(anime.metadata_status || 'pending')}</span></section>
+      <section class="series-info-strip"><span><b>Series</b> ${esc(anime.title)}</span><span><b>${esc(t('ui_total_seasons', 'Seasons'))}</b> ${seasons.length}</span><span><b>${esc(t('ui_total_episodes', 'Episodes'))}</b> ${episodes.length}</span><span><b>Metadata</b> ${esc(anime.metadata_status || 'pending')}</span></section>
     </div>
-    <section class="section-box series-episodes-box"><div class="section-heading blue"><span>Daftar Episode ${esc(anime.title)}</span><span class="series-episode-total">${episodes.length} Episode</span></div>
+    <section class="section-box series-episodes-box"><div class="section-heading blue"><span>${esc(t('ui_episode_list_prefix', 'Episode List'))} ${esc(anime.title)}</span><span class="series-episode-total">${episodes.length} Episode</span></div>
       <div class="season-tabs" role="tablist" aria-label="${esc(t('t_pilih_season'))}">${seasonTabs}</div>
       <div class="season-panels">${seasonPanels || t('t_episode_belum_tersedia')}</div>
     </section>
     ${batchSection}`;
-    setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, sinopsisAnime(anime) || `Informasi ${anime.title}, season, dan daftar episode.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: sinopsisAnime(anime) || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
+    setPageSeo(`${anime.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, sinopsisAnime(anime) || `${t('ui_anime_seo_desc', 'Information, seasons, and episode list for')} ${anime.title}.`, anime.poster_url || anime.cover_url || '', { '@type': 'TVSeries', name: anime.title, description: sinopsisAnime(anime) || '', image: anime.poster_url || '', url: `${location.origin}${location.pathname}` });
     markNav('/anime');
   }
 
@@ -990,12 +1040,14 @@
     }
     const previous = index > 0 ? items[index - 1] : null;
     const next = index >= 0 && index < items.length - 1 ? items[index + 1] : null;
+    const prevLabel = esc(t('ui_prev_btn', '‹ Prev'));
+    const nextLabel = esc(t('ui_next_btn', 'Next ›'));
     const previousControl = previous
-      ? `<a class="episode-nav-button episode-nav-prev" href="/episode/${encodeURIComponent(previous.slug)}" data-link>‹ Prev</a>`
-      : '<span class="episode-nav-button episode-nav-prev is-disabled" aria-disabled="true">‹ Prev</span>';
+      ? `<a class="episode-nav-button episode-nav-prev" href="/episode/${encodeURIComponent(previous.slug)}" data-link>${prevLabel}</a>`
+      : `<span class="episode-nav-button episode-nav-prev is-disabled" aria-disabled="true">${prevLabel}</span>`;
     const nextControl = next
-      ? `<a class="episode-nav-button episode-nav-next" href="/episode/${encodeURIComponent(next.slug)}" data-link>Next ›</a>`
-      : '<span class="episode-nav-button episode-nav-next is-disabled" aria-disabled="true">Next ›</span>';
+      ? `<a class="episode-nav-button episode-nav-next" href="/episode/${encodeURIComponent(next.slug)}" data-link>${nextLabel}</a>`
+      : `<span class="episode-nav-button episode-nav-next is-disabled" aria-disabled="true">${nextLabel}</span>`;
     // Markup navigasi ada di kamus bahasa (agar ikut dua bahasa), tetapi penandanya
     // harus diisi di sini — tanpa ini, ${previousControl}/${nextControl} tampil mentah.
     return t('t_previouscontrol_semua_episode_nextcontrol')
@@ -1555,7 +1607,7 @@
   function renderWatch(data) {
     const ep = data.episode;
     if (ep.anime_post_member_only === true && !isMember) {
-      main.innerHTML = pageTitle(ep.anime_title, 'Postingan ini khusus member') + '<div class="empty-state"><strong>Episode ini terkunci untuk member.</strong><p>Postingan anime ini ditandai khusus member. <a href="/cara-jadi-member" style="color:#58a6ff">Lihat paket member</a> untuk membuka akses.</p></div>';
+      main.innerHTML = pageTitle(ep.anime_title, t('ui_member_only_post', 'This post is for members only.')) + `<div class="empty-state"><strong>${esc(t('ui_member_only_ep_title', 'This episode is locked for members.'))}</strong><p>${esc(t('ui_member_only_ep_desc', 'This anime post is marked for members only.'))} <a href="/cara-jadi-member" style="color:#58a6ff">${esc(t('ui_view_member_plans', 'View member plans'))}</a> ${esc(t('ui_to_unlock_access', 'to unlock access.'))}</p></div>`;
       markNav('/anime');
       return;
     }
@@ -1572,7 +1624,7 @@
   }
 
   function renderBatches(items) {
-    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div>${item.download_member_only && !isMember ? '<span class="muted">Batch khusus member</span>' : `<a href="/batch/${encodeURIComponent(item.id)}" data-link>Lihat Link Download</a>`}</div>`).join('')}</div>` : t('t_belum_ada_batch_data_batch_akan_muncul_set');
+    const rows = items?.length ? `<div class="batch-list">${items.map(item => `<div class="batch-row"><div><strong>${esc(item.title)}</strong><div class="muted" style="font-size:11px;margin-top:3px">R2 ID: ${esc(item.id)}</div></div>${item.download_member_only && !isMember ? `<span class="muted">${esc(t('ui_batch_member_only', 'Members-only batch'))}</span>` : `<a href="/batch/${encodeURIComponent(item.id)}" data-link>${esc(t('ui_view_download_link', 'View Download Links'))}</a>`}</div>`).join('')}</div>` : t('t_belum_ada_batch_data_batch_akan_muncul_set');
     main.innerHTML = pageTitle('Anime Batch', t('t_paket_batch_disinkronkan_dari_library_batc')) + rows;
     setPageSeo(`Anime Batch - ${publicSiteConfig.site_name || 'AnimeStream'}`, t('t_daftar_paket_anime_batch_yang_tersedia_unt'));
     markNav('/batch');
@@ -1581,7 +1633,7 @@
   function renderBatchDetail(data) {
     const item = data.item;
     main.innerHTML = renderDownloadPanel(item.title, item.id, item.download_url, item.download_member_only);
-    setPageSeo(`Download ${item.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `Informasi dan tautan unduhan batch ${item.title}.`);
+    setPageSeo(`${t('ui_download_prefix', 'Download')} ${item.title} - ${publicSiteConfig.site_name || 'AnimeStream'}`, `${t('ui_batch_seo_desc', 'Batch download info and links for')} ${item.title}.`);
     markNav('/batch');
   }
 
@@ -1598,7 +1650,7 @@
       if (type) params.set('type', type);
       if (query) params.set('q', query);
       const data = await api(`/api/anime?${params.toString()}`);
-      renderAnimeList(data, type === 'movie' ? 'Movies' : 'Anime Lists');
+      renderAnimeList(data, type === 'movie' ? t('nav_movies', 'Movies') : t('nav_anime_lists', 'Anime Lists'));
     } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
   }
 
@@ -1665,7 +1717,7 @@
         showLoading();
         try {
           const data = await api(`/api/anime?${params.toString()}`);
-          const label = params.get('genre') ? `Genre: ${params.get('genre')}` : 'Filter Search';
+          const label = params.get('genre') ? `Genre: ${params.get('genre')}` : t('ui_filter_search', 'Filter Search');
           renderAnimeList(data, label);
         } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
       } else if (params.get('q')) await loadAnime('', params.get('q'));
@@ -1764,7 +1816,7 @@
     showLoading();
     try {
       const data = await api(`/api/anime?${params.toString()}`);
-      renderAnimeList(data, 'Filter Search');
+      renderAnimeList(data, t('ui_filter_search', 'Filter Search'));
       history.pushState({}, '', `/?${params.toString()}`);
       markNav('/');
     } catch (error) { main.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }

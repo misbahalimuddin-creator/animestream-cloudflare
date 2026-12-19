@@ -303,10 +303,32 @@ function truncateSeoText(raw, maxLen = 160) {
   return `${(lastSpace > maxLen * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+async function readSiteTranslations(db) {
+  try {
+    const rows = await db.prepare('SELECT tkey, en_text, id_text FROM site_translations').all();
+    const en = {};
+    const id = {};
+    for (const row of rows.results || []) {
+      const key = String(row?.tkey || '').trim();
+      if (!key) continue;
+      if (row.en_text) en[key] = row.en_text;
+      if (row.id_text) id[key] = row.id_text;
+    }
+    return { en, id };
+  } catch {
+    return { en: {}, id: {} };
+  }
+}
+
 async function resolvePublicRouteSeo(requestUrl, origin, settings, env) {
   const path = requestUrl.pathname === '/' ? '/' : requestUrl.pathname.replace(/\/+$/, '');
   const siteName = settings.site_name || 'AnimeStream';
-  const defaultDesc = settings.site_description || 'Tempat menonton anime sub Indo dengan pembaruan episode otomatis.';
+  let descEn = '';
+  try {
+    const row = await env.DB.prepare("SELECT en_text FROM site_translations WHERE tkey = 'setting_site_description'").first();
+    descEn = String(row?.en_text || '').trim();
+  } catch {}
+  const defaultDesc = descEn || settings.site_description || 'Watch and download anime online with automatic episode updates.';
   const defaultImage = canonicalMediaUrl(settings.site_logo_url || settings.site_favicon_url || '', origin);
   const allowIndex = settings.seo_index_enabled;
 
@@ -2452,16 +2474,27 @@ async function handleApi(request, env, ctx) {
     }
   }
 
+  if (path === '/api/translations' && method === 'GET') {
+    const translations = await readSiteTranslations(env.DB);
+    return new Response(JSON.stringify({ success: true, ...translations }), {
+      status: 200,
+      headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=60' }
+    });
+  }
+
   if (path === '/api/site-config' && method === 'GET') {
-    const settings = await readPublicSiteSettings(env.DB, env);
-    const pengguna = await bacaPengguna(request, env);
-    const perangkat = await readMember(request, env);
+    const [settings, translations, pengguna, perangkat] = await Promise.all([
+      readPublicSiteSettings(env.DB, env),
+      readSiteTranslations(env.DB),
+      bacaPengguna(request, env),
+      readMember(request, env)
+    ]);
     const anggota = penggunaAnggota(pengguna) || Boolean(perangkat);
     // Endpoint ini TIDAK BOLEH di-cache publik. Bukan hanya agar respons anggota
     // tidak bocor ke orang lain, tetapi juga sebaliknya: respons non-anggota yang
     // tersimpan 20 detik di edge akan disajikan ke anggota dan iklannya muncul
     // kembali. Muatannya kecil, jadi lebih baik selalu diambil segar.
-    return new Response(JSON.stringify({ success: true, ...settings, member: anggota }), {
+    return new Response(JSON.stringify({ success: true, ...settings, translations, member: anggota }), {
       status: 200,
       headers: {
         ...JSON_HEADERS,
